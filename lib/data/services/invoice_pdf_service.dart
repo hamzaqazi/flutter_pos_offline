@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../app/utils/formatters.dart';
 import '../models/cart_item_model.dart';
+import '../services/license_service.dart';
 import '../services/settings_service.dart';
 
 /// Generates the receipt/invoice PDF.
@@ -44,7 +45,8 @@ class InvoicePdfService {
     String invoiceNumber = '',
   }) async {
     final pdf = pw.Document();
-    final checkoutDiscountAmount = subtotal * checkoutDiscount / 100;
+    // Passed in as money off the bill, not a percentage.
+    final checkoutDiscountAmount = checkoutDiscount;
     final productDiscountAmount = totalSavings - checkoutDiscountAmount;
 
     final settings = SettingsService.getSettings();
@@ -274,9 +276,9 @@ class InvoicePdfService {
                   '-${Formatters.currency(productDiscountAmount)}',
                   valueColor: _emerald,
                 ),
-              if (checkoutDiscount > 0)
+              if (checkoutDiscountAmount > 0)
                 _totalRow(
-                  'Checkout discount (${checkoutDiscount.toStringAsFixed(0)}%)',
+                  'Checkout discount',
                   '-${Formatters.currency(checkoutDiscountAmount)}',
                   valueColor: _red,
                 ),
@@ -339,40 +341,42 @@ class InvoicePdfService {
                 ),
               ],
 
-              // ═══════════ Powered by Codynest ═══════════
-              _dashedDivider(),
+              // ── Powered by Codynest (trial / free only; hidden for paying customers) ──
+              if (!LicenseService.isPayingCustomer) ...[
+                _dashedDivider(),
 
-              pw.Padding(
-                padding: const pw.EdgeInsets.only(top: 4),
-                child: pw.Column(
-                  children: [
-                    pw.Text(
-                      'Powered by Codynest.com',
-                      textAlign: pw.TextAlign.center,
-                      style: pw.TextStyle(
-                        fontSize: 8,
-                        fontWeight: pw.FontWeight.bold,
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(top: 4),
+                  child: pw.Column(
+                    children: [
+                      pw.Text(
+                        'Powered by Codynest.com',
+                        textAlign: pw.TextAlign.center,
+                        style: pw.TextStyle(
+                          fontSize: 8,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
                       ),
-                    ),
 
-                    pw.SizedBox(height: 2),
+                      pw.SizedBox(height: 2),
 
-                    pw.Text(
-                      'Support & WhatsApp:',
-                      textAlign: pw.TextAlign.center,
-                      style: const pw.TextStyle(fontSize: 7),
-                    ),
+                      pw.Text(
+                        'Support & WhatsApp:',
+                        textAlign: pw.TextAlign.center,
+                        style: const pw.TextStyle(fontSize: 7),
+                      ),
 
-                    pw.SizedBox(height: 1),
+                      pw.SizedBox(height: 1),
 
-                    pw.Text(
-                      '0315-3507075 / 0345-3333316',
-                      textAlign: pw.TextAlign.center,
-                      style: const pw.TextStyle(fontSize: 7),
-                    ),
-                  ],
+                      pw.Text(
+                        '0315-3507075 / 0345-3333316',
+                        textAlign: pw.TextAlign.center,
+                        style: const pw.TextStyle(fontSize: 7),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
           );
         },

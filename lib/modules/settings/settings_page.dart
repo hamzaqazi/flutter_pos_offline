@@ -15,9 +15,11 @@ import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:ad_shop_pos/modules/manual/manual_nav.dart';
 import 'package:ad_shop_pos/modules/printer/thermal_printer_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -206,6 +208,26 @@ class SettingsPage extends GetView<SettingsController> {
         ],
       ),
       (
+        'Help & Guides',
+        [
+          AppActionTile(
+            icon: Icons.menu_book_outlined,
+            title: "User Manual",
+            subtitle: "Step-by-step guides for every feature",
+            color: AppColors.seed,
+            onTap: ManualNav.openHub,
+          ),
+          const Divider(height: 1, indent: 52),
+          AppActionTile(
+            icon: Icons.build_outlined,
+            title: "Troubleshooting",
+            subtitle: "Fixes for the most common problems",
+            color: AppColors.warning,
+            onTap: () => ManualNav.openGuide('troubleshooting'),
+          ),
+        ],
+      ),
+      (
         'About & Legal',
         [
           AppActionTile(
@@ -214,9 +236,7 @@ class SettingsPage extends GetView<SettingsController> {
             subtitle: "How your shop data is stored & protected",
             color: AppColors.seed,
             onTap: () => Launcher.launch(
-              Uri.parse(
-                'https://www.freeprivacypolicy.com/live/5c721b8c-0bc4-4390-8c47-0fa555393b03',
-              ),
+              Uri.parse('https://pos.codynest.com/privacy-policy.html'),
               mode: LaunchMode.externalApplication,
             ),
           ),
@@ -275,10 +295,14 @@ class SettingsPage extends GetView<SettingsController> {
     }
     children.removeLast();
 
+    // ── App version footer (showcased at the bottom of Settings) ──
+    children.add(const _AppVersionFooter());
+
     return Scaffold(
       appBar: const AppShellAppBar(
         title: Text("Settings"),
         showSettingsAction: false,
+        helpTopicId: 'shop-information',
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -700,6 +724,68 @@ class _ColorPickerGrid extends StatelessWidget {
   }
 }
 
+// =================== App Version Footer ===================
+
+/// Showcases the app version (and build number) at the bottom of Settings.
+///
+/// Read from [PackageInfo.fromPlatform] so it always reflects the actual
+/// installed version/build from pubspec — never a stale hardcoded string.
+class _AppVersionFooter extends StatefulWidget {
+  const _AppVersionFooter();
+
+  @override
+  State<_AppVersionFooter> createState() => _AppVersionFooterState();
+}
+
+class _AppVersionFooterState extends State<_AppVersionFooter> {
+  PackageInfo? _info;
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform()
+        .then((info) {
+          if (mounted) setState(() => _info = info);
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final info = _info;
+    final version = info?.version ?? '';
+    final build = info?.buildNumber ?? '';
+    final detail = build.isEmpty
+        ? 'Version $version'
+        : 'Version $version · Build $build';
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Column(
+          children: [
+            Text(
+              'Codynest POS',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              detail,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // =================== Expandable Section Tile ===================
 
 class _SectionTile extends StatelessWidget {
@@ -977,6 +1063,7 @@ class _TaxFormState extends State<_TaxForm> {
             },
             icon: const Icon(Icons.save_outlined, size: 18),
             label: const Text("Save Tax Settings"),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.seed),
           ),
         ),
       ],
@@ -1331,6 +1418,9 @@ class _ToggleGroup extends StatelessWidget {
     ValueChanged<bool> onChanged,
   ) {
     return SwitchListTile(
+      activeThumbColor: AppColors.seed,
+      activeTrackColor: AppColors.seed.withValues(alpha: 0.2),
+
       value: value,
       onChanged: onChanged,
       title: Row(
@@ -2763,6 +2853,17 @@ class _DriveBackupSectionState extends State<_DriveBackupSection> {
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: _driveGreen.withValues(alpha: 0.15),
         colorText: _driveGreen,
+      );
+    } else if (GoogleDriveService.lastSignInCancelled) {
+      // User backed out of the Google account chooser — not a failure, so
+      // no red error and no SHA-1 hint, just a gentle notice.
+      Get.snackbar(
+        'Sign-in cancelled',
+        'No problem — you can connect to Google Drive anytime.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.textSecondary.withValues(alpha: 0.12),
+        colorText: AppColors.textSecondary,
+        duration: const Duration(seconds: 3),
       );
     } else {
       final detail = GoogleDriveService.lastErrorMessage;
