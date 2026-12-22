@@ -70,9 +70,8 @@ class ProductImagePicker extends StatelessWidget {
             height: 64,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.08),
+              color: AppColors.muted,
               borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              border: Border.all(color: cs.outlineVariant),
             ),
             child: hasImage
                 ? Image.file(
@@ -80,7 +79,7 @@ class ProductImagePicker extends StatelessWidget {
                     fit: BoxFit.cover,
                     cacheWidth: 192,
                   )
-                : Icon(Icons.add_a_photo_outlined, color: cs.primary),
+                : Icon(Icons.add_a_photo_outlined, color: cs.onSurfaceVariant),
           ),
         ),
         const SizedBox(width: AppSpacing.md),

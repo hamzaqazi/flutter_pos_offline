@@ -7,7 +7,6 @@ import 'package:ad_shop_pos/modules/manual/manual_model.dart';
 import 'package:ad_shop_pos/modules/manual/manual_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// The manual hub — search, quick-start cards and guides grouped by topic.
 ///
@@ -18,27 +17,16 @@ class ManualHomePage extends GetView<ManualController> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 15,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            letterSpacing: -0.2,
           ),
           child: const Text('User Manual'),
-        ),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [cs.primaryContainer, cs.surface],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
         ),
       ),
       body: SafeArea(

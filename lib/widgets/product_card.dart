@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
+import 'package:ad_shop_pos/app/widgets/fly_to_cart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../data/models/product_model.dart';
@@ -67,314 +69,114 @@ class ProductCard extends StatelessWidget {
         child: InkWell(
           // Tap out-of-stock → edit (restock), tap in-stock → add to cart
           onTap: () => _handleCardTap(context),
-          // Long-press any card → edit
           onLongPress: () => _openProductForm(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ---------- Image / icon area ----------
-              Expanded(
-                child: Stack(
-                  children: [
-                    Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            accent.withValues(alpha: 0.18),
-                            accent.withValues(alpha: 0.06),
-                          ],
+              // ---------- Image (4:3) ----------
+              AspectRatio(
+                aspectRatio: 4 / 3,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _ProductThumb(
+                          product: product,
+                          accent: accent,
+                          icon: _iconForCategory(product.category),
+                          iconSize: 40,
+                          cacheWidth: 480,
                         ),
-                      ),
-                      child: product.hasImage
-                          ? Image.file(
-                              File(product.image!),
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              height: double.infinity,
-                              // Decode at a small size — keeps grid scrolling smooth.
-                              cacheWidth: 480,
-                              errorBuilder: (_, __, ___) => Center(
-                                child: Icon(
-                                  _iconForCategory(product.category),
-                                  size: 40,
-                                  color: accent,
-                                ),
-                              ),
-                            )
-                          : Center(
-                              child: Icon(
-                                _iconForCategory(product.category),
-                                size: 40,
-                                color: accent,
-                              ),
+                        if (hasDiscount)
+                          Positioned(
+                            top: AppSpacing.sm,
+                            left: AppSpacing.sm,
+                            child: _badge(
+                              "-${product.discount.toStringAsFixed(0)}%",
+                              AppColors.danger,
                             ),
+                          ),
+                        Positioned(
+                          top: 2,
+                          right: 2,
+                          child: _EditButton(onTap: _openProductForm),
+                        ),
+                        if (outOfStock)
+                          IgnorePointer(
+                            child: Container(
+                              color: cs.surface.withValues(alpha: 0.6),
+                              alignment: Alignment.center,
+                              child: _badge("Out of stock", AppColors.danger),
+                            ),
+                          ),
+                      ],
                     ),
-                    // Category badge
-                    Positioned(
-                      top: AppSpacing.sm,
-                      left: AppSpacing.sm,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accent,
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusSm,
-                          ),
-                        ),
-                        child: Text(
-                          product.category,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Discount badge
-                    if (hasDiscount)
-                      Positioned(
-                        top: AppSpacing.sm,
-                        right: AppSpacing.sm,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.danger,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                          ),
-                          child: Text(
-                            "-${product.discount.toStringAsFixed(0)}%",
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    // SKU badge
-                    if (product.hasSku)
-                      Positioned(
-                        top: AppSpacing.sm,
-                        right: hasDiscount ? 60 : AppSpacing.sm,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black54,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.tag,
-                                color: Colors.white70,
-                                size: 10,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                product.sku,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w600,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    // Barcode badge (shown below SKU badge if both exist)
-                    if (product.hasBarcode)
-                      Positioned(
-                        top: product.hasSku ? 28 : AppSpacing.sm,
-                        right: hasDiscount ? 60 : AppSpacing.sm,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.qr_code,
-                                color: Colors.white70,
-                                size: 10,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                product.barcode.length > 8
-                                    ? '${product.barcode.substring(0, 4)}...${product.barcode.substring(product.barcode.length - 4)}'
-                                    : product.barcode,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w600,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    // Add-to-cart button (only when in stock)
-                    if (!outOfStock)
-                      Positioned(
-                        bottom: AppSpacing.sm,
-                        right: AppSpacing.sm,
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: cs.primary,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                          ),
-                          child: Icon(Icons.add, size: 18, color: cs.onPrimary),
-                        ),
-                      ),
-                    // Edit button — always visible, above out-of-stock overlay
-                    Positioned(
-                      bottom: AppSpacing.sm,
-                      left: AppSpacing.sm,
-                      child: GestureDetector(
-                        onTap: () => _openProductForm(),
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: cs.surface.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                            border: Border.all(
-                              color: cs.outlineVariant,
-                              width: 0.5,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.edit_outlined,
-                            size: 16,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                      ),
-                    ),
-                    // Out-of-stock overlay — IgnorePointer so edit button still works
-                    if (outOfStock)
-                      IgnorePointer(
-                        child: Container(
-                          color: cs.surface.withValues(alpha: 0.55),
-                          alignment: Alignment.center,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.xs,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.danger,
-                              borderRadius: BorderRadius.circular(
-                                AppSpacing.radiusSm,
-                              ),
-                            ),
-                            child: const Text(
-                              "Out of stock",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ),
 
               // ---------- Details ----------
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      product.name,
+                      product.hasBrand
+                          ? '${product.category} · ${product.brand}'
+                          : product.category,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 11,
                       ),
                     ),
-                    if (product.hasBrand) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        product.brand,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    const SizedBox(height: 1),
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        height: 1.25,
                       ),
-                    ],
-                    const SizedBox(height: 4),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Flexible(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (hasDiscount) ...[
-                                Text(
-                                  Formatters.currency(product.price),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    decoration: TextDecoration.lineThrough,
-                                    color: cs.onSurfaceVariant,
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  Formatters.currency(product.discountedPrice),
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontFeatures: AppText.tabular,
                                   ),
                                 ),
-                                const SizedBox(height: 1),
-                              ],
-                              Text(
-                                Formatters.currency(product.discountedPrice),
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: cs.primary,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              _StockChip(
+                                stock: product.stock,
+                                low: lowStock,
+                                out: outOfStock,
                               ),
                             ],
                           ),
                         ),
-                        _StockChip(
-                          stock: product.stock,
-                          low: lowStock,
-                          out: outOfStock,
-                        ),
+                        if (!outOfStock) _AddButton(),
                       ],
                     ),
                   ],
@@ -401,187 +203,93 @@ class ProductCard extends StatelessWidget {
         child: InkWell(
           onTap: () => _handleCardTap(context),
           onLongPress: () => _openProductForm(),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 104),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
             child: Row(
               children: [
                 SizedBox(
-                  width: 104,
-                  height: 104,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              accent.withValues(alpha: 0.18),
-                              accent.withValues(alpha: 0.06),
-                            ],
-                          ),
-                        ),
-                        child: product.hasImage
-                            ? Image.file(
-                                File(product.image!),
-                                fit: BoxFit.cover,
-                                cacheWidth: 240,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  _iconForCategory(product.category),
-                                  size: 32,
-                                  color: accent,
-                                ),
-                              )
-                            : Icon(
-                                _iconForCategory(product.category),
-                                size: 32,
-                                color: accent,
-                              ),
-                      ),
-                      Positioned(
-                        top: AppSpacing.xs,
-                        left: AppSpacing.xs,
-                        child: _badge(product.category, accent, fontSize: 9),
-                      ),
-                      if (hasDiscount)
-                        Positioned(
-                          top: AppSpacing.xs,
-                          right: AppSpacing.xs,
-                          child: _badge(
-                            "-${product.discount.toStringAsFixed(0)}%",
-                            AppColors.danger,
-                            fontSize: 9,
-                          ),
-                        ),
-                      if (outOfStock)
-                        IgnorePointer(
-                          child: Container(
-                            color: cs.surface.withValues(alpha: 0.55),
-                            alignment: Alignment.center,
-                            child: _badge("Out of stock", AppColors.danger),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  width: 72,
+                  height: 72,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                product.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () => _openProductForm(),
-                              behavior: HitTestBehavior.opaque,
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppSpacing.sm,
-                                ),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  size: 18,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
+                        _ProductThumb(
+                          product: product,
+                          accent: accent,
+                          icon: _iconForCategory(product.category),
+                          iconSize: 28,
+                          cacheWidth: 200,
                         ),
-                        if (product.hasBrand)
-                          Text(
-                            product.brand,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: accent,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        if (product.hasSku || product.hasBarcode)
-                          Text(
-                            [
-                              if (product.hasSku) 'SKU ${product.sku}',
-                              if (product.hasBarcode)
-                                'Barcode ${product.barcode}',
-                            ].join(' • '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                              fontSize: 10,
-                            ),
-                          ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (hasDiscount)
-                                  Text(
-                                    Formatters.currency(product.price),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      decoration: TextDecoration.lineThrough,
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                  ),
-                                Text(
-                                  Formatters.currency(product.discountedPrice),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    color: cs.primary,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _StockChip(
-                                  stock: product.stock,
-                                  low: lowStock,
-                                  out: outOfStock,
-                                ),
-                                if (!outOfStock) ...[
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Container(
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      color: cs.primary,
-                                      borderRadius: BorderRadius.circular(
-                                        AppSpacing.radiusSm,
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      Icons.add,
-                                      size: 16,
-                                      color: cs.onPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
+                        if (outOfStock)
+                          Container(color: cs.surface.withValues(alpha: 0.6)),
                       ],
                     ),
                   ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        [
+                          product.category,
+                          if (product.hasBrand) product.brand,
+                          if (product.hasSku) 'SKU ${product.sku}',
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          Text(
+                            Formatters.currency(product.discountedPrice),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: AppText.tabular,
+                            ),
+                          ),
+                          if (hasDiscount) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              Formatters.currency(product.price),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                decoration: TextDecoration.lineThrough,
+                                fontFeatures: AppText.tabular,
+                              ),
+                            ),
+                          ],
+                          const Spacer(),
+                          _StockChip(
+                            stock: product.stock,
+                            low: lowStock,
+                            out: outOfStock,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _EditButton(onTap: _openProductForm, onSurface: true),
+                    if (!outOfStock) _AddButton(),
+                  ],
                 ),
               ],
             ),
@@ -591,15 +299,12 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _badge(String label, Color color, {double fontSize = 10}) {
+  Widget _badge(String label, Color color, {double fontSize = 11}) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: 2,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
       ),
       child: Text(
         label,
@@ -607,6 +312,7 @@ class ProductCard extends StatelessWidget {
           color: Colors.white,
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
+          fontFeatures: AppText.tabular,
         ),
       ),
     );
@@ -619,6 +325,37 @@ class ProductCard extends StatelessWidget {
     }
 
     if (!cartController.addToCart(product)) return;
+    HapticFeedback.lightImpact();
+
+    // Fly a copy of the thumbnail from the card into the Cart tab.
+    final box = context.findRenderObject() as RenderBox?;
+    var flew = false;
+    if (box != null && box.hasSize) {
+      final origin = box.localToGlobal(Offset.zero);
+      final Rect from;
+      if (compact) {
+        // List row: 72px thumbnail, 8px from the left/top edge.
+        from = Rect.fromLTWH(origin.dx + 8, origin.dy + 8, 72, 72);
+      } else {
+        // Grid card: square image area at the top, 6px inset.
+        final side = box.size.width - 12;
+        from = Rect.fromLTWH(origin.dx + 6, origin.dy + 6, side, side);
+      }
+      flew = FlyToCart.run(
+        context,
+        from: from,
+        thumbnail: _ProductThumb(
+          product: product,
+          accent: AppColors.forCategory(product.category),
+          icon: _iconForCategory(product.category),
+          iconSize: 28,
+          cacheWidth: 200,
+        ),
+      );
+    }
+    if (flew) return;
+
+    // Fallback (reduced motion / no tab bar on screen): plain confirmation.
     final cs = Theme.of(context).colorScheme;
     Get.snackbar(
       "Added to cart",
@@ -626,8 +363,8 @@ class ProductCard extends StatelessWidget {
       snackPosition: SnackPosition.BOTTOM,
       margin: const EdgeInsets.all(AppSpacing.md),
       duration: const Duration(milliseconds: 1200),
-      backgroundColor: cs.inverseSurface,
-      colorText: cs.onInverseSurface,
+      backgroundColor: AppColors.snackBar,
+      colorText: Colors.white,
       icon: Icon(Icons.check_circle, color: cs.onInverseSurface),
     );
   }
@@ -635,6 +372,102 @@ class ProductCard extends StatelessWidget {
   /// Open the full-screen product form to edit this product.
   void _openProductForm() =>
       Get.to(() => ProductFormPage(product: product));
+}
+
+/// Product image, or a tinted category icon when there is no photo.
+class _ProductThumb extends StatelessWidget {
+  const _ProductThumb({
+    required this.product,
+    required this.accent,
+    required this.icon,
+    required this.iconSize,
+    required this.cacheWidth,
+  });
+
+  final ProductModel product;
+  final Color accent;
+  final IconData icon;
+  final double iconSize;
+  final int cacheWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final fallback = Center(
+      child: Icon(icon, size: iconSize, color: AppColors.textTertiary),
+    );
+    return ColoredBox(
+      color: cs.surfaceContainer,
+      child: product.hasImage
+          ? Image.file(
+              File(product.image!),
+              fit: BoxFit.cover,
+              // Decode small — keeps grid scrolling smooth.
+              cacheWidth: cacheWidth,
+              errorBuilder: (_, __, ___) => fallback,
+            )
+          : fallback,
+    );
+  }
+}
+
+/// Visual "+" affordance. The whole card is the tap target that adds to the
+/// cart; this just makes the action obvious.
+class _AddButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: cs.primary,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(Icons.add_rounded, size: 20, color: cs.onPrimary),
+    );
+  }
+}
+
+/// Edit shortcut — 44px tap target around a small glyph.
+class _EditButton extends StatelessWidget {
+  const _EditButton({required this.onTap, this.onSurface = false});
+  final VoidCallback onTap;
+  final bool onSurface;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Edit product',
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: onSurface
+                    ? Colors.transparent
+                    : cs.surface.withValues(alpha: 0.92),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.edit_outlined,
+                size: 16,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _StockChip extends StatelessWidget {
@@ -646,27 +479,20 @@ class _StockChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Colour only when stock needs attention.
     final Color color = out
         ? AppColors.danger
         : low
         ? AppColors.warning
-        : AppColors.success;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      ),
-      child: Text(
-        "$stock",
-        style: TextStyle(
-          color: color,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
+        : AppColors.textSecondary;
+    final label = out ? 'Out of stock' : '$stock in stock';
+    return Text(
+      label,
+      style: TextStyle(
+        color: color,
+        fontSize: 12.5,
+        fontWeight: out || low ? FontWeight.w600 : FontWeight.w400,
+        fontFeatures: AppText.tabular,
       ),
     );
   }

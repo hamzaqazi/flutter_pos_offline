@@ -4,10 +4,9 @@ import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
 import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
+import 'package:ad_shop_pos/modules/customers/customer_form_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class CustomersPage extends GetView<CustomersController> {
   const CustomersPage({super.key});
@@ -20,35 +19,22 @@ class CustomersPage extends GetView<CustomersController> {
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 16,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            letterSpacing: -0.2,
           ),
           child: Text("Customers"),
         ),
-        flexibleSpace: FlexibleSpaceBar(
-          background: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primaryContainer,
-                  Theme.of(context).colorScheme.surface,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
+        actions: [
+          IconButton(
+            onPressed: () => _showAddEditDialog(context),
+            icon: const Icon(Icons.add_rounded, size: 28),
+            color: AppColors.seed,
+            tooltip: 'Add customer',
           ),
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddEditDialog(context),
-        icon: const Icon(Icons.person_add_outlined),
-        label: const Text("Add Customer"),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.huge),
-        ),
+          const SizedBox(width: AppSpacing.xs),
+        ],
       ),
       body: Column(
         children: [
@@ -61,9 +47,10 @@ class CustomersPage extends GetView<CustomersController> {
               AppSpacing.sm,
             ),
             child: TextField(
+              textAlignVertical: TextAlignVertical.center,
               decoration: InputDecoration(
-                hintText: "Search by name, phone or email...",
-                prefixIcon: const Icon(Icons.search),
+                hintText: "Search name, phone or email",
+                prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: Obx(() {
                   if (controller.searchQuery.value.isEmpty) {
                     return const SizedBox.shrink();
@@ -109,20 +96,27 @@ class CustomersPage extends GetView<CustomersController> {
                 );
               }
 
-              return ListView.separated(
+              return ListView(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
                   AppSpacing.md,
                   AppSpacing.lg,
-                  100, // space for FAB
+                  48, // clears the home indicator
                 ),
-                itemCount: items.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(height: AppSpacing.sm),
-                itemBuilder: (_, index) {
-                  final customer = items[index];
-                  return _CustomerTile(customer: customer);
-                },
+                children: [
+                  Card(
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < items.length; i++) ...[
+                          if (i > 0) const Divider(height: 1, indent: 72),
+                          _CustomerTile(customer: items[i]),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               );
             }),
           ),
@@ -132,143 +126,7 @@ class CustomersPage extends GetView<CustomersController> {
   }
 
   void _showAddEditDialog(BuildContext context, [CustomerModel? existing]) {
-    final isEdit = existing != null;
-    final nameController = TextEditingController(text: existing?.name ?? '');
-    final phoneController = TextEditingController(text: existing?.phone ?? '');
-    final emailController = TextEditingController(text: existing?.email ?? '');
-    final addressController = TextEditingController(
-      text: existing?.address ?? '',
-    );
-
-    Get.dialog(
-      Dialog(
-        insetPadding: const EdgeInsets.all(AppSpacing.lg),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: AppColors.seed.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusSm,
-                        ),
-                      ),
-                      child: Icon(
-                        isEdit
-                            ? Icons.edit_outlined
-                            : Icons.person_add_outlined,
-                        color: AppColors.seed,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      isEdit ? "Edit Customer" : "Add Customer",
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                TextField(
-                  controller: nameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: "Full name *",
-                    prefixIcon: Icon(Icons.person_outline),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: "Phone number",
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: "Email",
-                    prefixIcon: Icon(Icons.email_outlined),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: addressController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: "Address",
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                  maxLines: 2,
-                  minLines: 1,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text("Cancel"),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          if (nameController.text.trim().isEmpty) {
-                            Get.snackbar(
-                              "Missing info",
-                              "Customer name is required",
-                              snackPosition: SnackPosition.BOTTOM,
-                            );
-                            return;
-                          }
-
-                          if (isEdit) {
-                            controller.updateCustomer(
-                              existing!.copyWith(
-                                name: nameController.text.trim(),
-                                phone: phoneController.text.trim(),
-                                email: emailController.text.trim(),
-                                address: addressController.text.trim(),
-                              ),
-                            );
-                          } else {
-                            controller.addCustomer(
-                              CustomerModel(
-                                id: UniqueKey().toString(),
-                                name: nameController.text.trim(),
-                                phone: phoneController.text.trim(),
-                                email: emailController.text.trim(),
-                                address: addressController.text.trim(),
-                              ),
-                            );
-                          }
-
-                          Navigator.of(context).pop();
-                        },
-                        child: const Text("Save"),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    showCustomerFormSheet(context, existing: existing);
   }
 }
 
@@ -282,37 +140,20 @@ class _CustomerTile extends StatelessWidget {
     final cs = theme.colorScheme;
 
     // Count customer's sales
-    final salesController = Get.find<SalesController>();
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return Material(
+      type: MaterialType.transparency,
       child: InkWell(
         onTap: () => _showDetail(context),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
           child: Row(
             children: [
               // Avatar
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.seed.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    customer.name.isNotEmpty
-                        ? customer.name[0].toUpperCase()
-                        : '?',
-                    style: TextStyle(
-                      color: AppColors.seed,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
+              _Avatar(name: customer.name, size: 40),
               const SizedBox(width: AppSpacing.md),
               // Info
               Expanded(
@@ -322,7 +163,7 @@ class _CustomerTile extends StatelessWidget {
                     Text(
                       customer.name,
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -419,26 +260,7 @@ class _CustomerTile extends StatelessWidget {
               // Avatar + Name
               Row(
                 children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: AppColors.seed.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: Text(
-                        customer.name.isNotEmpty
-                            ? customer.name[0].toUpperCase()
-                            : '?',
-                        style: TextStyle(
-                          color: AppColors.seed,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
+                  _Avatar(name: customer.name, size: 56),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
@@ -447,7 +269,7 @@ class _CustomerTile extends StatelessWidget {
                         Text(
                           customer.name,
                           style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         if (customer.hasPhone)
@@ -486,7 +308,7 @@ class _CustomerTile extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: AppColors.seed.withValues(alpha: 0.08),
+                  color: AppColors.muted,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                 ),
                 child: Row(
@@ -497,8 +319,8 @@ class _CustomerTile extends StatelessWidget {
                           Text(
                             customerSales.length.toString(),
                             style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.seed,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: AppText.tabular,
                             ),
                           ),
                           Text(
@@ -519,13 +341,13 @@ class _CustomerTile extends StatelessWidget {
                             child: Text(
                               Formatters.currency(totalSpent),
                               style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.seed,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: AppText.tabular,
                               ),
                             ),
                           ),
                           Text(
-                            "Total Spent",
+                            "Total spent",
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
@@ -564,11 +386,6 @@ class _CustomerTile extends StatelessWidget {
                         "Delete",
                         style: TextStyle(color: AppColors.danger),
                       ),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(
-                          color: AppColors.danger.withValues(alpha: 0.4),
-                        ),
-                      ),
                     ),
                   ),
                 ],
@@ -582,124 +399,7 @@ class _CustomerTile extends StatelessWidget {
   }
 
   void _showEditDialog(BuildContext context, CustomersController controller) {
-    final nameController = TextEditingController(text: customer.name);
-    final phoneController = TextEditingController(text: customer.phone);
-    final emailController = TextEditingController(text: customer.email);
-    final addressController = TextEditingController(text: customer.address);
-
-    Get.dialog(
-      Dialog(
-        insetPadding: const EdgeInsets.all(AppSpacing.lg),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: AppColors.seed.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusSm,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.edit_outlined,
-                        color: AppColors.seed,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      "Edit Customer",
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                TextField(
-                  controller: nameController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: "Full name *",
-                    prefixIcon: Icon(Icons.person_outline),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: "Phone number",
-                    prefixIcon: Icon(Icons.phone_outlined),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: "Email",
-                    prefixIcon: Icon(Icons.email_outlined),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: addressController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: "Address",
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                  maxLines: 2,
-                  minLines: 1,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text("Cancel"),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          if (nameController.text.trim().isEmpty) {
-                            Get.snackbar(
-                              "Missing info",
-                              "Customer name is required",
-                              snackPosition: SnackPosition.BOTTOM,
-                            );
-                            return;
-                          }
-                          controller.updateCustomer(
-                            customer.copyWith(
-                              name: nameController.text.trim(),
-                              phone: phoneController.text.trim(),
-                              email: emailController.text.trim(),
-                              address: addressController.text.trim(),
-                            ),
-                          );
-                          Navigator.of(context).pop();
-                        },
-                        child: const Text("Save"),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    showCustomerFormSheet(context, existing: customer);
   }
 
   void _confirmDelete(BuildContext context, CustomersController controller) {
@@ -770,6 +470,32 @@ class _EmptyCustomers extends StatelessWidget {
       subtitle: hasCustomers
           ? 'Try a different search'
           : 'Add customers to track their purchases',
+    );
+  }
+}
+
+/// Neutral initial avatar: grey disc, ink letter. No brand tint.
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.name, required this.size});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final letter = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : '?';
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: AppColors.muted, shape: BoxShape.circle),
+      child: Text(
+        letter,
+        style: TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: size * 0.4,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

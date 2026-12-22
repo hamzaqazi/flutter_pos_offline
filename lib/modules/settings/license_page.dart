@@ -7,34 +7,18 @@ import 'package:ad_shop_pos/app/utils/launcher.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class LicensePage extends StatelessWidget {
   const LicensePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 14,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, letterSpacing: -0.2),
           child: Text("License & Plans"),
-        ),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [cs.primaryContainer, cs.surface],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
         ),
       ),
       body: Obx(() {
@@ -96,20 +80,13 @@ class _PlanHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final isPremium = LicenseService.isPremium;
     final isTrial = LicenseService.isTrialActive;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xxl),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isPremium
-              ? [AppColors.seed, AppColors.seed.withValues(alpha: 0.7)]
-              : [AppColors.warning, AppColors.warning.withValues(alpha: 0.7)],
-        ),
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
       ),
       child: Column(
@@ -118,7 +95,7 @@ class _PlanHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
+              color: AppColors.muted,
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -127,17 +104,16 @@ class _PlanHeader extends StatelessWidget {
                         ? Icons.workspace_premium
                         : Icons.verified)
                   : Icons.lock_outline,
-              size: 36,
-              color: Colors.white,
+              size: 32,
+              color: isPremium ? AppColors.seed : AppColors.warning,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           // Plan name
           Text(
-            LicenseService.planDisplayWithEmoji,
+            LicenseService.planDisplayName,
             style: theme.textTheme.headlineSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -145,22 +121,22 @@ class _PlanHeader extends StatelessWidget {
           if (isTrial)
             Text(
               '${LicenseService.trialDaysRemaining} days remaining — full access',
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             )
           else if (isPremium && LicenseService.storedPlan == 'lifetime')
-            const Text(
+            Text(
               'All features unlocked forever',
-              style: TextStyle(color: Colors.white70, fontSize: 13),
+              style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             )
           else if (isPremium && LicenseService.expiresAt != null)
             Text(
               'Renews ${_formatDate(LicenseService.expiresAt!)}',
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             )
           else
             Text(
               'Limited to ${LicenseService.freeMaxProducts} products',
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
         ],
       ),
@@ -422,7 +398,7 @@ class _PlanRow extends StatelessWidget {
                 Text(
                   price,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: isHighlighted ? cs.primary : null,
                   ),
                 ),
@@ -542,18 +518,9 @@ class _DeactivateButton extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         OutlinedButton.icon(
           onPressed: () => _confirmDeactivate(context),
-          icon: Icon(
-            Icons.logout,
-            size: 18,
-            color: AppColors.danger.withValues(alpha: 0.7),
-          ),
-          label: Text(
-            'Deactivate License',
-            style: TextStyle(color: AppColors.danger.withValues(alpha: 0.7)),
-          ),
-          style: OutlinedButton.styleFrom(
-            side: BorderSide(color: AppColors.danger.withValues(alpha: 0.3)),
-          ),
+          icon: const Icon(Icons.logout),
+          label: const Text('Deactivate license'),
+          style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
         ),
       ],
     );

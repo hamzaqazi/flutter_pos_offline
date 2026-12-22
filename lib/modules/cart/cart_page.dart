@@ -1,3 +1,6 @@
+import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
+import 'dart:io';
+
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
@@ -5,15 +8,14 @@ import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
-import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/data/services/order_totals.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/modules/invoice/invoice_preview_page.dart';
-import 'package:ad_shop_pos/modules/products/products_controller.dart';
 import 'package:ad_shop_pos/modules/scanner/barcode_scanner_page.dart';
 import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
+import 'package:ad_shop_pos/modules/customers/customer_form_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -39,90 +41,201 @@ class CartPage extends GetView<CartController> {
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextButton.icon(
+                TextButton(
                   onPressed: () => _holdCartDialog(controller),
-                  icon: const Icon(Icons.pause_circle_outline, size: 18),
-                  label: const Text("Hold"),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.warning,
-                  ),
+                  child: const Text("Hold"),
                 ),
-                TextButton.icon(
-                  onPressed: () => controller.clearCart(),
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text("Clear"),
+                TextButton(
+                  onPressed: () => _confirmClear(controller),
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.danger,
                   ),
+                  child: const Text("Clear"),
                 ),
               ],
             );
           }),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
-      body: Column(
-        children: [
-          // Held carts banner (always visible when carts are held, even with empty cart)
-          Obx(() {
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 900;
+          final gutter = constraints.maxWidth >= 600
+              ? AppSpacing.xxl
+              : AppSpacing.lg;
+
+          final heldRow = Obx(() {
             if (controller.heldCarts.isEmpty) return const SizedBox.shrink();
+            final n = controller.heldCartCount;
             return Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                0,
-              ),
-              child: AppBanner(
-                type: AppBannerType.warning,
-                icon: Icons.pause_circle_filled,
-                title:
-                    '${controller.heldCartCount} held cart${controller.heldCartCount == 1 ? '' : 's'}',
-                subtitle: 'Tap to view and resume',
-                actionLabel: 'View',
-                onAction: () => _showHeldCartsSheet(controller),
-                margin: EdgeInsets.zero,
-              ),
-            );
-          }),
-
-          Expanded(
-            child: Obx(() {
-              if (controller.cartItems.isEmpty) {
-                return _EmptyCart();
-              }
-
-              return Column(
-                children: [
-                  // SKU quick-add bar
-                  _SkuQuickAdd(),
-                  Expanded(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      itemCount: controller.cartItems.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(height: AppSpacing.md),
-                      itemBuilder: (_, index) {
-                        final item = controller.cartItems[index];
-                        return _CartTile(
-                          item: item,
-                          onIncrease: () => controller.increaseQuantity(index),
-                          onDecrease: () => controller.decreaseQuantity(index),
-                        );
-                      },
+              padding: EdgeInsets.fromLTRB(gutter, AppSpacing.sm, gutter, 0),
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _showHeldCartsSheet(controller),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.md,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.pause_circle_outline_rounded,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            n == 1 ? '1 sale on hold' : '$n sales on hold',
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                        ),
+                        Text(
+                          'View',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: cs.primary,
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textTertiary,
+                        ),
+                      ],
                     ),
                   ),
-                  _SummaryBar(
+                ),
+              ),
+            );
+          });
+
+          return Column(
+            children: [
+              heldRow,
+              Expanded(
+                child: Obx(() {
+                  if (controller.cartItems.isEmpty) return _EmptyCart();
+
+                  final list = Column(
+                    children: [
+                      _SkuQuickAdd(gutter: gutter),
+                      Expanded(
+                        child: ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            gutter,
+                            AppSpacing.md,
+                            gutter,
+                            AppSpacing.lg,
+                          ),
+                          children: [
+                            Card(
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < controller.cartItems.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0)
+                                      const Divider(
+                                        height: 0.5,
+                                        thickness: 0.5,
+                                        indent: 76,
+                                      ),
+                                    _CartTile(
+                                      item: controller.cartItems[i],
+                                      onIncrease: () =>
+                                          controller.increaseQuantity(i),
+                                      onDecrease: () =>
+                                          controller.decreaseQuantity(i),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+
+                  final summary = _SummaryBar(
                     total: controller.totalAmount,
                     subtotal: controller.subtotalAmount,
                     tax: controller.taxAmount,
                     savings: controller.totalSavings,
                     itemCount: controller.totalItems,
                     onCheckout: () => _checkout(context),
-                  ),
-                ],
-              );
-            }),
+                    sidePanel: wide,
+                  );
+
+                  if (wide) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: list),
+                        SizedBox(width: 380, child: summary),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      Expanded(child: list),
+                      summary,
+                    ],
+                  );
+                }),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // ── Hold / held sales ──────────────────────────────────────────────
+
+  static String _heldWhen(DateTime t) {
+    final now = DateTime.now();
+    final sameDay =
+        t.year == now.year && t.month == now.month && t.day == now.day;
+    if (!sameDay) return Formatters.dateTime(t);
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    return '$h:$m ${t.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  static String _itemsLabel(int n) => n == 1 ? '1 item' : '$n items';
+
+  Widget _sheetHandle() => Center(
+    child: Container(
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
+      width: 36,
+      height: 5,
+      decoration: BoxDecoration(
+        color: Get.theme.colorScheme.outlineVariant,
+        borderRadius: BorderRadius.circular(3),
+      ),
+    ),
+  );
+
+  void _confirmClear(CartController controller) {
+    final n = controller.totalItems;
+    Get.dialog(
+      AlertDialog(
+        title: const Text("Clear this sale?"),
+        content: Text("All ${_itemsLabel(n)} will be removed from the cart."),
+        actions: [
+          TextButton(onPressed: Get.back, child: const Text("Cancel")),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            onPressed: () {
+              Get.back();
+              controller.clearCart();
+            },
+            child: const Text("Clear"),
           ),
         ],
       ),
@@ -131,220 +244,331 @@ class CartPage extends GetView<CartController> {
 
   void _holdCartDialog(CartController controller) {
     final labelController = TextEditingController();
-    Get.dialog(
-      Dialog(
-        insetPadding: const EdgeInsets.all(AppSpacing.lg),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.pause_circle_outline, color: AppColors.warning),
-                    const SizedBox(width: AppSpacing.md),
-                    Text("Hold Cart", style: Get.textTheme.titleLarge),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  "Save this cart to resume later. Current cart items will be held.",
-                  style: Get.textTheme.bodyMedium?.copyWith(
-                    color: Get.theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                TextField(
-                  controller: labelController,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: "Label (optional)",
-                    hintText: "e.g. Customer name, table number",
-                    prefixIcon: Icon(Icons.label_outline),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: Get.back,
-                        child: const Text("Cancel"),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () {
-                          controller.holdCart(
-                            label: labelController.text.trim(),
-                          );
-                          Get.back();
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.warning,
-                        ),
-                        child: const Text("Hold"),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+    void submit() {
+      controller.holdCart(label: labelController.text.trim());
+      Get.back();
+    }
+
+    Get.bottomSheet(
+      Builder(
+        builder: (context) {
+          final theme = Theme.of(context);
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
             ),
-          ),
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppSpacing.radiusLg),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _sheetHandle(),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text("Hold sale", style: theme.textTheme.titleLarge),
+                      const SizedBox(height: 2),
+                      Text(
+                        "${_itemsLabel(controller.totalItems)} · "
+                        "${Formatters.currency(controller.totalAmount)}",
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                          fontFeatures: AppText.tabular,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      TextField(
+                        controller: labelController,
+                        autofocus: true,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => submit(),
+                        decoration: const InputDecoration(
+                          labelText: "Name (optional)",
+                          hintText: "Customer name or table",
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        "The cart is cleared so you can start the next sale. "
+                        "Bring this one back any time from the Cart screen.",
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: Get.back,
+                              child: const Text("Cancel"),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            flex: 2,
+                            child: FilledButton(
+                              onPressed: submit,
+                              child: const Text("Hold sale"),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+      isScrollControlled: true,
+    );
+  }
+
+  void _confirmDiscardHeld(CartController controller, dynamic held) {
+    final name = (held.label as String).isNotEmpty
+        ? held.label as String
+        : "This held sale";
+    Get.dialog(
+      AlertDialog(
+        title: const Text("Discard held sale?"),
+        content: Text(
+          "$name (${Formatters.currency(held.totalAmount as double)}) will be "
+          "removed. This can't be undone.",
         ),
+        actions: [
+          TextButton(onPressed: Get.back, child: const Text("Cancel")),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            onPressed: () {
+              Get.back();
+              controller.deleteHeldCart(held.id as String);
+              if (controller.heldCarts.isEmpty) Get.back(); // close sheet
+            },
+            child: const Text("Discard"),
+          ),
+        ],
       ),
     );
   }
 
   void _showHeldCartsSheet(CartController controller) {
     Get.bottomSheet(
-      Container(
-        constraints: BoxConstraints(maxHeight: Get.height * 0.7),
-        decoration: BoxDecoration(
-          color: Get.theme.colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.radiusLg),
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle
-            Container(
-              margin: const EdgeInsets.only(top: AppSpacing.md),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Get.theme.colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.3,
-                ),
-                borderRadius: BorderRadius.circular(2),
+      Builder(
+        builder: (context) {
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+          return Container(
+            constraints: BoxConstraints(maxHeight: Get.height * 0.75),
+            decoration: BoxDecoration(
+              color: theme.scaffoldBackgroundColor,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppSpacing.radiusLg),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Row(
-                children: [
-                  Icon(Icons.pause_circle_filled, color: AppColors.warning),
-                  const SizedBox(width: AppSpacing.md),
-                  Text("Held Carts", style: Get.textTheme.titleLarge),
-                  const Spacer(),
-                  Text(
-                    "${controller.heldCartCount} cart${controller.heldCartCount == 1 ? '' : 's'}",
-                    style: Get.textTheme.bodySmall?.copyWith(
-                      color: Get.theme.colorScheme.onSurfaceVariant,
+            child: SafeArea(
+              top: false,
+              child: Obx(() {
+                final carts = controller.heldCarts.reversed.toList();
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sheetHandle(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                        AppSpacing.xs,
+                      ),
+                      child: Text(
+                        "Sales on hold",
+                        style: theme.textTheme.titleLarge,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Flexible(
-              child: Obx(
-                () => ListView.separated(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  itemCount: controller.heldCarts.length,
-                  separatorBuilder: (_, __) =>
-                      const SizedBox(height: AppSpacing.md),
-                  itemBuilder: (_, index) {
-                    final held = controller.heldCarts[index];
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              decoration: BoxDecoration(
-                                color: AppColors.warning.withValues(
-                                  alpha: 0.12,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  AppSpacing.radiusSm,
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.pause_circle_filled,
-                                color: AppColors.warning,
-                                size: 24,
-                              ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      child: Text(
+                        controller.cartItems.isEmpty
+                            ? "Tap a sale to bring it back to the cart."
+                            : "Tap a sale to bring it back. The sale in your "
+                                  "cart now will be put on hold.",
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (carts.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.xl,
+                          AppSpacing.lg,
+                          AppSpacing.xxl,
+                        ),
+                        child: Center(
+                          child: Text(
+                            "No sales on hold",
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppColors.textSecondary,
                             ),
-                            const SizedBox(width: AppSpacing.lg),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    held.label.isNotEmpty
-                                        ? held.label
-                                        : "Held Cart",
-                                    style: Get.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          0,
+                          AppSpacing.lg,
+                          AppSpacing.lg,
+                        ),
+                        children: [
+                          Card(
+                            margin: EdgeInsets.zero,
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              children: [
+                                for (var i = 0; i < carts.length; i++) ...[
+                                  if (i > 0)
+                                    const Divider(
+                                      height: 1,
+                                      indent: AppSpacing.lg,
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    "${held.totalItems} items • ${Formatters.currency(held.totalAmount)}",
-                                    style: Get.textTheme.bodySmall?.copyWith(
-                                      color: Get
-                                          .theme
-                                          .colorScheme
-                                          .onSurfaceVariant,
-                                    ),
-                                  ),
-                                  Text(
-                                    Formatters.dateTime(held.heldAt),
-                                    style: Get.textTheme.bodySmall?.copyWith(
-                                      color: Get
-                                          .theme
-                                          .colorScheme
-                                          .onSurfaceVariant,
-                                      fontSize: 11,
+                                  InkWell(
+                                    onTap: () {
+                                      Get.back();
+                                      controller.resumeCart(carts[i].id);
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        AppSpacing.lg,
+                                        AppSpacing.md,
+                                        0,
+                                        AppSpacing.md,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  carts[i].label.isNotEmpty
+                                                      ? carts[i].label
+                                                      : "Unnamed sale",
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodyLarge
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                      ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  "${_itemsLabel(carts[i].totalItems)}"
+                                                  " · Held ${_heldWhen(carts[i].heldAt)}",
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color: AppColors
+                                                            .textSecondary,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: AppSpacing.md),
+                                          Text(
+                                            Formatters.currency(
+                                              carts[i].totalAmount,
+                                            ),
+                                            style: theme.textTheme.bodyLarge
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontFeatures: AppText.tabular,
+                                                ),
+                                          ),
+                                          PopupMenuButton<String>(
+                                            icon: Icon(
+                                              Icons.more_horiz,
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                            tooltip: "More",
+                                            onSelected: (v) {
+                                              if (v == 'resume') {
+                                                Get.back();
+                                                controller.resumeCart(
+                                                  carts[i].id,
+                                                );
+                                              } else {
+                                                _confirmDiscardHeld(
+                                                  controller,
+                                                  carts[i],
+                                                );
+                                              }
+                                            },
+                                            itemBuilder: (_) => [
+                                              const PopupMenuItem(
+                                                value: 'resume',
+                                                child: Text("Resume sale"),
+                                              ),
+                                              PopupMenuItem(
+                                                value: 'discard',
+                                                child: Text(
+                                                  "Discard…",
+                                                  style: TextStyle(
+                                                    color: AppColors.danger,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],
-                              ),
+                              ],
                             ),
-                            // Delete button
-                            IconButton(
-                              onPressed: () {
-                                controller.deleteHeldCart(held.id);
-                              },
-                              icon: const Icon(Icons.delete_outline, size: 20),
-                              color: AppColors.danger,
-                              tooltip: "Discard held cart",
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            // Resume button
-                            SizedBox(
-                              width: 90,
-                              child: FilledButton.tonalIcon(
-                                onPressed: () {
-                                  controller.resumeCart(held.id);
-                                  Get.back(); // Close bottom sheet
-                                },
-                                icon: const Icon(Icons.play_arrow, size: 18),
-                                label: const Text("Resume"),
-                                style: FilledButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                ),
-              ),
+                    ),
+                  ],
+                );
+              }),
             ),
-          ],
-        ),
+          );
+        },
       ),
       isScrollControlled: true,
     );
@@ -428,9 +652,7 @@ class CartPage extends GetView<CartController> {
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.08,
-                        ),
+                        color: theme.colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(
                           AppSpacing.radiusMd,
                         ),
@@ -447,8 +669,8 @@ class CartPage extends GetView<CartController> {
                               ),
                               Text(
                                 Formatters.currency(cart.subtotalAmount),
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontFeatures: AppText.tabular,
                                 ),
                               ),
                             ],
@@ -461,15 +683,12 @@ class CartPage extends GetView<CartController> {
                               children: [
                                 Text(
                                   "Product discounts",
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.success,
-                                  ),
+                                  style: theme.textTheme.bodyMedium,
                                 ),
                                 Text(
-                                  "-${Formatters.currency(cart.totalSavings)}",
+                                  "−${Formatters.currency(cart.totalSavings)}",
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.success,
-                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: AppText.tabular,
                                   ),
                                 ),
                               ],
@@ -483,15 +702,12 @@ class CartPage extends GetView<CartController> {
                               children: [
                                 Text(
                                   "${SettingsService.getSettings().taxInclusive ? 'Tax incl.' : 'Tax'} (${SettingsService.getSettings().taxRate}%)",
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.accent,
-                                  ),
+                                  style: theme.textTheme.bodyMedium,
                                 ),
                                 Text(
                                   Formatters.currency(cart.taxAmount),
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.accent,
-                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: AppText.tabular,
                                   ),
                                 ),
                               ],
@@ -504,25 +720,25 @@ class CartPage extends GetView<CartController> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  "Checkout discount",
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.danger,
-                                  ),
+                                  "Additional discount",
+                                  style: theme.textTheme.bodyMedium,
                                 ),
                                 Text(
-                                  "-${Formatters.currency(totals.checkoutDiscountAmount)}",
+                                  "−${Formatters.currency(totals.checkoutDiscountAmount)}",
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.danger,
-                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: AppText.tabular,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: AppSpacing.md),
-                            const Divider(height: 1),
-                            const SizedBox(height: AppSpacing.sm),
                           ],
                           // Grand total
+                          const Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: AppSpacing.md,
+                            ),
+                            child: Divider(height: 1),
+                          ),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -533,27 +749,12 @@ class CartPage extends GetView<CartController> {
                               Text(
                                 Formatters.currency(totals.total),
                                 style: theme.textTheme.titleLarge?.copyWith(
-                                  color: theme.colorScheme.primary,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: AppText.tabular,
                                 ),
                               ),
                             ],
                           ),
-                          if (totals.savings > 0) ...[
-                            const SizedBox(height: AppSpacing.sm),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Text(
-                                  "Total saved: ${Formatters.currency(totals.savings)}",
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: AppColors.success,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
                           // The additional discount can take the bill under
                           // what the goods cost. Allowed — clearing stock is a
                           // reason to — but the cashier is told before taking
@@ -579,7 +780,6 @@ class CartPage extends GetView<CartController> {
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         labelText: "Additional discount",
-                        prefixIcon: const Icon(Icons.discount_outlined),
                         prefixText: '${settings.currencySymbol} ',
                       ),
                       onChanged: (_) => setState(() {}),
@@ -623,49 +823,32 @@ class CartPage extends GetView<CartController> {
                       final customersController =
                           Get.find<CustomersController>();
                       final customers = customersController.customers;
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              value: selectedCustomerId,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: "Customer (optional)",
-                                prefixIcon: Icon(Icons.person_outline),
-                              ),
-                              items: [
-                                const DropdownMenuItem<String>(
-                                  value: null,
-                                  child: Text("Walk-in customer"),
-                                ),
-                                ...customers.map(
-                                  (c) => DropdownMenuItem(
-                                    value: c.id,
-                                    child: Text(c.name),
-                                  ),
-                                ),
-                              ],
-                              onChanged: (value) =>
-                                  setState(() => selectedCustomerId = value),
-                            ),
+                      return AppPickerField<String?>(
+                        label: "Customer",
+                        sheetTitle: "Choose customer",
+                        searchHint: "Search name or phone",
+                        value: selectedCustomerId,
+                        options: [
+                          const AppPickerOption<String?>(
+                            null,
+                            "Walk-in customer",
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          IconButton.outlined(
-                            onPressed: () async {
-                              final created = await _quickAddCustomerDialog(
-                                context,
-                              );
-                              if (created != null) {
-                                setState(() => selectedCustomerId = created.id);
-                              }
-                            },
-                            icon: const Icon(
-                              Icons.person_add_alt_1_outlined,
-                              size: 20,
+                          ...customers.map(
+                            (c) => AppPickerOption<String?>(
+                              c.id,
+                              c.name,
+                              subtitle: c.phone,
                             ),
-                            tooltip: "Add new customer",
                           ),
                         ],
+                        action: AppPickerAction<String?>(
+                          label: "New customer",
+                          icon: Icons.person_add_alt_1_outlined,
+                          onTap: () async =>
+                              (await _quickAddCustomerDialog(context))?.id,
+                        ),
+                        onChanged: (value) =>
+                            setState(() => selectedCustomerId = value),
                       );
                     }),
 
@@ -679,7 +862,6 @@ class CartPage extends GetView<CartController> {
                       onChanged: (_) => setState(() {}),
                       decoration: const InputDecoration(
                         labelText: "Cash received",
-                        prefixIcon: Icon(Icons.payments_outlined),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -736,6 +918,7 @@ class CartPage extends GetView<CartController> {
                         ),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
+                          flex: 2,
                           child: FilledButton(
                             onPressed: enough
                                 ? () {
@@ -769,7 +952,7 @@ class CartPage extends GetView<CartController> {
                                     );
                                   }
                                 : null,
-                            child: const Text("Pay"),
+                            child: const Text("Complete sale"),
                           ),
                         ),
                       ],
@@ -788,91 +971,22 @@ class CartPage extends GetView<CartController> {
   /// (required) and phone (optional). Saves via [CustomersController] and
   /// returns the new customer so the caller can auto-select them.
   Future<CustomerModel?> _quickAddCustomerDialog(BuildContext context) async {
-    final nameController = TextEditingController();
-    final phoneController = TextEditingController();
-
-    final created = await showDialog<CustomerModel>(
-      context: context,
-      builder: (ctx) {
-        final theme = Theme.of(ctx);
-        return AlertDialog(
-          title: Row(
-            children: [
-              Icon(
-                Icons.person_add_alt_1_outlined,
-                color: theme.colorScheme.primary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              const Text("New Customer"),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: "Name",
-                  prefixIcon: Icon(Icons.person_outline),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: phoneController,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: "Phone (optional)",
-                  prefixIcon: Icon(Icons.phone_outlined),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text("Cancel"),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                if (name.isEmpty) {
-                  Get.snackbar(
-                    "Missing name",
-                    "Please enter the customer's name",
-                    snackPosition: SnackPosition.BOTTOM,
-                  );
-                  return;
-                }
-                Navigator.of(ctx).pop(
-                  CustomerModel(
-                    id: UniqueKey().toString(),
-                    name: name,
-                    phone: phoneController.text.trim(),
-                  ),
-                );
-              },
-              child: const Text("Add"),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (created != null) {
-      Get.find<CustomersController>().addCustomer(created);
+    final known = Get.find<CustomersController>().customers
+        .map((c) => c.id)
+        .toSet();
+    final picked = await showCustomerFormSheet(context, quick: true);
+    if (picked != null) {
+      final isNew = !known.contains(picked.id);
       Get.snackbar(
-        "Customer added",
-        "${created.name} selected for this sale",
+        isNew ? "Customer added" : "Customer selected",
+        "${picked.name} is on this sale.",
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.success.withValues(alpha: 0.15),
-        colorText: AppColors.success,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
         duration: const Duration(seconds: 2),
       );
     }
-    return created;
+    return picked;
   }
 
   Widget _quickChip(
@@ -927,173 +1041,188 @@ class _CartTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final accent = AppColors.forCategory(item.product.category);
-    final hasDiscount = item.product.discount > 0;
+    final p = item.product;
+    final hasDiscount = p.discount > 0;
+
+    final thumbFallback = Icon(
+      Icons.inventory_2_outlined,
+      size: 22,
+      color: AppColors.textTertiary,
+    );
 
     return RepaintBoundary(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-                child: Icon(Icons.shopping_bag_outlined, color: accent),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.md,
+          AppSpacing.md,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              child: Container(
+                width: 48,
+                height: 48,
+                color: cs.surfaceContainer,
+                child: p.hasImage
+                    ? Image.file(
+                        File(p.image!),
+                        fit: BoxFit.cover,
+                        cacheWidth: 144,
+                        errorBuilder: (_, __, ___) => thumbFallback,
+                      )
+                    : thumbFallback,
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.product.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          p.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            height: 1.3,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    if (hasDiscount) ...[
-                      Row(
-                        children: [
-                          Text(
-                            Formatters.currency(item.product.price),
-                            style: theme.textTheme.bodySmall?.copyWith(
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        Formatters.currency(item.total),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppText.tabular,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: Formatters.currency(p.discountedPrice)),
+                        if (hasDiscount) ...[
+                          const TextSpan(text: '  '),
+                          TextSpan(
+                            text: Formatters.currency(p.price),
+                            style: const TextStyle(
                               decoration: TextDecoration.lineThrough,
-                              color: cs.onSurfaceVariant,
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.danger.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(
-                                AppSpacing.radiusSm,
-                              ),
-                            ),
-                            child: Text(
-                              "-${item.product.discount.toStringAsFixed(0)}%",
-                              style: const TextStyle(
-                                color: AppColors.danger,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                          TextSpan(
+                            text: '  −${p.discount.toStringAsFixed(0)}%',
+                            style: const TextStyle(color: AppColors.danger),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        "${Formatters.currency(item.product.discountedPrice)} each",
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ] else ...[
-                      Text(
-                        "${Formatters.currency(item.product.price)} each",
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    // A line that loses money is worth flagging at the till,
-                    // not only where the discount was set.
-                    if (item.product.sellsBelowCost) ...[
-                      const SizedBox(height: 4),
-                      AppBadge.warning(
-                        label: "Below cost",
-                        icon: Icons.trending_down,
-                      ),
-                    ],
+                        const TextSpan(text: ' each'),
+                      ],
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: AppText.tabular,
+                    ),
+                  ),
+                  // A line that loses money is worth flagging at the till,
+                  // not only where the discount was set.
+                  if (p.sellsBelowCost) ...[
                     const SizedBox(height: 4),
-                    Text(
-                      Formatters.currency(item.total),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    AppBadge.warning(
+                      label: "Below cost",
+                      icon: Icons.trending_down,
                     ),
                   ],
-                ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _QtyStepper(
+                    quantity: item.quantity,
+                    onIncrease: onIncrease,
+                    onDecrease: onDecrease,
+                  ),
+                ],
               ),
-              // Quantity stepper
-              Container(
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _StepBtn(
-                      icon: item.quantity > 1
-                          ? Icons.remove
-                          : Icons.delete_outline,
-                      onTap: onDecrease,
-                      color: item.quantity > 1
-                          ? cs.onSurface
-                          : AppColors.danger,
-                    ),
-                    SizedBox(
-                      width: 28,
-                      child: Text(
-                        "${item.quantity}",
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    _StepBtn(
-                      icon: Icons.add,
-                      onTap: onIncrease,
-                      color: cs.primary,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _StepBtn extends StatelessWidget {
-  const _StepBtn({
-    required this.icon,
-    required this.onTap,
-    required this.color,
+/// − qty + stepper; the minus becomes a remove (trash) at quantity 1.
+class _QtyStepper extends StatelessWidget {
+  const _QtyStepper({
+    required this.quantity,
+    required this.onIncrease,
+    required this.onDecrease,
   });
-  final IconData icon;
-  final VoidCallback onTap;
-  final Color color;
+
+  final int quantity;
+  final VoidCallback onIncrease;
+  final VoidCallback onDecrease;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Icon(icon, size: 18, color: color),
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    Widget btn(IconData icon, VoidCallback onTap, String label, Color color) {
+      return Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+          child: SizedBox(
+            width: 44,
+            height: 36,
+            child: Icon(icon, size: 20, color: color),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: cs.outlineVariant),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          btn(
+            quantity > 1 ? Icons.remove_rounded : Icons.delete_outline_rounded,
+            onDecrease,
+            quantity > 1 ? 'Decrease quantity' : 'Remove item',
+            quantity > 1 ? cs.onSurface : AppColors.danger,
+          ),
+          SizedBox(
+            width: 32,
+            child: Text(
+              '$quantity',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: AppText.tabular,
+              ),
+            ),
+          ),
+          btn(Icons.add_rounded, onIncrease, 'Increase quantity', cs.onSurface),
+        ],
       ),
     );
   }
 }
 
+/// Totals + Charge. Docked at the bottom on phones, a side panel on wide
+/// screens.
 class _SummaryBar extends StatelessWidget {
   const _SummaryBar({
     required this.total,
@@ -1102,6 +1231,7 @@ class _SummaryBar extends StatelessWidget {
     required this.savings,
     required this.itemCount,
     required this.onCheckout,
+    this.sidePanel = false,
   });
 
   final double total;
@@ -1110,85 +1240,111 @@ class _SummaryBar extends StatelessWidget {
   final double savings;
   final int itemCount;
   final VoidCallback onCheckout;
+  final bool sidePanel;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.xl,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(AppSpacing.radiusLg),
-          topRight: Radius.circular(AppSpacing.radiusLg),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
+    final settings = SettingsService.getSettings();
+
+    Widget line(String label, String value, {Color? color}) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: color ?? cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: color ?? cs.onSurfaceVariant,
+              fontFeatures: AppText.tabular,
+            ),
           ),
         ],
       ),
-      child: SafeArea(
-        top: false,
-        child: Column(
+    );
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (sidePanel) ...[
+          Text('Summary', style: theme.textTheme.titleMedium),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        line(
+          'Subtotal · $itemCount item${itemCount == 1 ? '' : 's'}',
+          Formatters.currency(subtotal),
+        ),
+        if (tax > 0)
+          line(
+            '${settings.taxInclusive ? 'Tax incl.' : 'Tax'} (${settings.taxRate}%)',
+            Formatters.currency(tax),
+          ),
+        if (savings > 0)
+          line(
+            'Discounts',
+            '−${Formatters.currency(savings)}',
+            color: AppColors.success,
+          ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "$itemCount item${itemCount == 1 ? '' : 's'}",
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      Formatters.currency(total),
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (tax > 0)
-                      Text(
-                        "incl. tax ${Formatters.currency(tax)}",
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontSize: 10,
-                        ),
-                      ),
-                    if (savings > 0)
-                      Text(
-                        "Saving ${Formatters.currency(savings)}",
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.success,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                  ],
-                ),
-                FilledButton.icon(
-                  onPressed: onCheckout,
-                  icon: const Icon(Icons.point_of_sale),
-                  label: const Text("Checkout"),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(160, 52),
-                  ),
-                ),
-              ],
+            Expanded(child: Text('Total', style: theme.textTheme.titleMedium)),
+            Text(
+              Formatters.currency(total),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontFeatures: AppText.tabular,
+              ),
             ),
           ],
         ),
+        const SizedBox(height: AppSpacing.md),
+        if (sidePanel) const Spacer(),
+        FilledButton(
+          onPressed: onCheckout,
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Charge ${Formatters.currency(total)}'),
+          ),
+        ),
+      ],
+    );
+
+    if (sidePanel) {
+      return Container(
+        decoration: BoxDecoration(
+          color: cs.surface,
+          border: Border(
+            left: BorderSide(color: cs.outlineVariant, width: 0.5),
+          ),
+        ),
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: content,
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border(top: BorderSide(color: cs.outlineVariant, width: 0.5)),
       ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      child: content,
     );
   }
 }
@@ -1198,96 +1354,85 @@ class _EmptyCart extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppEmptyState(
       icon: Icons.shopping_cart_outlined,
-      title: 'Your cart is empty',
-      subtitle: 'Add products to start a sale',
+      title: 'Cart is empty',
+      subtitle: 'Tap a product, or scan a barcode, to start a sale.',
       actionLabel: 'Browse products',
       onAction: () => ShellController.to.goProducts(),
     );
   }
 }
 
-class _SkuQuickAdd extends StatelessWidget {
+/// Barcode/SKU entry row: scan · code field · add.
+class _SkuQuickAdd extends StatefulWidget {
+  const _SkuQuickAdd({required this.gutter});
+  final double gutter;
+
+  @override
+  State<_SkuQuickAdd> createState() => _SkuQuickAddState();
+}
+
+class _SkuQuickAddState extends State<_SkuQuickAdd> {
+  final _code = TextEditingController();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _addByCode() {
+    final code = _code.text.trim();
+    if (code.isEmpty) return;
+    _code.clear();
+    BarcodeScannerHelper.addSkuToCart(code);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final skuController = TextEditingController();
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        widget.gutter,
         AppSpacing.md,
-        AppSpacing.lg,
+        widget.gutter,
         0,
       ),
       child: Row(
         children: [
-          // Camera scan button
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          Expanded(
+            child: TextField(
+              textAlignVertical: TextAlignVertical.center,
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                hintText: "Barcode or SKU",
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: IconButton(
+                  tooltip: 'Add',
+                  onPressed: _addByCode,
+                  icon: const Icon(Icons.keyboard_return_rounded, size: 20),
+                ),
+              ),
+              onSubmitted: (_) => _addByCode(),
             ),
-            child: IconButton(
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          SizedBox(
+            height: 50,
+            child: OutlinedButton.icon(
               onPressed: () => BarcodeScannerHelper.scanAndLookup(
                 onScanned: (code) => BarcodeScannerHelper.addSkuToCart(code),
               ),
-              icon: Icon(
-                Icons.qr_code_scanner,
-                color: AppColors.accent,
-                size: 24,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 50),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
               ),
-              tooltip: "Scan barcode",
-              style: IconButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                ),
-              ),
+              icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+              label: const Text('Scan'),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: TextField(
-              controller: skuController,
-              textCapitalization: TextCapitalization.characters,
-              decoration: InputDecoration(
-                hintText: "Enter barcode or SKU...",
-                prefixIcon: const Icon(Icons.search, size: 20),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                ),
-                filled: true,
-              ),
-              onSubmitted: (value) => _addByCode(skuController),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          FilledButton.tonal(
-            onPressed: () => _addByCode(skuController),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              padding: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              ),
-            ),
-            child: const Icon(Icons.add, size: 22),
           ),
         ],
       ),
     );
-  }
-
-  void _addByCode(TextEditingController controller) {
-    final code = controller.text.trim();
-    if (code.isEmpty) return;
-    controller.clear();
-    BarcodeScannerHelper.addSkuToCart(code);
   }
 }

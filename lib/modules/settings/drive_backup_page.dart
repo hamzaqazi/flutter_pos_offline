@@ -6,7 +6,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Page showing backups stored in the user's Google Drive, with
 /// restore/delete options.
@@ -104,8 +103,8 @@ class _DriveBackupPageState extends State<DriveBackupPage> {
         'Saved!',
         'Backup (${info.formattedSize}) saved to your device',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.success.withValues(alpha: 0.15),
-        colorText: AppColors.success,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
         duration: const Duration(seconds: 3),
       );
     } catch (e) {
@@ -241,8 +240,8 @@ class _DriveBackupPageState extends State<DriveBackupPage> {
         'Restored!',
         'Cloud backup from ${info.formattedDate} restored successfully',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.success.withValues(alpha: 0.15),
-        colorText: AppColors.success,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
         duration: const Duration(seconds: 4),
       );
     }
@@ -275,26 +274,8 @@ class _DriveBackupPageState extends State<DriveBackupPage> {
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 16,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, letterSpacing: -0.2),
           child: const Text("Google Drive Backups"),
-        ),
-        flexibleSpace: FlexibleSpaceBar(
-          background: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primaryContainer,
-                  Theme.of(context).colorScheme.surface,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
         ),
         actions: [
           IconButton(
@@ -405,7 +386,7 @@ class _DriveBackupTile extends StatelessWidget {
                                 'LATEST',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: AppColors.success,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 9,
                                 ),
                               ),
@@ -434,7 +415,7 @@ class _DriveBackupTile extends StatelessWidget {
                 SizedBox(
                   width: 38,
                   height: 38,
-                  child: IconButton.outlined(
+                  child: IconButton.filledTonal(
                     onPressed: onDownload,
                     icon: const Icon(Icons.download_outlined, size: 18),
                     tooltip: 'Save to device',
@@ -457,9 +438,6 @@ class _DriveBackupTile extends StatelessWidget {
                     label: const Text('Restore'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.warning,
-                      side: BorderSide(
-                        color: AppColors.warning.withValues(alpha: 0.5),
-                      ),
                     ),
                   ),
                 ),
@@ -473,9 +451,6 @@ class _DriveBackupTile extends StatelessWidget {
                     label: const Text('Delete'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.danger,
-                      side: BorderSide(
-                        color: AppColors.danger.withValues(alpha: 0.5),
-                      ),
                     ),
                   ),
                 ),

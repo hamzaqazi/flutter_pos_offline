@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
@@ -6,7 +7,6 @@ import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:flutter/material.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'expenses_controller.dart';
 
@@ -15,47 +15,32 @@ class ExpensesPage extends GetView<ExpensesController> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 16,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            letterSpacing: -0.2,
           ),
           child: Text("Expenses"),
         ),
-        flexibleSpace: FlexibleSpaceBar(
-          background: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primaryContainer,
-                  Theme.of(context).colorScheme.surface,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-        ),
+        actions: [
+          // Obx: the + has to appear the moment a license is activated,
+          // without waiting for the page to be rebuilt.
+          Obx(() {
+            LicenseService.revision.value;
+            if (!LicenseService.isPremium) return const SizedBox.shrink();
+            return IconButton(
+              onPressed: () => _showAddExpenseDialog(context),
+              icon: const Icon(Icons.add_rounded, size: 28),
+              color: AppColors.seed,
+              tooltip: 'Add expense',
+            );
+          }),
+          const SizedBox(width: AppSpacing.xs),
+        ],
       ),
-      // Obx: the FAB has to appear the moment a license is activated,
-      // without waiting for the page to be rebuilt (tab switch / restart).
-      floatingActionButton: Obx(() {
-        LicenseService.revision.value;
-        if (!LicenseService.isPremium) return const SizedBox.shrink();
-        return FloatingActionButton.extended(
-          onPressed: () => _showAddExpenseDialog(context),
-          icon: const Icon(Icons.add),
-          label: const Text("Add expense"),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSpacing.huge),
-          ),
-        );
-      }),
       body: PremiumGate(
         feature: 'Expense Tracking',
         child: Obx(() {
@@ -67,36 +52,36 @@ class ExpensesPage extends GetView<ExpensesController> {
             ..sort((a, b) => b.date.compareTo(a.date));
 
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Total banner
-              Container(
+              Card(
                 margin: const EdgeInsets.all(AppSpacing.lg),
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.danger,
-                      AppColors.danger.withValues(alpha: 0.75),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Total expenses",
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        Formatters.currency(controller.totalExpenses),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: AppText.tabular,
+                            ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        "${sorted.length} ${sorted.length == 1 ? 'entry' : 'entries'}",
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      "Total Expenses",
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-                    Text(
-                      Formatters.currency(controller.totalExpenses),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
                 ),
               ),
 
@@ -106,7 +91,7 @@ class ExpensesPage extends GetView<ExpensesController> {
                     AppSpacing.lg,
                     0,
                     AppSpacing.lg,
-                    AppSpacing.xxl,
+                    48, // clears the home indicator
                   ),
                   itemCount: sorted.length,
                   separatorBuilder: (_, __) =>
@@ -171,25 +156,7 @@ class ExpensesPage extends GetView<ExpensesController> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: AppColors.danger.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.account_balance_wallet_outlined,
-                            color: AppColors.danger,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Text("Add Expense", style: theme.textTheme.titleLarge),
-                      ],
-                    ),
+                    Text("Add Expense", style: theme.textTheme.titleLarge),
                     const SizedBox(height: AppSpacing.xl),
                     TextField(
                       controller: amountController,
@@ -201,20 +168,14 @@ class ExpensesPage extends GetView<ExpensesController> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    DropdownButtonFormField<String>(
+                    AppPickerField<String>(
+                      label: "Category",
                       value: selectedCategory,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: "Category",
-                        prefixIcon: Icon(Icons.category_outlined),
-                      ),
-                      items: ExpenseModel.categories
-                          .map(
-                            (c) => DropdownMenuItem(value: c, child: Text(c)),
-                          )
+                      options: ExpenseModel.categories
+                          .map((c) => AppPickerOption(c, c))
                           .toList(),
                       onChanged: (value) =>
-                          setState(() => selectedCategory = value!),
+                          setState(() => selectedCategory = value),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     TextField(
@@ -307,32 +268,10 @@ class _ExpenseTile extends StatelessWidget {
     }
   }
 
-  Color _colorForCategory(String category) {
-    switch (category) {
-      case 'Rent':
-        return const Color(0xFF8B5CF6);
-      case 'Salary':
-        return const Color(0xFF06B6D4);
-      case 'Utilities':
-        return const Color(0xFFF59E0B);
-      case 'Maintenance':
-        return const Color(0xFFEF4444);
-      case 'Supplies':
-        return const Color(0xFF10B981);
-      case 'Transport':
-        return const Color(0xFF3B82F6);
-      case 'Marketing':
-        return const Color(0xFFEC4899);
-      default:
-        return const Color(0xFF6B7280);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final color = _colorForCategory(expense.category);
 
     return RepaintBoundary(
       child: Card(
@@ -341,16 +280,16 @@ class _ExpenseTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: AppColors.muted,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 ),
                 child: Icon(
                   _iconForCategory(expense.category),
-                  color: color,
-                  size: 22,
+                  color: AppColors.textSecondary,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -363,41 +302,15 @@ class _ExpenseTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                          ),
-                          child: Text(
-                            expense.category,
-                            style: TextStyle(
-                              color: color,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Text(
-                          Formatters.dateTime(expense.date),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      "${expense.category} · ${Formatters.dateTime(expense.date)}",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
                     ),
                   ],
                 ),
@@ -406,8 +319,8 @@ class _ExpenseTile extends StatelessWidget {
               Text(
                 Formatters.currency(expense.amount),
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppColors.danger,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppText.tabular,
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
@@ -415,10 +328,10 @@ class _ExpenseTile extends StatelessWidget {
                 onTap: onDelete,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xs),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
                   child: Icon(
                     Icons.delete_outline,
-                    size: 18,
+                    size: 20,
                     color: cs.onSurfaceVariant,
                   ),
                 ),

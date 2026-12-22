@@ -11,7 +11,6 @@ import 'package:ad_shop_pos/modules/reports/charts_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:printing/printing.dart';
 
 import 'reports_controller.dart';
@@ -27,10 +26,10 @@ class ReportsPage extends GetView<ReportsController> {
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 16,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            letterSpacing: -0.2,
           ),
           child: Text("Reports & Analytics"),
         ),
@@ -45,25 +44,6 @@ class ReportsPage extends GetView<ReportsController> {
             );
           }),
         ],
-        flexibleSpace: FlexibleSpaceBar(
-          background: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primaryContainer,
-                  Theme.of(context).colorScheme.surface,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-        ),
-        elevation: 20,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
-        ),
-        backgroundColor: Theme.of(context).colorScheme.surface,
       ),
       body: PremiumGate(
         feature: 'Reports & Analytics',
@@ -82,8 +62,6 @@ class ReportsPage extends GetView<ReportsController> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Date range", style: theme.textTheme.titleSmall),
-                    const SizedBox(height: AppSpacing.sm),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
@@ -129,7 +107,7 @@ class ReportsPage extends GetView<ReportsController> {
                         Icon(
                           Icons.date_range,
                           size: 14,
-                          color: sel == null ? cs.onSurfaceVariant : cs.primary,
+                          color: cs.onSurfaceVariant,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -138,10 +116,7 @@ class ReportsPage extends GetView<ReportsController> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: sel == null
-                                  ? cs.onSurfaceVariant
-                                  : cs.primary,
-                              fontWeight: FontWeight.w600,
+                              color: cs.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -161,6 +136,7 @@ class ReportsPage extends GetView<ReportsController> {
                   children: [
                     TabBar(
                       isScrollable: true,
+                      tabAlignment: TabAlignment.start,
                       labelColor: cs.primary,
                       unselectedLabelColor: cs.onSurfaceVariant,
                       indicatorColor: cs.primary,
@@ -286,9 +262,6 @@ class ReportsPage extends GetView<ReportsController> {
 class _SummaryTab extends GetView<ReportsController> {
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
     return Obx(
       () => SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -299,12 +272,7 @@ class _SummaryTab extends GetView<ReportsController> {
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.seed,
-                    AppColors.seed.withValues(alpha: 0.75),
-                  ],
-                ),
+                color: AppColors.card,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
               ),
               child: Column(
@@ -318,7 +286,7 @@ class _SummaryTab extends GetView<ReportsController> {
                           value: Formatters.currency(controller.totalRevenue),
                         ),
                       ),
-                      Container(width: 1, height: 36, color: Colors.white24),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: _BannerStat(
                           label: "Net Profit",
@@ -339,7 +307,7 @@ class _SummaryTab extends GetView<ReportsController> {
                           value: "${controller.netMargin.toStringAsFixed(1)}%",
                         ),
                       ),
-                      Container(width: 1, height: 36, color: Colors.white24),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: _BannerStat(
                           label: "Avg. Sale",
@@ -356,96 +324,46 @@ class _SummaryTab extends GetView<ReportsController> {
             ),
             const SizedBox(height: AppSpacing.lg),
 
-            // Stats grid
-            Row(
-              children: [
-                Expanded(
-                  child: _StatBox(
-                    icon: Icons.receipt_long_outlined,
-                    label: "Transactions",
-                    value: controller.totalTransactions.toString(),
-                    color: AppColors.accent,
+            // Breakdown: one grouped list instead of a grid of icon cards
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _ValueRow(
+                    "Transactions",
+                    controller.totalTransactions.toString(),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: _StatBox(
-                    icon: Icons.shopping_bag_outlined,
-                    label: "Items sold",
-                    value: controller.totalItemsSold.toString(),
-                    color: AppColors.seed,
+                  _ValueRow("Items sold", controller.totalItemsSold.toString()),
+                  _ValueRow(
+                    "Discounts given",
+                    Formatters.currency(controller.totalDiscount),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatBox(
-                    icon: Icons.discount_outlined,
-                    label: "Discounts given",
-                    value: Formatters.currency(controller.totalDiscount),
-                    color: AppColors.danger,
+                  _ValueRow(
+                    "Cost of goods",
+                    Formatters.currency(controller.totalCOGS),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: _StatBox(
-                    icon: Icons.account_balance_wallet_outlined,
-                    label: "Cost of goods",
-                    value: Formatters.currency(controller.totalCOGS),
-                    color: AppColors.warning,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatBox(
-                    icon: Icons.receipt_outlined,
-                    label: "Tax collected",
+                  _ValueRow(
+                    "Tax collected",
+                    Formatters.currency(controller.totalTax),
                     tooltip: FinancialTooltips.taxCollected,
-                    value: Formatters.currency(controller.totalTax),
-                    color: AppColors.accent,
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: _StatBox(
-                    icon: Icons.money_off_outlined,
-                    label: "Expenses",
+                  _ValueRow(
+                    "Expenses",
+                    Formatters.currency(controller.totalExpenses),
                     tooltip: FinancialTooltips.expenses,
-                    value: Formatters.currency(controller.totalExpenses),
-                    color: AppColors.danger,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatBox(
-                    icon: Icons.assignment_return_outlined,
-                    label: "Refunds",
+                  _ValueRow(
+                    "Refunds",
+                    Formatters.currency(controller.totalRefunds),
                     tooltip: FinancialTooltips.refunds,
-                    value: Formatters.currency(controller.totalRefunds),
-                    color: AppColors.warning,
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: _StatBox(
-                    icon: Icons.undo_outlined,
-                    label: "Return transactions",
-                    value: controller.totalReturnTransactions.toString(),
-                    color: AppColors.violet,
+                  _ValueRow(
+                    "Return transactions",
+                    controller.totalReturnTransactions.toString(),
+                    last: true,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -474,7 +392,6 @@ class _TopProductsTab extends GetView<ReportsController> {
         separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
         itemBuilder: (_, index) {
           final p = products[index];
-          final accent = AppColors.forCategory(p.category);
           final rank = index + 1;
 
           return Card(
@@ -487,24 +404,17 @@ class _TopProductsTab extends GetView<ReportsController> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: rank <= 3
-                          ? AppColors.warning.withValues(alpha: 0.15)
-                          : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                      color: AppColors.muted,
                       borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                     ),
                     child: Center(
-                      child: rank <= 3
-                          ? Icon(
-                              Icons.emoji_events_outlined,
-                              size: 18,
-                              color: AppColors.warning,
-                            )
-                          : Text(
-                              "$rank",
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                      child: Text(
+                        "$rank",
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontFeatures: AppText.tabular,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -518,40 +428,15 @@ class _TopProductsTab extends GetView<ReportsController> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.xs,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(
-                                  AppSpacing.radiusSm,
-                                ),
-                              ),
-                              child: Text(
-                                p.category,
-                                style: TextStyle(
-                                  color: accent,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              "${p.quantity} sold",
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          "${p.category} · ${p.quantity} sold",
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -642,8 +527,8 @@ class _CategoriesTab extends GetView<ReportsController> {
                       Text(
                         Formatters.currency(cat.revenue),
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: cs.primary,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppText.tabular,
                         ),
                       ),
                     ],
@@ -654,8 +539,8 @@ class _CategoriesTab extends GetView<ReportsController> {
                     borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                     child: LinearProgressIndicator(
                       value: pct,
-                      minHeight: 8,
-                      backgroundColor: accent.withValues(alpha: 0.12),
+                      minHeight: 6,
+                      backgroundColor: AppColors.muted,
                       valueColor: AlwaysStoppedAnimation(accent),
                     ),
                   ),
@@ -670,10 +555,9 @@ class _CategoriesTab extends GetView<ReportsController> {
                         ),
                       ),
                       Text(
-                        "Profit: ${Formatters.currency(cat.profit)}",
+                        "Profit ${Formatters.currency(cat.profit)}",
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.success,
-                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppText.tabular,
                         ),
                       ),
                     ],
@@ -714,17 +598,7 @@ class _ExpensesTab extends GetView<ReportsController> {
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    controller.netProfit >= 0
-                        ? AppColors.success
-                        : AppColors.danger,
-                    (controller.netProfit >= 0
-                            ? AppColors.success
-                            : AppColors.danger)
-                        .withValues(alpha: 0.75),
-                  ],
-                ),
+                color: AppColors.card,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
               ),
               child: Column(
@@ -738,7 +612,7 @@ class _ExpensesTab extends GetView<ReportsController> {
                           value: Formatters.currency(controller.totalProfit),
                         ),
                       ),
-                      Container(width: 1, height: 36, color: Colors.white24),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: _BannerStat(
                           label: "Expenses",
@@ -757,7 +631,7 @@ class _ExpensesTab extends GetView<ReportsController> {
                           value: Formatters.currency(controller.netProfit),
                         ),
                       ),
-                      Container(width: 1, height: 36, color: Colors.white24),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: _BannerStat(
                           label: "Net Margin",
@@ -977,7 +851,6 @@ class _InventoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.forCategory(product.category);
     final isOut = product.stock <= 0;
 
     return Card(
@@ -992,14 +865,14 @@ class _InventoryTile extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
+                color: AppColors.muted,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
               ),
               child: Center(
                 child: Text(
                   "${product.stock}",
                   style: TextStyle(
-                    color: isOut ? AppColors.danger : accent,
+                    color: isOut ? AppColors.danger : cs.onSurface,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -1053,32 +926,27 @@ class _BannerStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.bodySmall;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (tooltip != null)
+          TooltipLabel(label: label, tooltip: tooltip!, style: labelStyle)
+        else
+          Text(label, style: labelStyle),
+        const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
           child: Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppText.tabular,
             ),
           ),
         ),
-        const SizedBox(height: 2),
-        if (tooltip != null)
-          TooltipLabel(
-            label: label,
-            tooltip: tooltip!,
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-            iconColor: Colors.white54,
-          )
-        else
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-          ),
       ],
     );
   }
@@ -1108,7 +976,7 @@ class _StatBox extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 20),
+            Icon(icon, color: theme.colorScheme.onSurfaceVariant, size: 20),
             const SizedBox(height: AppSpacing.sm),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -1116,7 +984,8 @@ class _StatBox extends StatelessWidget {
               child: Text(
                 value,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppText.tabular,
                 ),
               ),
             ),
@@ -1232,8 +1101,8 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
         'Could not generate report',
         '$e',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.dangerLight,
-        colorText: AppColors.danger,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
       );
     }
   }
@@ -1434,7 +1303,6 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: cs.primary,
-                          side: BorderSide(color: cs.primary),
                         ),
                         icon: const Icon(Icons.ios_share),
                         label: const Text('Share'),
@@ -1480,5 +1348,54 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
       setState(() => _bytes = null);
       _c.setCustomRange(picked.start, picked.end);
     }
+  }
+}
+
+/// Label on the left, tabular value on the right, hairline below.
+class _ValueRow extends StatelessWidget {
+  const _ValueRow(this.label, this.value, {this.tooltip, this.last = false});
+  final String label;
+  final String value;
+  final String? tooltip;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.bodyMedium;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: 12,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: tooltip != null
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: TooltipLabel(
+                          label: label,
+                          tooltip: tooltip!,
+                          style: labelStyle,
+                        ),
+                      )
+                    : Text(label, style: labelStyle),
+              ),
+              Text(
+                value,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppText.tabular,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!last) const Divider(height: 1, indent: AppSpacing.lg),
+      ],
+    );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
@@ -7,7 +8,6 @@ import 'package:ad_shop_pos/widgets/product_image_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'products_controller.dart';
 
@@ -53,8 +53,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
     final product = widget.product;
     if (product == null) {
       _selectedCategory =
-          Get.find<CategoryController>().categoryNames.firstOrNull ??
-          "General";
+          Get.find<CategoryController>().categoryNames.firstOrNull ?? "General";
       // New products start with a suggested SKU.
       _skuController.text = _controller.generateSku(_selectedCategory);
     } else {
@@ -63,8 +62,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
       _skuController.text = product.sku;
       _barcodeController.text = product.barcode;
       _priceController.text = product.price.toStringAsFixed(0);
-      _purchasePriceController.text =
-          product.purchasePrice.toStringAsFixed(0);
+      _purchasePriceController.text = product.purchasePrice.toStringAsFixed(0);
       _discountController.text = product.discount.toStringAsFixed(0);
       _stockController.text = product.stock.toString();
       _selectedCategory = product.category;
@@ -88,9 +86,119 @@ class _ProductFormPageState extends State<ProductFormPage> {
   void _regenerateSku(String category) =>
       _skuController.text = _controller.generateSku(category);
 
+  /// "New category" from the category picker: name only; the color is
+  /// assigned automatically (editable later in Settings → Categories).
+  /// Returns the new category's name, or null if cancelled.
+  Future<String?> _quickAddCategory(BuildContext context) {
+    final catController = Get.find<CategoryController>();
+    final nameController = TextEditingController();
+    String? error;
+
+    void submit(BuildContext ctx, StateSetter setSheetState) {
+      final name = nameController.text.trim();
+      if (name.isEmpty) {
+        setSheetState(() => error = 'Enter a name.');
+        return;
+      }
+      if (catController.exists(name)) {
+        setSheetState(() => error = '"$name" already exists.');
+        return;
+      }
+      catController.addCategory(name, catController.nextColor);
+      Navigator.of(ctx).pop(name);
+    }
+
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final theme = Theme.of(ctx);
+          return Padding(
+            padding: EdgeInsets.only(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'New category',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                TextField(
+                  controller: nameController,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => submit(ctx, setSheetState),
+                  onChanged: (_) {
+                    if (error != null) setSheetState(() => error = null);
+                  },
+                  decoration: InputDecoration(
+                    labelText: 'Name',
+                    hintText: 'e.g. Shoes, Electronics',
+                    errorText: error,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'You can change its color later in More → Categories.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton(
+                        onPressed: () => submit(ctx, setSheetState),
+                        child: const Text('Add category'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     // Live figures for the below-cost warning: an empty or unparseable box
     // counts as 0, matching what Save will store.
     final priceNow = double.tryParse(_priceController.text.trim()) ?? 0;
@@ -101,29 +209,13 @@ class _ProductFormPageState extends State<ProductFormPage> {
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 16,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            letterSpacing: -0.2,
           ),
           child: Text(_isEditing ? "Edit Product" : "Add Product"),
         ),
-        flexibleSpace: FlexibleSpaceBar(
-          background: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [cs.primaryContainer, cs.surface],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-        ),
-        elevation: 20,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
-        ),
-        backgroundColor: cs.surface,
       ),
       body: Column(
         children: [
@@ -138,8 +230,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                     children: [
                       ProductImagePicker(
                         imagePath: _imagePath,
-                        onChanged: (path) =>
-                            setState(() => _imagePath = path),
+                        onChanged: (path) => setState(() => _imagePath = path),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       TextField(
@@ -147,7 +238,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
                         textCapitalization: TextCapitalization.words,
                         decoration: const InputDecoration(
                           labelText: "Product name",
-                          prefixIcon: Icon(Icons.label_outline),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -156,7 +246,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
                         textCapitalization: TextCapitalization.words,
                         decoration: const InputDecoration(
                           labelText: "Brand (optional)",
-                          prefixIcon: Icon(Icons.branding_watermark_outlined),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -166,18 +255,16 @@ class _ProductFormPageState extends State<ProductFormPage> {
                           Expanded(
                             child: TextField(
                               controller: _skuController,
-                              textCapitalization:
-                                  TextCapitalization.characters,
+                              textCapitalization: TextCapitalization.characters,
                               decoration: const InputDecoration(
                                 labelText: "SKU",
                                 hintText: "e.g. W0001",
-                                prefixIcon: Icon(Icons.tag_outlined),
                                 isDense: true,
                               ),
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
-                          IconButton.outlined(
+                          IconButton.filledTonal(
                             onPressed: () {
                               _regenerateSku(_selectedCategory);
                               setState(() {});
@@ -198,22 +285,22 @@ class _ProductFormPageState extends State<ProductFormPage> {
                               decoration: const InputDecoration(
                                 labelText: "Barcode",
                                 hintText: "e.g. 8901234567890",
-                                prefixIcon: Icon(Icons.qr_code_outlined),
                                 isDense: true,
                               ),
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
-                          IconButton.outlined(
+                          IconButton.filledTonal(
                             onPressed: () async {
-                              final result = await BarcodeScannerHelper
-                                  .scanAndLookupRaw();
+                              final result =
+                                  await BarcodeScannerHelper.scanAndLookupRaw();
                               // Guard: the page can be dismissed while the
                               // scan is still in flight.
                               if (!mounted) return;
                               if (result != null && result.isNotEmpty) {
-                                setState(() =>
-                                    _barcodeController.text = result);
+                                setState(
+                                  () => _barcodeController.text = result,
+                                );
                               }
                             },
                             icon: const Icon(Icons.qr_code_scanner, size: 20),
@@ -231,7 +318,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
                               onChanged: (_) => setState(() {}),
                               decoration: const InputDecoration(
                                 labelText: "Sell price",
-                                prefixIcon: Icon(Icons.sell_outlined),
                               ),
                             ),
                           ),
@@ -243,7 +329,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
                               onChanged: (_) => setState(() {}),
                               decoration: const InputDecoration(
                                 labelText: "Purchase price",
-                                prefixIcon: Icon(Icons.payments_outlined),
                               ),
                             ),
                           ),
@@ -259,7 +344,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
                               onChanged: (_) => setState(() {}),
                               decoration: const InputDecoration(
                                 labelText: "Discount %",
-                                prefixIcon: Icon(Icons.discount_outlined),
                                 suffixText: "%",
                               ),
                             ),
@@ -271,7 +355,6 @@ class _ProductFormPageState extends State<ProductFormPage> {
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
                                 labelText: "Stock",
-                                prefixIcon: Icon(Icons.inventory_2_outlined),
                               ),
                             ),
                           ),
@@ -286,23 +369,18 @@ class _ProductFormPageState extends State<ProductFormPage> {
                         discountPercent: discountNow,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      DropdownButtonFormField<String>(
+                      AppPickerField<String>(
+                        label: "Category",
                         value: _selectedCategory,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: "Category",
-                          prefixIcon: Icon(Icons.category_outlined),
-                        ),
-                        items: Get.find<CategoryController>().categoryNames
-                            .map(
-                              (name) => DropdownMenuItem(
-                                value: name,
-                                child: Text(name),
-                              ),
-                            )
+                        options: Get.find<CategoryController>().categoryNames
+                            .map((name) => AppPickerOption(name, name))
                             .toList(),
+                        action: AppPickerAction<String>(
+                          label: "New category",
+                          icon: Icons.add_rounded,
+                          onTap: () => _quickAddCategory(context),
+                        ),
                         onChanged: (value) {
-                          if (value == null) return;
                           setState(() {
                             _selectedCategory = value;
                             if (!_isEditing) _regenerateSku(value);
@@ -328,7 +406,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
               child: Row(
                 children: [
                   if (_isEditing) ...[
-                    IconButton.outlined(
+                    IconButton.filledTonal(
                       onPressed: _delete,
                       icon: const Icon(Icons.delete_outline, size: 20),
                       color: AppColors.danger,
@@ -385,8 +463,9 @@ class _ProductFormPageState extends State<ProductFormPage> {
     // silently save a free or negatively-priced product.
     final priceVal = double.tryParse(_priceController.text.trim());
     final purchaseText = _purchasePriceController.text.trim();
-    final purchaseVal =
-        purchaseText.isEmpty ? 0.0 : double.tryParse(purchaseText);
+    final purchaseVal = purchaseText.isEmpty
+        ? 0.0
+        : double.tryParse(purchaseText);
     final stockVal = int.tryParse(_stockController.text.trim());
     if (priceVal == null ||
         purchaseVal == null ||
@@ -397,7 +476,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
       Get.snackbar(
         "Invalid value",
         "Enter a valid sell price, purchase price and stock — none can be "
-        "negative",
+            "negative",
         snackPosition: SnackPosition.BOTTOM,
       );
       return;

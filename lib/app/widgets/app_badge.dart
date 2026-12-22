@@ -1,7 +1,7 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// Status badge — compact label with semantic color.
+/// Status badge — compact pill with semantic color.
 /// Used for plan types, active/inactive, trial status, etc.
 class AppBadge extends StatelessWidget {
   const AppBadge({
@@ -31,17 +31,13 @@ class AppBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedColor = color ?? _typeColor;
-    final bgColor = resolvedColor.withValues(alpha: 0.1);
-    final fgColor = resolvedColor;
+    final fgColor = color ?? _typeColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 3,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: fgColor.withValues(alpha: isDark ? 0.18 : 0.1),
         borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
       ),
       child: Row(
@@ -49,15 +45,15 @@ class AppBadge extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Icon(icon, size: 12, color: fgColor),
-            const SizedBox(width: 3),
+            const SizedBox(width: 4),
           ],
           Text(
             label,
             style: TextStyle(
               color: fgColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
             ),
           ),
         ],

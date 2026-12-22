@@ -98,23 +98,29 @@ class AppBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = _typeColor;
-    final bgColor = _typeBgColor;
 
+    // Neutral grey panel: only the small icon carries the status colour.
+    // No tinted fill, no coloured border, no coloured bold title.
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
       margin: margin ?? const EdgeInsets.only(bottom: AppSpacing.md),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: AppColors.muted,
         borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (icon != null) ...[
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: AppSpacing.md),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            const SizedBox(width: AppSpacing.sm),
           ],
           Expanded(
             child: Column(
@@ -123,8 +129,7 @@ class AppBanner extends StatelessWidget {
                 Text(
                   title,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: color,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 if (subtitle != null) ...[
@@ -133,7 +138,7 @@ class AppBanner extends StatelessWidget {
                     subtitle!,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
-                      height: 1.5,
+                      height: 1.4,
                     ),
                   ),
                 ],
@@ -141,25 +146,15 @@ class AppBanner extends StatelessWidget {
             ),
           ),
           if (actionLabel != null && onAction != null) ...[
-            const SizedBox(width: AppSpacing.md),
-            SizedBox(
-              height: 32,
-              child: FilledButton.tonal(
-                onPressed: onAction,
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                ),
-                child: Text(
-                  actionLabel!,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+            const SizedBox(width: AppSpacing.sm),
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                visualDensity: VisualDensity.compact,
               ),
+              child: Text(actionLabel!),
             ),
           ],
         ],
@@ -181,11 +176,6 @@ class AppBanner extends StatelessWidget {
         return AppColors.seed;
     }
   }
-
-  // Tinted from the type color itself (not a fixed pastel swatch) so it
-  // adapts to dark mode automatically — a fixed light-mode pastel like
-  // warningLight sits as a glaring bright patch on a dark surface.
-  Color get _typeBgColor => _typeColor.withValues(alpha: 0.1);
 }
 
 enum AppBannerType { success, warning, danger, info, trial }

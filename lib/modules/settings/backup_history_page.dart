@@ -4,7 +4,6 @@ import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/import_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Page showing all auto-backup files with restore/delete options.
 class BackupHistoryPage extends StatefulWidget {
@@ -239,8 +238,8 @@ class _BackupHistoryPageState extends State<BackupHistoryPage> {
         'Restored!',
         'Backup from ${info.formattedDate} restored successfully',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.success.withValues(alpha: 0.15),
-        colorText: AppColors.success,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
         duration: const Duration(seconds: 4),
       );
     }
@@ -248,32 +247,16 @@ class _BackupHistoryPageState extends State<BackupHistoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 16,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            letterSpacing: -0.2,
           ),
           child: const Text("Backup History"),
-        ),
-        flexibleSpace: FlexibleSpaceBar(
-          background: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primaryContainer,
-                  Theme.of(context).colorScheme.surface,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
         ),
         actions: [
           if (_backups.isNotEmpty)
@@ -330,12 +313,7 @@ class _BackupHistoryPageState extends State<BackupHistoryPage> {
                       margin: const EdgeInsets.all(AppSpacing.lg),
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.seed,
-                            AppColors.seed.withValues(alpha: 0.75),
-                          ],
-                        ),
+                        color: AppColors.card,
                         borderRadius: BorderRadius.circular(
                           AppSpacing.radiusMd,
                         ),
@@ -349,11 +327,7 @@ class _BackupHistoryPageState extends State<BackupHistoryPage> {
                               value: _backups.length.toString(),
                             ),
                           ),
-                          Container(
-                            width: 1,
-                            height: 36,
-                            color: Colors.white24,
-                          ),
+                          const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: _SummaryStat(
                               icon: Icons.sd_card_outlined,
@@ -361,11 +335,7 @@ class _BackupHistoryPageState extends State<BackupHistoryPage> {
                               value: _formattedTotalSize(),
                             ),
                           ),
-                          Container(
-                            width: 1,
-                            height: 36,
-                            color: Colors.white24,
-                          ),
+                          const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: _SummaryStat(
                               icon: Icons.schedule_outlined,
@@ -421,25 +391,22 @@ class _SummaryStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: Colors.white70, size: 18),
-        const SizedBox(height: 4),
+        Text(label, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
           child: Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppText.tabular,
             ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white70, fontSize: 10),
         ),
       ],
     );
@@ -519,7 +486,7 @@ class _BackupTile extends StatelessWidget {
                                 'LATEST',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: AppColors.success,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 9,
                                 ),
                               ),
@@ -555,9 +522,6 @@ class _BackupTile extends StatelessWidget {
                     label: const Text('Restore'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.warning,
-                      side: BorderSide(
-                        color: AppColors.warning.withValues(alpha: 0.5),
-                      ),
                     ),
                   ),
                 ),
@@ -571,9 +535,6 @@ class _BackupTile extends StatelessWidget {
                     label: const Text('Delete'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.danger,
-                      side: BorderSide(
-                        color: AppColors.danger.withValues(alpha: 0.5),
-                      ),
                     ),
                   ),
                 ),

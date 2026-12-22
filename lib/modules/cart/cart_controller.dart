@@ -133,16 +133,15 @@ class CartController extends GetxController {
   // ========== Hold / Suspend Cart ==========
 
   /// Hold (suspend) the current cart for later retrieval.
-  void holdCart({String label = ''}) {
+  void holdCart({String label = '', bool announce = true}) {
     if (cartItems.isEmpty) return;
 
     final heldCart = HeldCartModel(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       items: List.from(cartItems),
       heldAt: DateTime.now(),
-      label: label.isNotEmpty
-          ? label
-          : '${cartItems.length} item${cartItems.length == 1 ? '' : 's'}',
+      // Unnamed holds stay unnamed; the list shows item count and time.
+      label: label,
     );
 
     final box = Hive.box('held_carts');
@@ -150,11 +149,15 @@ class CartController extends GetxController {
     heldCarts.add(heldCart);
     cartItems.clear();
 
-    Get.snackbar(
-      "Cart held",
-      "Cart saved — ${heldCart.totalItems} items",
-      snackPosition: SnackPosition.BOTTOM,
-    );
+    if (announce) {
+      Get.snackbar(
+        "Sale on hold",
+        label.isNotEmpty
+            ? "$label · ${heldCart.totalItems} items. Ready for the next customer."
+            : "${heldCart.totalItems} items. Ready for the next customer.",
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
   }
 
   /// Resume a held cart (adds items back to active cart).
@@ -162,18 +165,22 @@ class CartController extends GetxController {
     final index = heldCarts.indexWhere((c) => c.id == heldCartId);
     if (index == -1) return;
 
-    // If current cart has items, hold them first
-    if (cartItems.isNotEmpty) {
-      holdCart();
+    // If current cart has items, hold them first (and say so below).
+    final parkedCurrent = cartItems.isNotEmpty;
+    if (parkedCurrent) {
+      holdCart(announce: false);
     }
 
     final heldCart = heldCarts[index];
     cartItems.assignAll(heldCart.items);
     deleteHeldCart(heldCartId);
 
+    final name = heldCart.label.isNotEmpty ? heldCart.label : "Sale";
     Get.snackbar(
-      "Cart resumed",
-      "${heldCart.totalItems} items restored",
+      "$name resumed",
+      parkedCurrent
+          ? "${heldCart.totalItems} items back in the cart. Your previous sale is on hold."
+          : "${heldCart.totalItems} items back in the cart.",
       snackPosition: SnackPosition.BOTTOM,
     );
   }

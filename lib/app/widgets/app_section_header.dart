@@ -37,6 +37,7 @@ class AppSectionHeader extends StatelessWidget {
                 style: style ??
                     theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
                     ),
               ),
               if (subtitle != null)

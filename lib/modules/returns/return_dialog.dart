@@ -268,7 +268,7 @@ void showReturnDialog(SaleModel sale) {
                               Formatters.currency(totalRefund),
                               style: theme.textTheme.titleMedium?.copyWith(
                                 color: AppColors.warning,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],

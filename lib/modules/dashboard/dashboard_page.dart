@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
-import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/widgets/premium_license_banner.dart';
 import 'package:ad_shop_pos/app/widgets/tooltip_label.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
@@ -18,7 +17,6 @@ import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class DashboardPage extends GetView<DashboardController> {
   const DashboardPage({super.key});
@@ -30,71 +28,67 @@ class DashboardPage extends GetView<DashboardController> {
 
     return Scaffold(
       appBar: AppShellAppBar(
-        title: Text('Dashboard'),
+        title: const _ShopTitle(),
         helpTopicId: 'getting-started',
         actions: const [_AutoBackupAppBarAction()],
+        // Red dot on "•••" while there's data no backup covers yet.
+        attention: () {
+          AutoBackupService.revision.value;
+          return !AutoBackupService.isEnabled &&
+              AutoBackupService.hasPendingChanges;
+        },
       ),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
           onRefresh: controller.refreshData,
           color: cs.primary,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              // ── Clean header ──
-              SliverToBoxAdapter(child: _Header(cs: cs)),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final wide = width >= 900;
+              final gutter = width >= 600 ? AppSpacing.xxl : AppSpacing.lg;
 
+              final primary = <Widget>[
+                Obx(() => _buildToday(theme, cs)),
+                Obx(() {
+                  LicenseService.revision.value;
+                  return _buildBanners(context);
+                }),
+                _buildNotifications(theme, cs),
+              ];
+              final secondary = <Widget>[
+                _buildShortcuts(),
+                Obx(() => _buildAllTime(theme)),
+              ];
+
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  AppSpacing.sm,
+                  gutter,
                   AppSpacing.navClearance,
                 ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    // ── Banners ──
-                    // Obx: license banners must refresh right after the user
-                    // activates a license (trial → paid) without a restart.
-                    Obx(() {
-                      LicenseService.revision.value;
-                      return _buildBanners(context);
-                    }),
-
-                    const SizedBox(height: AppSpacing.xxl),
-                    // ── Today's Summary ──
-                    AppSectionHeader(
-                      title: "Today's Summary",
-                      subtitle: 'Your sales performance for today',
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1100),
+                      child: wide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: Column(children: primary)),
+                                const SizedBox(width: AppSpacing.xxl),
+                                Expanded(child: Column(children: secondary)),
+                              ],
+                            )
+                          : Column(children: [...primary, ...secondary]),
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    Obx(() => _buildTodaySummary(theme, cs)),
-                    const SizedBox(height: AppSpacing.xxl),
-
-                    // ── All-Time Overview ──
-                    AppSectionHeader(
-                      title: 'All-Time Overview',
-                      subtitle: 'Total business performance since you started',
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Obx(() => _buildAllTimeGrid(theme, cs)),
-                    const SizedBox(height: AppSpacing.md),
-
-                    // ── Quick Actions ──
-                    AppSectionHeader(title: 'Quick Actions'),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildQuickActions(theme, cs),
-                    const SizedBox(height: AppSpacing.md),
-
-                    // ── Notifications ──
-                    AppSectionHeader(title: 'Notifications'),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildNotifications(theme, cs),
-                  ]),
-                ),
-              ),
-            ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -141,7 +135,7 @@ class DashboardPage extends GetView<DashboardController> {
               : '$days days of Premium left',
           subtitle: 'Upgrade to keep all your Premium features.',
           icon: isUrgent ? Icons.timer_outlined : Icons.auto_awesome_outlined,
-          accent: isUrgent ? const Color(0xFFD97706) : const Color(0xFF7C3AED),
+          accent: isUrgent ? AppColors.warning : AppColors.seed,
           showUpgrade: true,
         ),
       );
@@ -154,7 +148,7 @@ class DashboardPage extends GetView<DashboardController> {
           title: 'Unlock your full potential',
           subtitle: 'Get Returns, Reports, and more with Premium.',
           icon: Icons.workspace_premium_outlined,
-          accent: const Color(0xFF7C3AED),
+          accent: AppColors.seed,
           showUpgrade: true,
         ),
       );
@@ -171,7 +165,7 @@ class DashboardPage extends GetView<DashboardController> {
             title: 'Premium. Yours forever.',
             subtitle: LicenseService.shopName ?? '',
             icon: Icons.workspace_premium_rounded,
-            accent: const Color(0xFF059669),
+            accent: AppColors.success,
           ),
         );
       } else if (days != null && expiresAt != null) {
@@ -191,345 +185,227 @@ class DashboardPage extends GetView<DashboardController> {
             subtitle: 'Expires: ${formatDate(expiresAt)}',
             icon: isWarning ? Icons.vpn_key_outlined : Icons.verified_outlined,
             accent: isCritical
-                ? const Color(0xFFDC2626)
+                ? AppColors.danger
                 : isWarning
-                ? const Color(0xFFD97706)
-                : const Color(0xFF059669),
+                ? AppColors.warning
+                : AppColors.success,
           ),
         );
       }
     }
 
+    if (banners.isEmpty) return const SizedBox.shrink();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SizedBox(height: AppSpacing.md),
         for (var i = 0; i < banners.length; i++) ...[
-          if (i > 0) const SizedBox(height: 12),
+          if (i > 0) const SizedBox(height: AppSpacing.sm),
           banners[i],
         ],
       ],
     );
   }
 
-  // Widget _buildBanners(BuildContext context) {
-  //   return GestureDetector(
-  //     onTap: () => Get.toNamed("/license"),
-  //     child: Column(
-  //       children: [
-  //         // Trial banner
-  //         if (LicenseService.isTrialActive)
-  //           Builder(
-  //             builder: (context) {
-  //               final days = LicenseService.trialDaysRemaining;
-  //               final isUrgent = days <= 3;
-  //               return AppBanner(
-  //                 type: isUrgent ? AppBannerType.warning : AppBannerType.trial,
-  //                 icon: isUrgent
-  //                     ? Icons.timer_outlined
-  //                     : Icons.celebration_outlined,
-  //                 title: isUrgent
-  //                     ? 'Trial expires in $days day${days == 1 ? '' : 's'}!'
-  //                     : 'Free Trial — $days days remaining',
-  //                 subtitle: 'Upgrade to keep all Premium features',
-  //                 actionLabel: 'Enter Key',
-  //                 onAction: () => _showUpgradeSheet(context),
-  //               );
-  //             },
-  //           ),
-  //         // Free tier banner
-  //         if (LicenseService.isFreeTier)
-  //           AppBanner.warning(
-  //             title: 'Free Plan — Limited Features',
-  //             subtitle: 'Upgrade to unlock Returns, Reports, and more',
-  //             icon: Icons.workspace_premium_outlined,
-  //             actionLabel: 'Enter Key',
-  //             onAction: () => _showUpgradeSheet(context),
-  //           ),
-  //         // License info
-  //         Builder(
-  //           builder: (context) {
-  //             if (!LicenseService.isActivated) return const SizedBox.shrink();
-  //             final days = LicenseService.daysUntilExpiry;
-  //             final expiresAt = LicenseService.expiresAt;
-  //             if (days == null && LicenseService.storedPlan == 'lifetime') {
-  //               return AppBanner(
-  //                 type: AppBannerType.success,
-  //                 icon: Icons.workspace_premium,
-  //                 title: 'Lifetime License — Active',
-  //                 subtitle: LicenseService.shopName,
-  //               );
-  //             }
-  //             if (days == null || expiresAt == null)
-  //               return const SizedBox.shrink();
-  //             final isCritical = days <= 7;
-  //             final isWarning = days <= 30;
-  //             if (isCritical) {
-  //               return AppBanner.danger(
-  //                 title: 'License expires in $days day${days == 1 ? '' : 's'}!',
-  //                 subtitle: 'Expires: ${formatDate(expiresAt)}',
-  //                 icon: Icons.vpn_key_outlined,
-  //               );
-  //             }
-  //             if (isWarning) {
-  //               return AppBanner.warning(
-  //                 title: 'License expires in $days days',
-  //                 subtitle: 'Expires: ${formatDate(expiresAt)}',
-  //                 icon: Icons.vpn_key_outlined,
-  //               );
-  //             }
-  //             return AppBanner.success(
-  //               title: 'License active',
-  //               subtitle: 'Expires: ${formatDate(expiresAt)}',
-  //             );
-  //           },
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
-
-  // ── Today's Summary ──
-
-  Widget _buildTodaySummary(ThemeData theme, ColorScheme cs) {
+  // ── Today ──
+  Widget _buildToday(ThemeData theme, ColorScheme cs) {
     final sales = controller.todaySales.value;
     final revenue = controller.todayRevenue.value;
     final profit = controller.todayProfit.value;
     final expenses = controller.todayExpenses.value;
+    final net = profit - expenses;
 
-    if (sales == 0 && revenue == 0) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            children: [
-              Icon(
-                Icons.coffee_outlined,
-                size: 40,
-                color: AppColors.textTertiary,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'No sales yet today',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Start a sale from the POS tab',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textTertiary,
-                ),
-              ),
-            ],
+    Widget figure(String label, String value, {Color? color, String? tip}) {
+      final child = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: color,
+              fontFeatures: AppText.tabular,
+            ),
           ),
-        ),
+          Text(label, style: theme.textTheme.bodySmall),
+        ],
+      );
+      return Expanded(
+        child: tip == null
+            ? child
+            : Tooltip(
+                message: tip,
+                triggerMode: TooltipTriggerMode.tap,
+                child: child,
+              ),
       );
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Primary row: Sales, Revenue, Profit
-        Row(
-          children: [
-            Expanded(
-              child: AppStatCard(
-                label: 'Sales',
-                value: sales.toString(),
-                icon: Icons.receipt_long_outlined,
-                color: AppColors.seed,
-                tooltip: FinancialTooltips.todaySales,
-                onTap: () => ShellController.to.goSales(),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: AppStatCard(
-                label: 'Revenue',
-                value: Formatters.currency(revenue),
-                icon: Icons.payments_outlined,
-                color: AppColors.success,
-                tooltip: FinancialTooltips.todayRevenue,
-              ),
-            ),
-          ],
+        _GroupHeader(
+          'Today',
+          trailing: formatDate(DateTime.now()),
+          first: true,
         ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: AppStatCard(
-                label: 'Profit',
-                value: Formatters.currency(profit),
-                icon: Icons.trending_up_outlined,
-                color: AppColors.violet,
-                tooltip: FinancialTooltips.todayProfit,
-              ),
-            ),
-            if (expenses > 0) ...[
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: AppStatCard(
-                  label: 'Net Profit',
-                  value: Formatters.currency(profit - expenses),
-                  icon: Icons.account_balance_wallet_outlined,
-                  color: (profit - expenses) >= 0
-                      ? AppColors.success
-                      : AppColors.danger,
-                  tooltip: FinancialTooltips.netProfit,
-                  trend: expenses > 0
-                      ? 'Exp: ${Formatters.currency(expenses)}'
-                      : null,
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Tooltip(
+                  message: FinancialTooltips.todayRevenue,
+                  triggerMode: TooltipTriggerMode.tap,
+                  child: Text('Revenue', style: theme.textTheme.bodySmall),
                 ),
-              ),
-            ],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    Formatters.currency(revenue),
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      fontSize: 34,
+                      fontFeatures: AppText.tabular,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    figure(
+                      sales == 1 ? 'sale' : 'sales',
+                      '$sales',
+                      tip: FinancialTooltips.todaySales,
+                    ),
+                    figure(
+                      'profit',
+                      Formatters.currency(profit),
+                      tip: FinancialTooltips.todayProfit,
+                    ),
+                    if (expenses > 0)
+                      figure(
+                        'net after expenses',
+                        Formatters.currency(net),
+                        color: net < 0 ? AppColors.danger : null,
+                        tip: FinancialTooltips.netProfit,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => ShellController.to.goCart(),
+                        child: const Text('New sale'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    OutlinedButton.icon(
+                      onPressed: () => BarcodeScannerHelper.scanAndLookup(
+                        onScanned: (code) =>
+                            BarcodeScannerHelper.addSkuToCart(code),
+                      ),
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                      label: const Text('Scan'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── All time ── plain label / value rows
+  Widget _buildAllTime(ThemeData theme) {
+    final revenue = controller.totalRevenue.value;
+    final profit = controller.totalProfit.value;
+    final margin = revenue > 0
+        ? '${(profit / revenue * 100).toStringAsFixed(1)}%'
+        : '—';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _GroupHeader('All time'),
+        _Group(
+          children: [
+            _ValueRow(label: 'Revenue', value: Formatters.currency(revenue)),
+            _ValueRow(
+              label: 'Profit',
+              value: Formatters.currency(profit),
+              tooltip: FinancialTooltips.profit,
+            ),
+            _ValueRow(label: 'Margin', value: margin),
+            _ValueRow(
+              label: 'Sales',
+              value: '${controller.totalSales.value}',
+              onTap: () => ShellController.to.goSales(),
+            ),
+            _ValueRow(
+              label: 'Products',
+              value: '${controller.totalProducts.value}',
+              onTap: () => ShellController.to.goProducts(),
+            ),
+            _ValueRow(
+              label: 'Refunds',
+              value: Formatters.currency(controller.totalRefunds.value),
+              onTap: () => Get.toNamed('/returns'),
+            ),
+            _ValueRow(
+              label: 'Returns',
+              value: '${controller.totalReturnCount.value}',
+              onTap: () => Get.toNamed('/returns'),
+            ),
           ],
         ),
       ],
     );
   }
 
-  // ── All-Time Overview ──
-
-  Widget _buildAllTimeGrid(ThemeData theme, ColorScheme cs) {
-    final cards = [
-      AppStatCard(
-        label: 'Products',
-        value: controller.totalProducts.value.toString(),
-        icon: Icons.inventory_2_outlined,
-        color: AppColors.seed,
-        onTap: () => ShellController.to.goProducts(),
-      ),
-      AppStatCard(
-        label: 'Sales',
-        value: controller.totalSales.value.toString(),
-        icon: Icons.receipt_long_outlined,
-        color: AppColors.accent,
-        onTap: () => ShellController.to.goSales(),
-      ),
-      AppStatCard(
-        label: 'Revenue',
-        value: Formatters.currency(controller.totalRevenue.value),
-        icon: Icons.payments_outlined,
-        color: AppColors.success,
-      ),
-      AppStatCard(
-        label: 'Profit',
-        value: Formatters.currency(controller.totalProfit.value),
-        icon: Icons.trending_up_outlined,
-        color: AppColors.violet,
-        tooltip: FinancialTooltips.profit,
-      ),
-      AppStatCard(
-        label: 'Low Stock',
-        value: controller.lowStockCount.value.toString(),
-        icon: Icons.warning_amber_rounded,
-        color: AppColors.warning,
-        onTap: () => Get.toNamed('/low-stock'),
-      ),
-      AppStatCard(
-        label: 'Margin',
-        value: controller.totalRevenue.value > 0
-            ? '${(controller.totalProfit.value / controller.totalRevenue.value * 100).toStringAsFixed(1)}%'
-            : '0%',
-        icon: Icons.pie_chart_outline,
-        color: AppColors.rose,
-      ),
-      AppStatCard(
-        label: 'Refunds',
-        value: Formatters.currency(controller.totalRefunds.value),
-        icon: Icons.assignment_return_outlined,
-        color: AppColors.warning,
-        onTap: () => Get.toNamed('/returns'),
-      ),
-      AppStatCard(
-        label: 'Returns',
-        value: controller.totalReturnCount.value.toString(),
-        icon: Icons.undo_outlined,
-        color: AppColors.violet,
-        onTap: () => Get.toNamed('/returns'),
-      ),
-    ];
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppSpacing.md,
-      crossAxisSpacing: AppSpacing.md,
-      childAspectRatio: 1.35,
-      children: cards,
-    );
-  }
-
-  // ── Quick Actions ──
-
-  Widget _buildQuickActions(ThemeData theme, ColorScheme cs) {
-    final actions = [
-      _QuickActionChip(
-        icon: Icons.point_of_sale_rounded,
-        label: 'POS',
-        color: AppColors.seed,
-        onTap: () => ShellController.to.goCart(),
-      ),
-      _QuickActionChip(
-        icon: Icons.qr_code_scanner,
-        label: 'Scan',
-        color: AppColors.accent,
-        onTap: () => BarcodeScannerHelper.scanAndLookup(
-          onScanned: (code) => BarcodeScannerHelper.addSkuToCart(code),
+  // ── Shortcuts ──
+  Widget _buildShortcuts() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _GroupHeader('Shortcuts'),
+        _Group(
+          children: [
+            _LinkRow(
+              icon: Icons.bar_chart_rounded,
+              label: 'Reports',
+              onTap: () => Get.toNamed('/reports'),
+            ),
+            _LinkRow(
+              icon: Icons.people_outline_rounded,
+              label: 'Customers',
+              onTap: () => Get.toNamed('/customers'),
+            ),
+            _LinkRow(
+              icon: Icons.account_balance_wallet_outlined,
+              label: 'Expenses',
+              onTap: () => Get.toNamed('/expenses'),
+            ),
+            _LinkRow(
+              icon: Icons.assignment_return_outlined,
+              label: 'Returns',
+              onTap: () => Get.toNamed('/returns'),
+            ),
+          ],
         ),
-      ),
-      _QuickActionChip(
-        icon: Icons.inventory_2_outlined,
-        label: 'Products',
-        color: AppColors.seed,
-        onTap: () => ShellController.to.goProducts(),
-      ),
-      _QuickActionChip(
-        icon: Icons.receipt_long_outlined,
-        label: 'Sales',
-        color: AppColors.success,
-        onTap: () => ShellController.to.goSales(),
-      ),
-      _QuickActionChip(
-        icon: Icons.bar_chart_outlined,
-        label: 'Reports',
-        color: AppColors.violet,
-        onTap: () => Get.toNamed('/reports'),
-      ),
-      _QuickActionChip(
-        icon: Icons.account_balance_wallet_outlined,
-        label: 'Expenses',
-        color: AppColors.danger,
-        onTap: () => Get.toNamed('/expenses'),
-      ),
-      _QuickActionChip(
-        icon: Icons.assignment_return_outlined,
-        label: 'Returns',
-        color: AppColors.warning,
-        onTap: () => Get.toNamed('/returns'),
-      ),
-      _QuickActionChip(
-        icon: Icons.people_outline,
-        label: 'Customers',
-        color: AppColors.seed,
-        onTap: () => Get.toNamed('/customers'),
-      ),
-    ];
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: AppSpacing.sm,
-      crossAxisSpacing: AppSpacing.sm,
-      childAspectRatio: 2.8,
-      children: actions,
+      ],
     );
   }
 
-  // ── Notifications ──
-
+  // ── Needs attention ── only shown when stock needs action
   Widget _buildNotifications(ThemeData theme, ColorScheme cs) {
     return Obx(() {
       final productsCtrl = Get.find<ProductsController>();
@@ -540,32 +416,31 @@ class DashboardPage extends GetView<DashboardController> {
       final outOfStock = lowStock.where((p) => p.stock <= 0).length;
       final low = lowStock.where((p) => p.stock > 0).length;
 
-      if (lowStock.isEmpty) {
-        return AppBanner.success(
-          title: 'All products are well-stocked',
-          icon: Icons.check_circle_outline_rounded,
-        );
-      }
+      if (lowStock.isEmpty) return const SizedBox.shrink();
 
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (outOfStock > 0)
-            AppBanner.danger(
-              title: '$outOfStock out of stock',
-              subtitle: 'Products need restocking immediately',
-              icon: Icons.cancel_outlined,
-              actionLabel: 'View',
-              onAction: () => Get.toNamed('/low-stock'),
-            ),
-          if (low > 0)
-            AppBanner.warning(
-              title: '$low low stock',
-              subtitle:
-                  'Products running low (≤${settings.lowStockThreshold} units)',
-              icon: Icons.warning_amber_rounded,
-              actionLabel: 'View',
-              onAction: () => Get.toNamed('/low-stock'),
-            ),
+          const _GroupHeader('Needs attention'),
+          _Group(
+            children: [
+              if (outOfStock > 0)
+                _LinkRow(
+                  icon: Icons.error_outline_rounded,
+                  iconColor: AppColors.danger,
+                  label: '$outOfStock out of stock',
+                  onTap: () => Get.toNamed('/low-stock'),
+                ),
+              if (low > 0)
+                _LinkRow(
+                  icon: Icons.warning_amber_rounded,
+                  iconColor: AppColors.warning,
+                  label: '$low running low',
+                  detail: '≤ ${settings.lowStockThreshold} left',
+                  onTap: () => Get.toNamed('/low-stock'),
+                ),
+            ],
+          ),
         ],
       );
     });
@@ -652,9 +527,8 @@ class _AutoBackupSheetState extends State<_AutoBackupSheet> {
           ? 'Saved to this device'
           : 'Could not create the backup. Please try again.',
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: (success ? AppColors.success : AppColors.danger)
-          .withValues(alpha: 0.15),
-      colorText: success ? AppColors.success : AppColors.danger,
+      backgroundColor: AppColors.snackBar,
+      colorText: Colors.white,
     );
   }
 
@@ -706,7 +580,7 @@ class _AutoBackupSheetState extends State<_AutoBackupSheet> {
               autoOn ? 'Auto backup is on' : 'Back up your data',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -844,159 +718,219 @@ class _BackupInfoRow extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  HEADER — Clean, no gradient
+//  BUILDING BLOCKS — grouped list, native style
 // ═══════════════════════════════════════════════════════════════
 
-class _Header extends StatelessWidget {
-  const _Header({required this.cs});
-  final ColorScheme cs;
+class _ShopTitle extends StatelessWidget {
+  const _ShopTitle();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Top row: logo + shop name + actions ──
-          Row(
-            children: [
-              // Logo
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: cs.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-                child: Obx(() {
-                  final settings = Get.find<SettingsController>();
-                  final logoPath = settings.receiptSettings.value.logoPath;
-                  if (logoPath.isNotEmpty && !kIsWeb) {
-                    return ClipRRect(
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
-                      child: Image.file(
-                        File(logoPath),
-                        height: 28,
-                        width: 28,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Icon(
-                          Icons.storefront_rounded,
-                          size: 28,
-                          color: cs.primary,
-                        ),
-                      ),
-                    );
-                  }
-                  return Image.asset(
-                    'lib/assets/images/cn_pos_logo_rm.png',
-                    height: 38,
-                    width: 38,
+    return Row(
+      children: [
+        SizedBox(
+          width: 28,
+          height: 28,
+          child: Obx(() {
+            final settings = Get.find<SettingsController>();
+            final logoPath = settings.receiptSettings.value.logoPath;
+            if (logoPath.isNotEmpty && !kIsWeb) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                child: Image.file(
+                  File(logoPath),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Icon(
+                    Icons.storefront_rounded,
+                    size: 22,
                     color: cs.primary,
-                  );
-                }),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              // Shop name
-              Expanded(
-                child: Obx(() {
-                  final settings = Get.find<SettingsController>();
-                  return Text(
-                    settings.shopName,
-                    // styled it with googlefonts
-                    style: GoogleFonts.slackey(
-                      textStyle: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          // ── Greeting ──
-          Text(
-            "Welcome back 👋",
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
+                  ),
+                ),
+              );
+            }
+            return Image.asset(
+              'lib/assets/images/cn_pos_logo_rm.png',
+              color: cs.primary,
+            );
+          }),
+        ),
+        const SizedBox(width: AppSpacing.sm + 2),
+        Flexible(
+          child: Obx(() {
+            final settings = Get.find<SettingsController>();
+            return Text(
+              settings.shopName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            );
+          }),
+        ),
+      ],
+    );
+  }
+}
+
+/// Small grey caption above a group, like an iOS section header.
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader(this.title, {this.trailing, this.first = false});
+  final String title;
+  final String? trailing;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.xs,
+        first ? AppSpacing.xs : AppSpacing.xxl,
+        AppSpacing.xs,
+        AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(fontSize: 17),
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            "Here's your store at a glance",
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            ),
-          ),
+          if (trailing != null)
+            Text(trailing!, style: theme.textTheme.bodySmall),
         ],
       ),
     );
   }
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  QUICK ACTION CHIP — Compact action button for the grid
-// ═══════════════════════════════════════════════════════════════
+/// White rounded group with hairline separators between rows.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
 
-class _QuickActionChip extends StatelessWidget {
-  const _QuickActionChip({
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 0.5, thickness: 0.5, indent: 16),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Navigation row: icon · label · optional detail · chevron.
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
     required this.icon,
     required this.label,
-    required this.color,
     required this.onTap,
+    this.iconColor,
+    this.detail,
   });
 
   final IconData icon;
   final String label;
-  final Color color;
   final VoidCallback onTap;
+  final Color? iconColor;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
+    final cs = theme.colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 50),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.md,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Row(
+            children: [
+              Icon(icon, size: 22, color: iconColor ?? cs.onSurfaceVariant),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
+              if (detail != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  child: Text(detail!, style: theme.textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                  )),
+                ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Label on the left, tabular value on the right.
+class _ValueRow extends StatelessWidget {
+  const _ValueRow({
+    required this.label,
+    required this.value,
+    this.onTap,
+    this.tooltip,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    Widget labelText = Text(label, style: theme.textTheme.bodyLarge);
+    if (tooltip != null) {
+      labelText = Tooltip(
+        message: tooltip!,
+        triggerMode: TooltipTriggerMode.tap,
+        child: labelText,
+      );
+    }
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: EdgeInsets.only(
+            left: AppSpacing.lg,
+            right: onTap == null ? AppSpacing.lg : AppSpacing.sm,
           ),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                ),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  label,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+              Expanded(child: labelText),
+              Text(
+                value,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontFeatures: AppText.tabular,
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: AppColors.textTertiary,
-              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.textTertiary,
+                ),
+              ],
             ],
           ),
         ),
@@ -1081,7 +1015,7 @@ class _TrialUpgradeSheetState extends State<_TrialUpgradeSheet> {
           Text(
             'Activate Your License',
             style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),

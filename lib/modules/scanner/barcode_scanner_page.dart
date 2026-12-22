@@ -340,7 +340,7 @@ class BarcodeScannerHelper {
           "Out of stock",
           "${product.name} is out of stock",
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: AppColors.danger,
+          backgroundColor: AppColors.snackBar,
           colorText: Colors.white,
         );
       } else {

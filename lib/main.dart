@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ad_shop_pos/app/theme/app_accent.dart';
 import 'package:ad_shop_pos/app/routes/app_routes.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/google_drive_service.dart';
@@ -28,6 +29,8 @@ void main() async {
   await Hive.openBox('products');
   await Hive.openBox('sales');
   await Hive.openBox('settings');
+  // Main color picked in More → App color (before any theme is built).
+  AppAccent.loadSaved();
   await Hive.openBox('expenses');
   await Hive.openBox('returns');
   await Hive.openBox('customers');

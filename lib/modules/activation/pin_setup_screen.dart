@@ -1,8 +1,18 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import 'pin_pad.dart';
+
+/// Create or change the app PIN.
+///
+/// Two ways in:
+/// * First run (after activation) — nothing to go back to, so the top-right
+///   action is "Skip", which continues without a PIN.
+/// * From More → PIN lock — a Cancel button returns to Settings and leaves
+///   the existing PIN untouched; on success the screen pops with `true`.
 class PinSetupScreen extends StatefulWidget {
   const PinSetupScreen({super.key});
 
@@ -11,67 +21,89 @@ class PinSetupScreen extends StatefulWidget {
 }
 
 class _PinSetupScreenState extends State<PinSetupScreen> {
+  static const _length = 4;
+
+  final _dotsKey = GlobalKey<PinDotsState>();
   String _pin = '';
   String _confirmPin = '';
   bool _isConfirmStep = false;
-  bool _pinEnabled = true; // default: PIN on
+  bool _mismatch = false;
+  bool _saving = false;
+
+  /// True when opened from Settings (there's a screen to go back to).
+  bool get _fromSettings => Navigator.of(context).canPop();
+  final bool _isChange = LicenseService.isPinEnabled;
 
   void _onDigit(String digit) {
+    if (_saving) return;
     setState(() {
+      _mismatch = false;
       if (!_isConfirmStep) {
-        if (_pin.length < 4) _pin += digit;
-        if (_pin.length == 4) {
-          _isConfirmStep = true;
+        if (_pin.length < _length) _pin += digit;
+        if (_pin.length == _length) {
+          // Short pause so the 4th dot is seen filling before the step changes.
+          Future.delayed(const Duration(milliseconds: 150), () {
+            if (mounted && _pin.length == _length) {
+              setState(() => _isConfirmStep = true);
+            }
+          });
         }
       } else {
-        if (_confirmPin.length < 4) _confirmPin += digit;
-        if (_confirmPin.length == 4) {
-          _submit();
-        }
+        if (_confirmPin.length < _length) _confirmPin += digit;
+        if (_confirmPin.length == _length) _submit();
       }
     });
   }
 
   void _onDelete() {
     setState(() {
+      _mismatch = false;
       if (!_isConfirmStep) {
         if (_pin.isNotEmpty) _pin = _pin.substring(0, _pin.length - 1);
+      } else if (_confirmPin.isNotEmpty) {
+        _confirmPin = _confirmPin.substring(0, _confirmPin.length - 1);
       } else {
-        if (_confirmPin.isNotEmpty) {
-          _confirmPin = _confirmPin.substring(0, _confirmPin.length - 1);
-        } else {
-          _isConfirmStep = false;
-        }
+        // Deleting past the start of the confirm step goes back to step 1.
+        _isConfirmStep = false;
+        _pin = _pin.substring(0, _pin.length - 1);
       }
     });
   }
 
   Future<void> _submit() async {
     if (_pin != _confirmPin) {
+      _dotsKey.currentState?.shake();
+      setState(() => _mismatch = true);
+      await Future.delayed(const Duration(milliseconds: 450));
+      if (!mounted) return;
       setState(() {
+        _pin = '';
         _confirmPin = '';
         _isConfirmStep = false;
       });
-      Get.snackbar(
-        'Mismatch',
-        'PINs do not match. Please try again.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.danger.withValues(alpha: 0.15),
-        colorText: AppColors.danger,
-      );
       return;
     }
 
-    if (_pinEnabled) {
-      await LicenseService.setPin(_pin);
-    } else {
-      await LicenseService.setPin('');
-    }
+    _saving = true;
+    await LicenseService.setPin(_pin);
 
-    Get.offAllNamed('/');
+    if (_fromSettings) {
+      Get.back(result: true);
+      Get.snackbar(
+        _isChange ? 'PIN changed' : 'PIN lock is on',
+        _isChange
+            ? 'Use your new PIN next time you open the app.'
+            : "You'll be asked for this PIN each time you open the app.",
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
+      );
+    } else {
+      Get.offAllNamed('/');
+    }
   }
 
-  void _skip() async {
+  Future<void> _skip() async {
     await LicenseService.setPin('');
     Get.offAllNamed('/');
   }
@@ -79,178 +111,104 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final currentPin = _isConfirmStep ? _confirmPin : _pin;
-    final title = _isConfirmStep ? 'Confirm PIN' : 'Set PIN';
+    final fromSettings = _fromSettings;
+    final current = _isConfirmStep ? _confirmPin : _pin;
+
+    final title = _isConfirmStep
+        ? 'Confirm your PIN'
+        : (_isChange ? 'Enter a new PIN' : 'Create a PIN');
+
+    final String message;
+    final Color messageColor;
+    if (_mismatch) {
+      message = "PINs didn't match. Try again.";
+      messageColor = AppColors.danger;
+    } else if (_isConfirmStep) {
+      message = 'Enter the same 4 digits again.';
+      messageColor = AppColors.textSecondary;
+    } else {
+      message = "You'll enter it each time you open the app.";
+      messageColor = AppColors.textSecondary;
+    }
 
     return PopScope(
-      canPop: false,
+      canPop: fromSettings,
       child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          systemOverlayStyle: theme.brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          actions: [
+            if (fromSettings)
+              TextButton(
+                onPressed: () => Get.back(),
+                child: const Text('Cancel'),
+              )
+            else
+              TextButton(
+                onPressed: _skip,
+                child: Text(
+                  'Skip',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+        ),
         body: SafeArea(
+          top: false,
           child: Column(
             children: [
               const Spacer(),
-
-            // Icon
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 32,
+                color: AppColors.textSecondary,
               ),
-              child: Icon(Icons.lock_outline, color: cs.primary, size: 40),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-
-            Text(
-              title,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              _isConfirmStep
-                  ? 'Enter the same PIN again to confirm'
-                  : 'Create a 4-digit PIN to secure your app',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-
-            // PIN dots
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(4, (i) {
-                final filled = i < currentPin.length;
-                return Container(
-                  width: 20,
-                  height: 20,
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: filled ? cs.primary : cs.surfaceContainerHighest,
-                    border: Border.all(
-                      color: filled ? cs.primary : cs.outlineVariant,
-                      width: 2,
-                    ),
-                  ),
-                  child: filled
-                      ? Center(
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: cs.onPrimary,
-                            ),
-                          ),
-                        )
-                      : null,
-                );
-              }),
-            ),
-
-            const SizedBox(height: AppSpacing.xl),
-
-            // PIN toggle (optional)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-              child: Card(
-                child: SwitchListTile(
-                  value: _pinEnabled,
-                  onChanged: (v) => setState(() => _pinEnabled = v),
-                  title: const Text('Enable PIN lock'),
-                  subtitle: Text(
-                    _pinEnabled
-                        ? 'PIN will be required on app launch'
-                        : 'App will open without PIN',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                  secondary: Icon(
-                    _pinEnabled ? Icons.lock : Icons.lock_open,
-                    color: _pinEnabled ? cs.primary : cs.onSurfaceVariant,
+              const SizedBox(height: AppSpacing.lg),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: Text(
+                  title,
+                  key: ValueKey(title),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
                   ),
                 ),
               ),
-            ),
-
-            const SizedBox(height: AppSpacing.lg),
-
-            // Skip button
-            TextButton(
-              onPressed: _skip,
-              child: Text(
-                'Skip — No PIN needed',
-                style: TextStyle(color: cs.onSurfaceVariant),
-              ),
-            ),
-
-            const Spacer(),
-
-            // Numpad
-            if (_pinEnabled) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: ['1', '2', '3'].map((d) => _numpadBtn(d)).toList(),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: ['4', '5', '6'].map((d) => _numpadBtn(d)).toList(),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: ['7', '8', '9'].map((d) => _numpadBtn(d)).toList(),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        const SizedBox(width: 72, height: 72),
-                        _numpadBtn('0'),
-                        _numpadBtn('⌫', isDelete: true),
-                      ],
-                    ),
-                  ],
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                height: 20,
+                child: Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: messageColor,
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
+              PinDots(
+                key: _dotsKey,
+                filled: current.length,
+                length: _length,
+                error: _mismatch,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              // Step indicator: which of the two entries this is.
+              Text(
+                'Step ${_isConfirmStep ? 2 : 1} of 2',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              const Spacer(flex: 2),
+              PinPad(onDigit: _onDigit, onDelete: _onDelete),
+              const SizedBox(height: AppSpacing.lg),
             ],
-          ],
-        ),
-      ),
-    ),
-    );
-  }
-
-  Widget _numpadBtn(String digit, {bool isDelete = false}) {
-    final theme = Theme.of(context);
-    return SizedBox(
-      width: 72,
-      height: 72,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: isDelete ? _onDelete : () => _onDigit(digit),
-          borderRadius: BorderRadius.circular(36),
-          child: Center(
-            child: isDelete
-                ? Icon(Icons.backspace_outlined, size: 28, color: theme.colorScheme.onSurfaceVariant)
-                : Text(
-                    digit,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
           ),
         ),
       ),

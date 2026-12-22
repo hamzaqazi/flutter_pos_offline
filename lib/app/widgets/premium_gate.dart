@@ -146,7 +146,7 @@ class _LockedFeature extends StatelessWidget {
             Text(
               feature,
               style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
               textAlign: TextAlign.center,
             ),
@@ -355,7 +355,7 @@ class _UpgradeSheetState extends State<_UpgradeSheet> {
           Text(
             'Upgrade to Premium',
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
             textAlign: TextAlign.center,
           ),
@@ -593,7 +593,7 @@ class _PlanCard extends StatelessWidget {
                   style: TextStyle(
                     color: AppColors.seed,
                     fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -613,7 +613,7 @@ class _PlanCard extends StatelessWidget {
                 Text(
                   price,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: highlighted ? cs.primary : null,
                   ),
                 ),

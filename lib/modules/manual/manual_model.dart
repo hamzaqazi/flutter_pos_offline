@@ -20,7 +20,8 @@ enum ManualCategory {
   gettingStarted(
     'Getting Started',
     Icons.rocket_launch_outlined,
-    AppColors.seed,
+    // Fixed guide-card colour (enum values must be const).
+    Color(0xFF0B7A4B),
   ),
   selling('Selling', Icons.point_of_sale_outlined, AppColors.warning),
   inventory('Inventory', Icons.inventory_2_outlined, AppColors.accent),

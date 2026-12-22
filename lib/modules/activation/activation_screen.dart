@@ -843,7 +843,6 @@ import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class ActivationScreen extends StatefulWidget {
   const ActivationScreen({super.key});
@@ -982,14 +981,6 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
     return Scaffold(
       body: Container(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.center,
-            radius: 0.8,
-            colors: [cs.primary.withOpacity(0.03), cs.surface],
-            stops: const [0.0, 1.0],
-          ),
-        ),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -1009,17 +1000,17 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       'Codynest POS',
-                      style: GoogleFonts.righteous(
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 2,
-                        fontSize: 24,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        fontSize: 26,
                       ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       'Choose an option below to get started.',
-                      style: GoogleFonts.poppins(color: cs.onSurfaceVariant),
+                      style: TextStyle(color: cs.onSurfaceVariant),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.xxl),
@@ -1181,15 +1172,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
             : () => setState(() => _step = 'phone'),
         child: Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                AppColors.seed.withOpacity(0.15),
-                AppColors.seed.withOpacity(0.05),
-              ],
-            ),
-            border: Border.all(color: AppColors.seed.withOpacity(0.3)),
+            color: AppColors.card,
+            border: Border.all(color: cs.primary, width: 1.5),
             borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
           ),
           padding: const EdgeInsets.all(AppSpacing.xl),
@@ -1199,11 +1183,11 @@ class _ActivationScreenState extends State<ActivationScreen> {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.8),
+                  color: AppColors.muted,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.rocket_launch_outlined,
+                  Icons.storefront_outlined,
                   color: AppColors.seed,
                   size: 32,
                 ),
@@ -1221,7 +1205,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
               RichText(
                 textAlign: TextAlign.center,
                 text: TextSpan(
-                  style: GoogleFonts.poppins(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: theme.colorScheme.onSurface,
                     fontSize: 16,
@@ -1230,10 +1214,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     const TextSpan(text: 'Start '),
                     TextSpan(
                       text: '14-Day',
-                      style: GoogleFonts.poppins(
+                      style: TextStyle(
                         color: AppColors.seed,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const TextSpan(text: ' Free Trial'),
@@ -1243,7 +1226,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'Get full access to all premium features. No credit card required.',
-                style: GoogleFonts.poppins(
+                style: TextStyle(
                   color: cs.onSurfaceVariant.withOpacity(0.8),
                   height: 1.5,
                   fontSize: 12,
@@ -1297,18 +1280,14 @@ class _ActivationScreenState extends State<ActivationScreen> {
                         width: 46,
                         height: 46,
                         decoration: BoxDecoration(
-                          color: cs.primary.withValues(
-                            alpha: expanded ? 0.14 : 0.08,
-                          ),
+                          color: AppColors.muted,
                           borderRadius: BorderRadius.circular(
                             AppSpacing.radiusMd,
                           ),
                         ),
                         child: Icon(
                           Icons.vpn_key_rounded,
-                          color: AppColors.seed.withValues(
-                            alpha: expanded ? 0.9 : 0.7,
-                          ),
+                          color: cs.onSurfaceVariant,
                           size: 22,
                         ),
                       ),
@@ -1321,7 +1300,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           children: [
                             Text(
                               'Activate License',
-                              style: GoogleFonts.poppins(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: cs.onSurface,
@@ -1330,7 +1309,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                             const SizedBox(height: 2),
                             Text(
                               'Already have a license key?',
-                              style: GoogleFonts.poppins(
+                              style: TextStyle(
                                 fontSize: 11.5,
                                 color: cs.onSurfaceVariant,
                               ),
@@ -1385,7 +1364,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
                       Text(
                         'Unlock your full POS experience',
-                        style: GoogleFonts.poppins(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: cs.onSurface,
@@ -1396,7 +1375,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
                       Text(
                         'Enter the license key provided with your Codynest POS subscription.',
-                        style: GoogleFonts.poppins(
+                        style: TextStyle(
                           fontSize: 11.5,
                           height: 1.5,
                           color: cs.onSurfaceVariant,
@@ -1411,7 +1390,9 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       TextField(
                         controller: _keyController,
                         textCapitalization: TextCapitalization.characters,
-                        style: GoogleFonts.robotoMono(
+                        style: TextStyle(
+                          fontFamily: 'Menlo',
+                          fontFamilyFallback: const ['Courier', 'monospace'],
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 2,
@@ -1500,7 +1481,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                                 )
                               : Text(
                                   'Activate License',
-                                  style: GoogleFonts.poppins(
+                                  style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -1527,18 +1508,13 @@ class _ActivationScreenState extends State<ActivationScreen> {
                           ),
                           label: Text(
                             'Need a license? Buy via WhatsApp',
-                            style: GoogleFonts.poppins(
+                            style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFF075E54),
-                            side: BorderSide(
-                              color: const Color(
-                                0xFF075E54,
-                              ).withValues(alpha: 0.25),
-                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(
                                 AppSpacing.radiusMd,
@@ -1576,7 +1552,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
   //         children: [
   //           Text(
   //             'Activate Your License',
-  //             style: GoogleFonts.poppins(
+  //             style: TextStyle(
   //               fontWeight: FontWeight.bold,
   //               fontSize: 18,
   //             ),
@@ -1584,7 +1560,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
   //           const SizedBox(height: AppSpacing.sm),
   //           Text(
   //             'Have a license key? Enter it here to unlock the full version.',
-  //             style: GoogleFonts.poppins(
+  //             style: TextStyle(
   //               color: cs.onSurfaceVariant,
   //               fontSize: context.textTheme.bodySmall?.fontSize,
   //             ),
@@ -1636,7 +1612,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
   //                     )
   //                   : Text(
   //                       'Activate License',
-  //                       style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+  //                       style: TextStyle(fontWeight: FontWeight.bold),
   //                     ),
   //             ),
   //           ),
@@ -1655,7 +1631,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
   //               ),
   //               label: Text(
   //                 'Buy via WhatsApp',
-  //                 style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
+  //                 style: TextStyle(fontWeight: FontWeight.bold),
   //               ),
   //               style: OutlinedButton.styleFrom(
   //                 foregroundColor: const Color(0xFF075E54),
@@ -1678,14 +1654,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 480),
       child: Card(
-        elevation: 2,
-        shadowColor: cs.primary.withOpacity(0.1),
         margin: EdgeInsets.zero,
-        color: cs.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
-          side: BorderSide(color: cs.outlineVariant.withOpacity(0.3)),
-        ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
@@ -1711,33 +1680,24 @@ class _ActivationScreenState extends State<ActivationScreen> {
               const SizedBox(height: AppSpacing.lg),
               Text(
                 'Just one more step',
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'Enter your phone number to start your 14-day trial.',
-                style: GoogleFonts.poppins(
-                  color: cs.onSurfaceVariant,
-                  height: 1.5,
-                ),
+                style: TextStyle(color: cs.onSurfaceVariant, height: 1.5),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.xl),
               TextField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 1,
-                ),
+                style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 1),
                 decoration: InputDecoration(
                   labelText: 'Phone Number',
                   // hintText: '3153507075',
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.phone_outlined,
                     color: AppColors.seed,
                   ),
@@ -1778,9 +1738,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                         )
                       : Text(
                           'Confirm & Start Trial',
-                          style: GoogleFonts.poppins(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                 ),
               ),
@@ -1805,7 +1763,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
           Expanded(
             child: Text(
               error,
-              style: GoogleFonts.poppins(color: AppColors.danger, fontSize: 12),
+              style: TextStyle(color: AppColors.danger, fontSize: 12),
             ),
           ),
         ],
@@ -1832,8 +1790,8 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     'Copied to Clipboard',
                     'Device ID: $deviceId',
                     snackPosition: SnackPosition.BOTTOM,
-                    backgroundColor: cs.inverseSurface,
-                    colorText: cs.onInverseSurface,
+                    backgroundColor: AppColors.snackBar,
+                    colorText: Colors.white,
                     borderRadius: AppSpacing.radiusMd,
                     margin: const EdgeInsets.all(AppSpacing.md),
                   );
@@ -1892,7 +1850,6 @@ class _ActivationScreenState extends State<ActivationScreen> {
           'Powered by Codynest.com',
           style: theme.textTheme.labelSmall?.copyWith(
             color: cs.onSurfaceVariant.withOpacity(0.6),
-            letterSpacing: 0.8,
           ),
         ),
       ],

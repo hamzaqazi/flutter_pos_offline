@@ -53,7 +53,7 @@ void main() {
       // however wide the chip's text happens to be — reaches this assertion.
       expect(tester.takeException(), isNull);
       expect(find.text(_expenses), findsOneWidget);
-      expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
       expect(find.byTooltip(_explanation), findsOneWidget);
     });
 
@@ -61,7 +61,7 @@ void main() {
       await _pumpCard(tester, tooltip: _explanation);
 
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
       expect(find.byTooltip(_explanation), findsOneWidget);
       expect(find.byIcon(Icons.trending_flat_rounded), findsNothing);
     });
@@ -71,14 +71,14 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text(_expenses), findsOneWidget);
-      expect(find.byIcon(Icons.info_outline), findsNothing);
+      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
     });
 
     testWidgets('adds nothing to the row when given neither', (tester) async {
       await _pumpCard(tester);
 
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.info_outline), findsNothing);
+      expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
       expect(find.byIcon(Icons.trending_down_rounded), findsNothing);
     });
   });

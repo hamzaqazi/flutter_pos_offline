@@ -8,7 +8,6 @@ import 'package:ad_shop_pos/modules/manual/manual_model.dart';
 import 'package:ad_shop_pos/modules/manual/manual_nav.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Renders any single guide.
 ///
@@ -58,14 +57,11 @@ class _ManualArticlePageState extends State<ManualArticlePage> {
     final guide = _guide;
     if (guide == null) return const _MissingGuide();
 
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final color = guide.category.color;
 
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             letterSpacing: 0.5,
             fontSize: 15,
@@ -74,15 +70,6 @@ class _ManualArticlePageState extends State<ManualArticlePage> {
             guide.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [cs.primaryContainer, cs.surface],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
           ),
         ),
       ),

@@ -2,12 +2,10 @@ import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_empty_state.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
-import 'package:ad_shop_pos/modules/cart/cart_controller.dart';
 import 'package:ad_shop_pos/modules/manual/manual_nav.dart';
 import 'package:ad_shop_pos/modules/scanner/barcode_scanner_page.dart';
 import 'package:ad_shop_pos/widgets/product_card.dart';
 import 'package:flutter/material.dart';
-import 'package:ad_shop_pos/app/shell/shell_controller.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:get/get.dart';
 
@@ -35,211 +33,212 @@ class ProductsPage extends GetView<ProductsController> {
         // and cart actions plus the free-plan product counter. The manual is
         // one tap away from the empty state below and from the More tab.
         actions: [
-          // Barcode scanner button
           IconButton(
             onPressed: () => BarcodeScannerHelper.scanAndLookup(
               onScanned: (code) => BarcodeScannerHelper.addSkuToCart(code),
             ),
-            icon: const Icon(Icons.qr_code_scanner),
+            icon: const Icon(Icons.qr_code_scanner_rounded),
             tooltip: "Scan barcode",
           ),
-          GetX<CartController>(
-            builder: (cart) {
-              return Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    IconButton.filledTonal(
-                      onPressed: () => ShellController.to.goCart(),
-                      icon: const Icon(Icons.shopping_cart_outlined),
-                    ),
-                    if (cart.cartItems.isNotEmpty)
-                      Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: AppColors.danger,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: cs.surface, width: 1.5),
-                          ),
-                          constraints: const BoxConstraints(
-                            minWidth: 18,
-                            minHeight: 18,
-                          ),
-                          child: Text(
-                            cart.totalItems.toString(),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
         ],
-      ),
-
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.navClearance),
-        child: FloatingActionButton.extended(
+        // Settings live in the More tab; no gear here.
+        showSettingsAction: false,
+        primaryAction: IconButton(
           onPressed: () => Get.to(() => const ProductFormPage()),
-          icon: const Icon(Icons.add),
-          label: const Text("Add product"),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSpacing.huge),
-          ),
+          icon: const Icon(Icons.add_rounded, size: 28),
+          color: AppColors.seed,
+          tooltip: 'Add product',
         ),
       ),
-      body: Column(
-        children: [
-          // ---------- Search with SKU scan icon ----------
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: "Search by name, brand, SKU or barcode...",
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: Obx(() {
-                  final query = controller.searchQuery.value;
-                  if (query.isEmpty) return const SizedBox.shrink();
-                  return IconButton(
-                    icon: const Icon(Icons.clear, size: 20),
-                    onPressed: () => controller.searchQuery.value = '',
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final gutter = width >= 600 ? AppSpacing.xxl : AppSpacing.lg;
+          final columns = width >= 1200
+              ? 5
+              : width >= 900
+              ? 4
+              : width >= 600
+              ? 3
+              : 2;
+
+          return Column(
+            children: [
+              // ---------- Search + view toggle ----------
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  AppSpacing.xs,
+                  gutter,
+                  AppSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        textAlignVertical: TextAlignVertical.center,
+                        decoration: InputDecoration(
+                          hintText: "Search name, brand, SKU, barcode",
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: Obx(() {
+                            final query = controller.searchQuery.value;
+                            if (query.isEmpty) return const SizedBox.shrink();
+                            return IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close_rounded, size: 20),
+                              onPressed: () =>
+                                  controller.searchQuery.value = '',
+                            );
+                          }),
+                        ),
+                        onChanged: (value) =>
+                            controller.searchQuery.value = value,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Obx(
+                      () => _ViewToggle(
+                        mode: controller.viewMode.value,
+                        onChanged: (m) => controller.viewMode.value = m,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ---------- Category filter ----------
+              SizedBox(
+                height: 40,
+                child: Obx(() {
+                  final cats = [
+                    'All',
+                    ...Get.find<CategoryController>().categoryNames,
+                  ];
+                  return ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.symmetric(horizontal: gutter),
+                    itemCount: cats.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(width: AppSpacing.sm),
+                    itemBuilder: (_, i) => _categoryChip(cats[i], cs),
                   );
                 }),
               ),
-              onChanged: (value) => controller.searchQuery.value = value,
-            ),
-          ),
 
-          // ---------- View toggle ----------
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppSpacing.lg,
-              right: AppSpacing.lg,
-              bottom: AppSpacing.sm,
-            ),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Obx(
-                () => SegmentedButton<ProductViewMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ProductViewMode.grid,
-                      icon: Icon(Icons.grid_view_rounded),
-                      label: Text('Grid'),
-                    ),
-                    ButtonSegment(
-                      value: ProductViewMode.list,
-                      icon: Icon(Icons.view_list_rounded),
-                      label: Text('List'),
-                    ),
-                  ],
-                  selected: {controller.viewMode.value},
-                  onSelectionChanged: (selected) {
-                    controller.viewMode.value = selected.first;
-                  },
-                  showSelectedIcon: false,
-                ),
-              ),
-            ),
-          ),
-
-          // ---------- Category filter ----------
-          SizedBox(
-            height: 44,
-            child: Obx(() {
-              final cats = [
-                'All',
-                ...Get.find<CategoryController>().categoryNames,
-              ];
-              return ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                itemCount: cats.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(width: AppSpacing.sm),
-                itemBuilder: (_, i) => _categoryChip(cats[i], cs),
-              );
-            }),
-          ),
-
-          // ---------- Products ----------
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: controller.refreshProducts,
-              color: cs.primary,
-              child: Obx(() {
-                final items = controller.filteredProducts;
-                if (items.isEmpty) {
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      return SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: Center(
-                            child: _EmptyState(
-                              hasProducts: controller.products.isNotEmpty,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                }
-                final padding = const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.lg,
-                  AppSpacing.lg,
-                  // Floating nav clearance + room for the FAB above it
-                  AppSpacing.navClearance + AppSpacing.huge,
-                );
-
-                if (controller.viewMode.value == ProductViewMode.list) {
-                  return ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: padding,
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(height: AppSpacing.sm),
-                    itemBuilder: (_, index) =>
-                        ProductCard(product: items[index], compact: true),
-                  );
-                }
-
-                return GridView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: padding,
-                  itemCount: items.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.65,
-                    crossAxisSpacing: AppSpacing.md,
-                    mainAxisSpacing: AppSpacing.md,
+              // ---------- Result count ----------
+              Obx(() {
+                final n = controller.filteredProducts.length;
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    gutter,
+                    AppSpacing.md,
+                    gutter,
+                    0,
                   ),
-                  itemBuilder: (_, index) => ProductCard(product: items[index]),
+                  child: Row(
+                    children: [
+                      Text(
+                        '$n product${n == 1 ? '' : 's'}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               }),
-            ),
-          ),
-        ],
+
+              // ---------- Products ----------
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: controller.refreshProducts,
+                  color: cs.primary,
+                  child: Obx(() {
+                    final items = controller.filteredProducts;
+                    if (items.isEmpty) {
+                      return LayoutBuilder(
+                        builder: (context, c) {
+                          return SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: c.maxHeight,
+                              ),
+                              child: Center(
+                                child: _EmptyState(
+                                  hasProducts: controller.products.isNotEmpty,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    }
+                    final padding = EdgeInsets.fromLTRB(
+                      gutter,
+                      AppSpacing.md,
+                      gutter,
+                      // Clear the docked tab bar.
+                      AppSpacing.navClearance,
+                    );
+
+                    if (controller.viewMode.value == ProductViewMode.list) {
+                      if (width >= 900) {
+                        return GridView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: padding,
+                          itemCount: items.length,
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 560,
+                                mainAxisExtent: 90,
+                                crossAxisSpacing: AppSpacing.md,
+                                mainAxisSpacing: AppSpacing.sm,
+                              ),
+                          itemBuilder: (_, index) =>
+                              ProductCard(product: items[index], compact: true),
+                        );
+                      }
+                      return ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: padding,
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: AppSpacing.sm),
+                        itemBuilder: (_, index) =>
+                            ProductCard(product: items[index], compact: true),
+                      );
+                    }
+
+                    return GridView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: padding,
+                      itemCount: items.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        // 4:3 image (inset 6px) + fixed-height details block.
+                        mainAxisExtent:
+                            ((width -
+                                            gutter * 2 -
+                                            AppSpacing.md * (columns - 1)) /
+                                        columns -
+                                    12) *
+                                3 /
+                                4 +
+                            6 +
+                            106,
+                        crossAxisSpacing: AppSpacing.md,
+                        mainAxisSpacing: AppSpacing.md,
+                      ),
+                      itemBuilder: (_, index) =>
+                          ProductCard(product: items[index]),
+                    );
+                  }),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -252,10 +251,11 @@ class ProductsPage extends GetView<ProductsController> {
         selected: selected,
         onSelected: (_) => controller.selectedCategory.value = category,
         labelStyle: TextStyle(
-          color: selected ? cs.onPrimary : cs.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
+          color: selected ? cs.onSecondary : cs.onSurface,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
         ),
-        selectedColor: cs.primary,
+        side: BorderSide(color: selected ? cs.secondary : cs.outlineVariant),
+        selectedColor: cs.secondary,
         backgroundColor: cs.surface,
       );
     });
@@ -278,6 +278,61 @@ class _EmptyState extends StatelessWidget {
       // dead end.
       actionLabel: hasProducts ? null : 'How to add a product',
       onAction: hasProducts ? null : () => ManualNav.openGuide('add-product'),
+    );
+  }
+}
+
+/// Compact grid/list toggle that sits beside the search field.
+class _ViewToggle extends StatelessWidget {
+  const _ViewToggle({required this.mode, required this.onChanged});
+
+  final ProductViewMode mode;
+  final ValueChanged<ProductViewMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    Widget seg(ProductViewMode m, IconData icon, String tip) {
+      final selected = mode == m;
+      return Tooltip(
+        message: tip,
+        child: InkWell(
+          onTap: () => onChanged(m),
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: AppDuration.fast,
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: selected ? cs.surface : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: selected ? AppElevation.shadow(1) : null,
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: selected ? cs.onSurface : cs.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          seg(ProductViewMode.grid, Icons.grid_view_rounded, 'Grid view'),
+          seg(ProductViewMode.list, Icons.view_agenda_outlined, 'List view'),
+        ],
+      ),
     );
   }
 }

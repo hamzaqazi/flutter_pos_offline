@@ -85,9 +85,10 @@ class _SalesSearchFieldState extends State<SalesSearchField> {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: TextField(
         controller: _text,
+        textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
-          hintText: 'Search by invoice no, customer or item...',
-          prefixIcon: const Icon(Icons.search, size: 20),
+          hintText: 'Search invoice, customer or item',
+          prefixIcon: const Icon(Icons.search_rounded),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,

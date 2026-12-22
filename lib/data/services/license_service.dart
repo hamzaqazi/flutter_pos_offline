@@ -431,6 +431,91 @@ class LicenseService {
     return pin == storedPin;
   }
 
+  // ── Wrong-PIN lockout ──
+  // Shared by the unlock screen and the "enter current PIN" check, and
+  // stored in Hive so restarting the app doesn't reset it. Each lockout in
+  // a row lasts longer: 30s, 1m, 5m, then 15m.
+
+  /// Wrong tries allowed before the keypad locks.
+  static const pinMaxAttempts = 5;
+  static const _pinLockSteps = [
+    Duration(seconds: 30),
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+    Duration(minutes: 15),
+  ];
+
+  static int get _pinFailed =>
+      _box.get('license_pinFailed', defaultValue: 0) as int;
+  static int get _pinLockouts =>
+      _box.get('license_pinLockouts', defaultValue: 0) as int;
+
+  /// Time left before PIN entry is allowed again (zero when not locked).
+  static Duration get pinLockRemaining {
+    final ms = _box.get('license_pinLockedUntil', defaultValue: 0) as int;
+    if (ms == 0) return Duration.zero;
+    final left = DateTime.fromMillisecondsSinceEpoch(
+      ms,
+    ).difference(DateTime.now());
+    if (left <= Duration.zero) return Duration.zero;
+    // Guard against the clock being moved back: never wait longer than
+    // the longest step.
+    return left > _pinLockSteps.last ? _pinLockSteps.last : left;
+  }
+
+  /// Records a wrong PIN. Returns the tries left before a lockout; 0 means
+  /// the keypad is now locked for [pinLockRemaining].
+  static Future<int> registerPinFailure() async {
+    final failed = _pinFailed + 1;
+    if (failed < pinMaxAttempts) {
+      await _box.put('license_pinFailed', failed);
+      return pinMaxAttempts - failed;
+    }
+    final lockouts = _pinLockouts;
+    final step = _pinLockSteps[lockouts.clamp(0, _pinLockSteps.length - 1)];
+    await _box.put('license_pinFailed', 0);
+    await _box.put('license_pinLockouts', lockouts + 1);
+    await _box.put(
+      'license_pinLockedUntil',
+      DateTime.now().add(step).millisecondsSinceEpoch,
+    );
+    return 0;
+  }
+
+  /// Clears the counters after a correct PIN.
+  static Future<void> resetPinFailures() async {
+    await _box.put('license_pinFailed', 0);
+    await _box.put('license_pinLockouts', 0);
+    await _box.put('license_pinLockedUntil', 0);
+  }
+
+  /// Whether "Forgot PIN?" can be resolved with the license key (only
+  /// activated devices have one stored).
+  static bool get canResetPinWithKey =>
+      isActivated && licenseKey.trim().isNotEmpty;
+
+  /// Forgot-PIN recovery: if [input] matches this device's license key
+  /// (case, spaces and dashes ignored), turns PIN lock off and clears the
+  /// lockout so the owner can set a new PIN. Returns false on mismatch.
+  static Future<bool> resetPinWithLicenseKey(String input) async {
+    String norm(String v) =>
+        v.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    if (!canResetPinWithKey) return false;
+    final given = norm(input);
+    if (given.isEmpty || given != norm(licenseKey)) return false;
+    await setPin('');
+    await resetPinFailures();
+    return true;
+  }
+
+  /// "28s" / "4m 10s" — for lockout countdowns.
+  static String formatPinWait(Duration d) {
+    final secs = d.inSeconds + 1;
+    if (secs < 60) return '${secs}s';
+    final m = secs ~/ 60, r = secs % 60;
+    return r == 0 ? '${m}m' : '${m}m ${r}s';
+  }
+
   // =================== Device Info ===================
 
   /// Get this device's unique ID.

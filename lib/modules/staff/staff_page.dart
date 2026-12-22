@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/data/models/staff_model.dart';
@@ -5,7 +6,6 @@ import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class StaffPage extends GetView<StaffController> {
   const StaffPage({super.key});
@@ -20,40 +20,22 @@ class StaffPage extends GetView<StaffController> {
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 16,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            letterSpacing: -0.2,
           ),
-          child: Text("Staff Management"),
+          child: const Text("Staff"),
         ),
-        flexibleSpace: FlexibleSpaceBar(
-          background: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primaryContainer,
-                  Theme.of(context).colorScheme.surface,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
+        actions: [
+          IconButton(
+            onPressed: () => _showAddEditDialog(controller),
+            icon: const Icon(Icons.add_rounded, size: 28),
+            color: AppColors.seed,
+            tooltip: 'Add staff',
           ),
-        ),
-        elevation: 20,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
-        ),
-        backgroundColor: Theme.of(context).colorScheme.surface,
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddEditDialog(controller),
-        icon: const Icon(Icons.person_add_outlined),
-        label: const Text("Add Staff"),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.huge),
-        ),
+          const SizedBox(width: AppSpacing.xs),
+        ],
       ),
       body: Column(
         children: [
@@ -65,11 +47,8 @@ class StaffPage extends GetView<StaffController> {
                 margin: const EdgeInsets.all(AppSpacing.lg),
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.08),
+                  color: AppColors.card,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                  border: Border.all(
-                    color: AppColors.warning.withValues(alpha: 0.3),
-                  ),
                 ),
                 child: Row(
                   children: [
@@ -85,9 +64,7 @@ class StaffPage extends GetView<StaffController> {
                         children: [
                           Text(
                             "No active cashier",
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: theme.textTheme.titleSmall,
                           ),
                           Text(
                             "Set an active cashier to track who processes sales",
@@ -106,56 +83,34 @@ class StaffPage extends GetView<StaffController> {
               margin: const EdgeInsets.all(AppSpacing.lg),
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.seed,
-                    AppColors.seed.withValues(alpha: 0.75),
-                  ],
-                ),
+                color: AppColors.card,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: AppColors.muted,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.person, color: Colors.white),
+                    child: Icon(Icons.person, color: AppColors.textSecondary),
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          "Active Cashier",
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Colors.white70,
-                          ),
-                        ),
-                        Text(
-                          cashier.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          cashier.role,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
-                        ),
+                        Text("On the till", style: theme.textTheme.bodySmall),
+                        Text(cashier.name, style: theme.textTheme.titleMedium),
+                        Text(cashier.role, style: theme.textTheme.bodySmall),
                       ],
                     ),
                   ),
                   TextButton(
                     onPressed: () => controller.clearActiveCashier(),
-                    style: TextButton.styleFrom(foregroundColor: Colors.white),
                     child: const Text("Clock out"),
                   ),
                 ],
@@ -170,22 +125,32 @@ class StaffPage extends GetView<StaffController> {
                 return _EmptyStaff();
               }
 
-              return ListView.separated(
+              final staff = controller.staff;
+              return ListView(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
                   0,
                   AppSpacing.lg,
-                  100,
+                  48, // clears the home indicator
                 ),
-                itemCount: controller.staff.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(height: AppSpacing.sm),
-                itemBuilder: (_, index) {
-                  final member = controller.staff[index];
-                  final isActive =
-                      controller.activeCashierId.value == member.id;
-                  return _StaffTile(member: member, isActive: isActive);
-                },
+                children: [
+                  Card(
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < staff.length; i++) ...[
+                          if (i > 0) const Divider(height: 1, indent: 72),
+                          _StaffTile(
+                            member: staff[i],
+                            isActive:
+                                controller.activeCashierId.value == staff[i].id,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               );
             }),
           ),
@@ -212,25 +177,9 @@ void _showAddEditDialog(StaffController controller, [StaffModel? existing]) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: AppColors.seed.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                    ),
-                    child: Icon(
-                      isEdit ? Icons.edit_outlined : Icons.person_add_outlined,
-                      color: AppColors.seed,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Text(
-                    isEdit ? "Edit Staff" : "Add Staff",
-                    style: Get.textTheme.titleLarge,
-                  ),
-                ],
+              Text(
+                isEdit ? "Edit Staff" : "Add Staff",
+                style: Get.textTheme.titleLarge,
               ),
               const SizedBox(height: AppSpacing.xl),
               TextField(
@@ -242,16 +191,15 @@ void _showAddEditDialog(StaffController controller, [StaffModel? existing]) {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              DropdownButtonFormField<String>(
-                value: selectedRole,
-                decoration: const InputDecoration(
-                  labelText: "Role",
-                  prefixIcon: Icon(Icons.badge_outlined),
+              StatefulBuilder(
+                builder: (context, setState) => AppPickerField<String>(
+                  label: "Role",
+                  value: selectedRole,
+                  options: StaffPage._roles
+                      .map((r) => AppPickerOption(r, r))
+                      .toList(),
+                  onChanged: (v) => setState(() => selectedRole = v),
                 ),
-                items: StaffPage._roles
-                    .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                    .toList(),
-                onChanged: (v) => selectedRole = v ?? 'Cashier',
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
@@ -328,30 +276,32 @@ class _StaffTile extends StatelessWidget {
     final controller = Get.find<StaffController>();
 
     return RepaintBoundary(
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        color: isActive ? AppColors.seed.withValues(alpha: 0.08) : null,
+      child: Material(
+        type: MaterialType.transparency,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+          ),
           child: Row(
             children: [
               // Avatar
               Container(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: isActive
-                      ? AppColors.seed.withValues(alpha: 0.2)
-                      : cs.surfaceContainerHighest,
+                  color: AppColors.muted,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: Text(
                     member.name.isNotEmpty ? member.name[0].toUpperCase() : '?',
                     style: TextStyle(
-                      color: isActive ? AppColors.seed : cs.onSurfaceVariant,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      color: cs.onSurfaceVariant,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -365,69 +315,32 @@ class _StaffTile extends StatelessWidget {
                     Text(
                       member.name,
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _roleColor(
-                              member.role,
-                            ).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                          ),
-                          child: Text(
-                            member.role,
-                            style: TextStyle(
-                              color: _roleColor(member.role),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (member.hasPhone) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(
-                            member.phone,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      [
+                        member.role,
+                        if (member.hasPhone) member.phone,
+                      ].join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
               // Actions
               if (isActive)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.seed,
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                  ),
-                  child: const Text(
-                    "Active",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
+                Text(
+                  "On till",
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: cs.primary,
+                    fontWeight: FontWeight.w600,
                   ),
                 )
               else
-                IconButton.outlined(
+                IconButton.filledTonal(
                   onPressed: () => controller.setActiveCashier(member.id),
                   icon: const Icon(Icons.login_outlined, size: 18),
                   color: AppColors.seed,
@@ -485,17 +398,6 @@ class _StaffTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Color _roleColor(String role) {
-    switch (role) {
-      case 'Owner':
-        return AppColors.seed;
-      case 'Manager':
-        return AppColors.accent;
-      default:
-        return AppColors.success;
-    }
   }
 }
 

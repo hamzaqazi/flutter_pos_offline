@@ -120,6 +120,28 @@ class CategoryController extends GetxController {
     }
   }
 
+  /// Colors handed out to categories created without picking one (quick
+  /// add from the product form). Same set as the Settings color grid.
+  static const _quickColors = [
+    Color(0xFF6366F1),
+    Color(0xFF0EA5E9),
+    Color(0xFFEC4899),
+    Color(0xFF14B8A6),
+    Color(0xFF8B5CF6),
+    Color(0xFFF59E0B),
+    Color(0xFF10B981),
+    Color(0xFFEF4444),
+    Color(0xFF3B82F6),
+  ];
+
+  /// Next color in rotation for a new category.
+  Color get nextColor => _quickColors[categories.length % _quickColors.length];
+
+  /// True if a category with this name (case-insensitive) exists.
+  bool exists(String name) => categories.any(
+    (c) => c.name.toLowerCase() == name.trim().toLowerCase(),
+  );
+
   /// Get list of category names.
   List<String> get categoryNames => categories.map((c) => c.name).toList();
 

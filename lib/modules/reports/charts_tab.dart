@@ -189,7 +189,7 @@ class _CategoryPieChart extends StatelessWidget {
                   radius: 60,
                   titleStyle: const TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     fontSize: 12,
                   ),
                 );
@@ -303,7 +303,7 @@ class _StaffPerformance extends StatelessWidget {
                       stat.name.isNotEmpty ? stat.name[0].toUpperCase() : '?',
                       style: TextStyle(
                         color: AppColors.seed,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),

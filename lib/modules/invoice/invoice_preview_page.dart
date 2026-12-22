@@ -110,20 +110,6 @@ class InvoicePreviewPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(readOnly ? "Receipt" : "Invoice Preview"),
-        flexibleSpace: FlexibleSpaceBar(
-          background: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primaryContainer,
-                  Theme.of(context).colorScheme.surface,
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -162,7 +148,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                 Text(
                                   settings.shopName.toUpperCase(),
                                   style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     letterSpacing: 1,
                                   ),
                                 ),
@@ -451,7 +437,7 @@ class InvoicePreviewPage extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
-                        IconButton.outlined(
+                        IconButton.filledTonal(
                           onPressed: _shareInvoice,
                           icon: const Icon(Icons.share_outlined, size: 20),
                           tooltip: "Share receipt as PDF",
@@ -511,7 +497,7 @@ class InvoicePreviewPage extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
-                        IconButton.outlined(
+                        IconButton.filledTonal(
                           onPressed: _shareInvoice,
                           icon: const Icon(Icons.share_outlined, size: 20),
                           tooltip: "Share receipt as PDF",
@@ -604,7 +590,7 @@ class InvoicePreviewPage extends StatelessWidget {
           value,
           style: emphasize
               ? theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: valueColor ?? theme.colorScheme.primary,
                 )
               : theme.textTheme.bodyLarge?.copyWith(

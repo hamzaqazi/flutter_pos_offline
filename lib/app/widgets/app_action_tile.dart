@@ -37,7 +37,7 @@ class AppActionTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: color),
+            Icon(icon, size: 22, color: theme.colorScheme.onSurfaceVariant),
             const SizedBox(width: AppSpacing.md),
 
             // ── Title + subtitle ──
@@ -47,8 +47,9 @@ class AppActionTile extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                      fontSize: 16,
                     ),
                   ),
                   const SizedBox(height: 2),

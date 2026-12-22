@@ -32,6 +32,7 @@ class AppSearchBar extends StatelessWidget {
       autofocus: autofocus,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
+      textAlignVertical: TextAlignVertical.center,
       decoration: InputDecoration(
         hintText: hint,
         prefixIcon: const Icon(Icons.search_rounded, size: 20),

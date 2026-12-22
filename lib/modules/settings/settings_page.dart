@@ -1,7 +1,12 @@
 import 'dart:io';
 
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
+import 'package:ad_shop_pos/app/shell/shell_controller.dart';
+import 'package:ad_shop_pos/modules/products/products_controller.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
+import 'package:ad_shop_pos/app/theme/theme_controller.dart';
+import 'package:ad_shop_pos/app/theme/app_accent.dart';
+import 'package:ad_shop_pos/app/widgets/custom_color_picker.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
 import 'package:ad_shop_pos/data/models/receipt_settings_model.dart';
 import 'package:ad_shop_pos/data/models/shop_settings_model.dart';
@@ -15,6 +20,7 @@ import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:ad_shop_pos/modules/activation/pin_verify_screen.dart';
 import 'package:ad_shop_pos/modules/manual/manual_nav.dart';
 import 'package:ad_shop_pos/modules/printer/thermal_printer_service.dart';
 import 'package:flutter/foundation.dart';
@@ -38,14 +44,100 @@ class SettingsPage extends GetView<SettingsController> {
     // 11 accordions — improves scannability without touching any logic.
     final groups = <(String, List<Widget>)>[
       (
-        'General',
+        'Plan',
+        [
+          // Obx: refreshes immediately after activation/deactivation instead
+          // of showing the stale "Free Plan" title until restart.
+          Obx(() {
+            LicenseService.revision.value;
+            return AppActionTile(
+              icon: LicenseService.isPremium
+                  ? Icons.workspace_premium_outlined
+                  : Icons.lock_outline,
+              color: AppColors.seed,
+              title: LicenseService.planDisplayName,
+              subtitle: LicenseService.isTrialActive
+                  ? '${LicenseService.trialDaysRemaining} days remaining'
+                  : (LicenseService.isActivated &&
+                        LicenseService.shopName.isNotEmpty)
+                  ? LicenseService.shopName
+                  : LicenseService.isFreeTier
+                  ? '${LicenseService.freeMaxProducts} products max'
+                  : 'License & activation',
+              onTap: () => Get.toNamed('/license'),
+            );
+          }),
+        ],
+      ),
+      (
+        'Business',
+        [
+          AppActionTile(
+            icon: Icons.bar_chart_rounded,
+            title: "Reports",
+            subtitle: "Revenue, profit, top products & charts",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/reports'),
+          ),
+          AppActionTile(
+            icon: Icons.people_outline_rounded,
+            title: "Customers",
+            subtitle: "Customer list & purchase history",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/customers'),
+          ),
+          AppActionTile(
+            icon: Icons.account_balance_wallet_outlined,
+            title: "Expenses",
+            subtitle: "Rent, bills & other shop costs",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/expenses'),
+          ),
+          AppActionTile(
+            icon: Icons.assignment_return_outlined,
+            title: "Returns",
+            subtitle: "Refunds & returned items",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/returns'),
+          ),
+          AppActionTile(
+            icon: Icons.groups_outlined,
+            title: "Staff",
+            subtitle: "Staff accounts, roles & active cashier",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/staff'),
+          ),
+        ],
+      ),
+      (
+        'Inventory',
+        [
+          AppActionTile(
+            icon: Icons.inventory_2_outlined,
+            title: "Products",
+            subtitle: "Add, edit & search your products",
+            color: AppColors.seed,
+            onTap: () => ShellController.to.goProducts(),
+          ),
+          AppActionTile(
+            icon: Icons.warning_amber_rounded,
+            title: "Low stock",
+            subtitle: "Items that need restocking",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/low-stock'),
+            trailing: const _LowStockCount(),
+          ),
+        ],
+      ),
+      ('Appearance', [const _AccentRow()]),
+      (
+        'Shop settings',
         [
           _SectionTile(
             icon: Icons.storefront,
             title: "Shop Information",
             subtitle: "Name, address, phone & currency",
             color: AppColors.seed,
-            initiallyExpanded: true,
             children: [
               Obx(() => _ShopInfoForm(settings: controller.settings.value)),
             ],
@@ -162,13 +254,22 @@ class SettingsPage extends GetView<SettingsController> {
                 color: AppColors.warning,
                 onTap: () => _showImportDialog(context),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              AppBanner(
-                type: AppBannerType.danger,
-                icon: Icons.info_outline,
-                title: "Restoring replaces all current data",
-                subtitle: "Export a backup first to keep your data.",
-                margin: EdgeInsets.zero,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  0,
+                ),
+                child: Text(
+                  "Restoring replaces everything on this device with the "
+                  "contents of the backup. Export a backup first if you "
+                  "want to keep your current data.",
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
               ),
             ],
           ),
@@ -189,19 +290,12 @@ class SettingsPage extends GetView<SettingsController> {
         ],
       ),
       (
-        'Team & Security',
+        'Security',
         [
-          AppActionTile(
-            icon: Icons.groups_outlined,
-            title: "Staff & Cashiers",
-            subtitle: "Manage staff accounts, roles & active cashier",
-            color: AppColors.seed,
-            onTap: () => Get.toNamed('/staff'),
-          ),
           _SectionTile(
             icon: Icons.lock_outline,
-            title: "App Security",
-            subtitle: "App security, PIN & your current plan",
+            title: "PIN lock",
+            subtitle: "Require a PIN to open the app",
             color: AppColors.seedDark,
             children: [_PinLockSection()],
           ),
@@ -300,7 +394,7 @@ class SettingsPage extends GetView<SettingsController> {
 
     return Scaffold(
       appBar: const AppShellAppBar(
-        title: Text("Settings"),
+        title: Text("More"),
         showSettingsAction: false,
         helpTopicId: 'shop-information',
       ),
@@ -361,8 +455,8 @@ class SettingsPage extends GetView<SettingsController> {
         "All data has been successfully restored from backup",
         snackPosition: SnackPosition.BOTTOM,
         duration: const Duration(seconds: 4),
-        backgroundColor: AppColors.success.withValues(alpha: 0.15),
-        colorText: AppColors.success,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
       );
     }
   }
@@ -788,6 +882,395 @@ class _AppVersionFooterState extends State<_AppVersionFooter> {
 
 // =================== Expandable Section Tile ===================
 
+/// Live count of products at or below the alert threshold, shown before the
+/// chevron on the "Low stock" row. Hidden when nothing needs restocking.
+class _LowStockCount extends StatelessWidget {
+  const _LowStockCount();
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final count = Get.find<ProductsController>().lowStockProducts.length;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (count > 0)
+            Text(
+              '$count',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.warning,
+                fontWeight: FontWeight.w600,
+                fontFeatures: AppText.tabular,
+              ),
+            ),
+          const SizedBox(width: AppSpacing.xs),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: AppColors.textTertiary,
+          ),
+        ],
+      );
+    });
+  }
+}
+
+/// "App color" row on the More tab: shows the current accent and opens the
+/// picker sheet.
+class _AccentRow extends StatelessWidget {
+  const _AccentRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final themeCtrl = Get.find<ThemeController>();
+    return Obx(() {
+      final accent = AppAccent.byId(themeCtrl.accentId.value);
+      return AppActionTile(
+        icon: Icons.palette_outlined,
+        title: "App color",
+        subtitle: "Buttons, links and the selected tab",
+        color: AppColors.seed,
+        onTap: () => _showAccentSheet(context),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              accent.name,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color: Get.isDarkMode ? accent.dark : accent.light,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.textTertiary,
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+void _showAccentSheet(BuildContext context) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (_) => const _AccentSheet(),
+  );
+}
+
+class _AccentSheet extends StatelessWidget {
+  const _AccentSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final themeCtrl = Get.find<ThemeController>();
+    final theme = Theme.of(context);
+    final isDark = Get.isDarkMode;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        0,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
+      child: Obx(() {
+        final selectedId = themeCtrl.accentId.value;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              "App color",
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              "Used for buttons, links and the selected tab. Stock and "
+              "money warnings keep their own colors.",
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            LayoutBuilder(
+              builder: (context, c) {
+                const perRow = 5;
+                final w = (c.maxWidth - AppSpacing.sm * (perRow - 1)) / perRow;
+                final current = AppAccent.byId(selectedId);
+                return Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.md,
+                  children: [
+                    for (final a in AppAccent.all)
+                      SizedBox(
+                        width: w,
+                        child: _AccentSwatch(
+                          accent: a,
+                          isDark: isDark,
+                          selected: a.id == selectedId,
+                          onTap: () => themeCtrl.setAccent(a),
+                        ),
+                      ),
+                    SizedBox(
+                      width: w,
+                      child: _CustomSwatch(
+                        current: current.isCustom ? current : null,
+                        isDark: isDark,
+                        onTap: () async {
+                          final picked = await showCustomColorPicker(
+                            context,
+                            initial: current.light,
+                          );
+                          if (picked != null) {
+                            await themeCtrl.setAccent(
+                              AppAccent.fromColor(picked),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            // Live preview of the main controls in the chosen color.
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.muted,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Preview",
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "View all",
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () {},
+                    child: const Text("Charge"),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text("Done"),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
+    required this.accent,
+    required this.isDark,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppAccent accent;
+  final bool isDark;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = isDark ? accent.dark : accent.light;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${accent.name} color',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? color : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
+                  child: selected
+                      ? Icon(
+                          Icons.check_rounded,
+                          size: 22,
+                          color: isDark ? accent.onDark : Colors.white,
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                accent.name,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? null : AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Last tile in the color grid: a color wheel until a custom color is in
+/// use, then that color with a check.
+class _CustomSwatch extends StatelessWidget {
+  const _CustomSwatch({
+    required this.current,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final AppAccent? current;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final selected = current != null;
+    final color = selected ? (isDark ? current!.dark : current!.light) : null;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Custom color',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: color ?? Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: color,
+                    gradient: color == null
+                        ? const SweepGradient(
+                            colors: [
+                              Color(0xFFEF4444),
+                              Color(0xFFF59E0B),
+                              Color(0xFF84CC16),
+                              Color(0xFF10B981),
+                              Color(0xFF06B6D4),
+                              Color(0xFF3B82F6),
+                              Color(0xFF8B5CF6),
+                              Color(0xFFEC4899),
+                              Color(0xFFEF4444),
+                            ],
+                          )
+                        : null,
+                  ),
+                  child: Icon(
+                    selected ? Icons.check_rounded : Icons.add_rounded,
+                    size: 22,
+                    color: selected
+                        ? (isDark ? current!.onDark : Colors.white)
+                        : Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Custom',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? null : AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -814,7 +1297,14 @@ class _SectionTile extends StatelessWidget {
     // same grouped card.
     return RepaintBoundary(
       child: Theme(
-        data: theme.copyWith(dividerColor: Colors.transparent),
+        data: theme.copyWith(
+          dividerColor: Colors.transparent,
+          // Match AppActionTile: 22px icon, then a md gap before the title.
+          listTileTheme: theme.listTileTheme.copyWith(
+            minLeadingWidth: 22,
+            horizontalTitleGap: AppSpacing.md,
+          ),
+        ),
         child: ExpansionTile(
           initiallyExpanded: initiallyExpanded,
           tilePadding: const EdgeInsets.symmetric(
@@ -827,11 +1317,11 @@ class _SectionTile extends StatelessWidget {
             AppSpacing.lg,
             AppSpacing.lg,
           ),
-          leading: Icon(icon, size: 20, color: color),
+          leading: Icon(icon, size: 22, color: AppColors.textSecondary),
           title: Text(
             title,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontWeight: FontWeight.w500,
             ),
           ),
           subtitle: Text(
@@ -1176,7 +1666,7 @@ class _ReceiptCustomizationWithPreviewState
                   ],
                 ),
               ),
-              IconButton.outlined(
+              IconButton.filledTonal(
                 onPressed: () => widget.onChanged(
                   _settings.copyWith(logoPath: '', showLogo: false),
                 ),
@@ -1866,8 +2356,8 @@ class _PrinterSettingsSectionState extends State<_PrinterSettingsSection> {
           "Please grant Bluetooth permissions to scan for printers",
           snackPosition: SnackPosition.BOTTOM,
           duration: const Duration(seconds: 4),
-          backgroundColor: AppColors.warning.withValues(alpha: 0.15),
-          colorText: AppColors.warning,
+          backgroundColor: AppColors.snackBar,
+          colorText: Colors.white,
         );
       }
       return;
@@ -1883,8 +2373,8 @@ class _PrinterSettingsSectionState extends State<_PrinterSettingsSection> {
           "Please turn on Bluetooth to scan for printers",
           snackPosition: SnackPosition.BOTTOM,
           duration: const Duration(seconds: 4),
-          backgroundColor: AppColors.warning.withValues(alpha: 0.15),
-          colorText: AppColors.warning,
+          backgroundColor: AppColors.snackBar,
+          colorText: Colors.white,
         );
       }
       return;
@@ -1910,8 +2400,8 @@ class _PrinterSettingsSectionState extends State<_PrinterSettingsSection> {
         "Printer Paired",
         "Successfully connected to printer",
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.success.withValues(alpha: 0.15),
-        colorText: AppColors.success,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
       );
       await Future.delayed(const Duration(seconds: 1));
       await ThermalPrinterService.disconnect();
@@ -1920,8 +2410,8 @@ class _PrinterSettingsSectionState extends State<_PrinterSettingsSection> {
         "Connection Failed",
         "Could not connect to printer. Make sure it's turned on and in range.",
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.danger.withValues(alpha: 0.15),
-        colorText: AppColors.danger,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
       );
     }
   }
@@ -2480,15 +2970,22 @@ class _PinLockSectionState extends State<_PinLockSection> {
           onChanged: (enabled) async {
             if (enabled) {
               // Navigate to PIN setup
-              final result = await Get.toNamed('/pin-setup');
+              await Get.toNamed('/pin-setup');
+              setState(() {});
             } else {
-              // Disable PIN
+              // Turning the lock off needs the current PIN.
+              final ok = await PinVerifyScreen.confirm(
+                message: 'Confirm it\'s you to turn PIN lock off.',
+              );
+              if (!ok) return;
               await LicenseService.togglePin(false);
               setState(() {});
               Get.snackbar(
-                "PIN Disabled",
-                "App will open without PIN",
+                "PIN lock is off",
+                "The app will open without a PIN.",
                 snackPosition: SnackPosition.BOTTOM,
+                backgroundColor: AppColors.snackBar,
+                colorText: Colors.white,
               );
             }
           },
@@ -2510,6 +3007,9 @@ class _PinLockSectionState extends State<_PinLockSection> {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () async {
+                // Changing the PIN needs the current PIN first.
+                final ok = await PinVerifyScreen.confirm();
+                if (!ok) return;
                 await Get.toNamed('/pin-setup');
                 setState(() {});
               },
@@ -2518,31 +3018,6 @@ class _PinLockSectionState extends State<_PinLockSection> {
             ),
           ),
         ],
-        const SizedBox(height: AppSpacing.md),
-        // License & Plan info — tappable card.
-        // Obx: refreshes immediately after activation/deactivation instead
-        // of showing the stale "Free Plan" title until restart.
-        Obx(() {
-          LicenseService.revision.value;
-          return AppActionTile(
-            icon: LicenseService.isPremium
-                ? Icons.workspace_premium_outlined
-                : Icons.lock_outline,
-            color: LicenseService.isPremium
-                ? AppColors.seed
-                : AppColors.warning,
-            title: LicenseService.planDisplayWithEmoji,
-            subtitle: LicenseService.isTrialActive
-                ? '${LicenseService.trialDaysRemaining} days remaining'
-                : (LicenseService.isActivated &&
-                      LicenseService.shopName.isNotEmpty)
-                ? LicenseService.shopName
-                : LicenseService.isFreeTier
-                ? '${LicenseService.freeMaxProducts} products max'
-                : '',
-            onTap: () => Get.toNamed('/license'),
-          );
-        }),
       ],
     );
   }
@@ -2589,16 +3064,16 @@ class _AutoBackupSectionState extends State<_AutoBackupSection> {
         'Backup Complete',
         'Auto-backup saved successfully',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.success.withValues(alpha: 0.15),
-        colorText: AppColors.success,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
       );
     } else {
       Get.snackbar(
         'Backup Failed',
         'Could not create backup. Try again.',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.danger.withValues(alpha: 0.15),
-        colorText: AppColors.danger,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
       );
     }
     setState(() {}); // Refresh last backup time
@@ -2820,7 +3295,7 @@ class _DriveBackupSection extends StatefulWidget {
 }
 
 class _DriveBackupSectionState extends State<_DriveBackupSection> {
-  static const _driveGreen = AppColors.seed;
+  static Color get _driveGreen => AppColors.seed;
   bool _busy = false;
 
   /// SHA-1 the *installed* build is signed with. Shown next to any Google
@@ -2851,8 +3326,8 @@ class _DriveBackupSectionState extends State<_DriveBackupSection> {
         'Signed in',
         'Connected to ${GoogleDriveService.accountEmail}',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: _driveGreen.withValues(alpha: 0.15),
-        colorText: _driveGreen,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
       );
     } else if (GoogleDriveService.lastSignInCancelled) {
       // User backed out of the Google account chooser — not a failure, so
@@ -2861,8 +3336,8 @@ class _DriveBackupSectionState extends State<_DriveBackupSection> {
         'Sign-in cancelled',
         'No problem — you can connect to Google Drive anytime.',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.textSecondary.withValues(alpha: 0.12),
-        colorText: AppColors.textSecondary,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
         duration: const Duration(seconds: 3),
       );
     } else {
@@ -2874,8 +3349,8 @@ class _DriveBackupSectionState extends State<_DriveBackupSection> {
                   'configured and try again.'
             : 'Google Drive sign-in failed: $detail',
         snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.danger.withValues(alpha: 0.15),
-        colorText: AppColors.danger,
+        backgroundColor: AppColors.snackBar,
+        colorText: Colors.white,
         duration: const Duration(seconds: 8),
       );
     }
@@ -2921,10 +3396,8 @@ class _DriveBackupSectionState extends State<_DriveBackupSection> {
           ? 'Backup uploaded to Google Drive'
           : 'Could not upload backup to Google Drive',
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: (ok ? _driveGreen : AppColors.danger).withValues(
-        alpha: 0.15,
-      ),
-      colorText: ok ? _driveGreen : AppColors.danger,
+      backgroundColor: AppColors.snackBar,
+      colorText: Colors.white,
     );
   }
 
@@ -3234,8 +3707,8 @@ class _LicenseUpgradeSheet extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(
             'Upgrade to Premium',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w900,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
             textAlign: TextAlign.center,
           ),
@@ -3438,15 +3911,11 @@ class _SettingPlanCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: highlighted
-              ? cs.primary.withValues(alpha: 0.08)
-              : cs.surfaceContainerHighest.withValues(alpha: 0.5),
+          color: AppColors.card,
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           border: Border.all(
-            color: highlighted
-                ? cs.primary.withValues(alpha: 0.5)
-                : cs.outlineVariant,
-            width: highlighted ? 2 : 1,
+            color: highlighted ? cs.primary : AppColors.border,
+            width: highlighted ? 1.5 : 1,
           ),
         ),
         child: Column(
@@ -3458,15 +3927,15 @@ class _SettingPlanCard extends StatelessWidget {
                   vertical: 2,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.seed.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  color: cs.primary,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
                 ),
                 child: Text(
                   badge!,
-                  style: TextStyle(
-                    color: AppColors.seed,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -3485,9 +3954,10 @@ class _SettingPlanCard extends StatelessWidget {
               children: [
                 Text(
                   price,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: highlighted ? cs.primary : null,
+                  style: AppText.money(
+                    theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 Padding(

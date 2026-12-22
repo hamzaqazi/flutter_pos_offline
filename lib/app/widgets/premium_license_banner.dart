@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class PremiumLicenseBanner extends StatelessWidget {
@@ -27,183 +28,85 @@ class PremiumLicenseBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final radius = BorderRadius.circular(22);
+    final radius = BorderRadius.circular(AppSpacing.radiusLg);
 
-    final base = isDark ? const Color(0xFF171A23) : const Color(0xFFFFFFFF);
-
-    // Lighten the accent on dark surfaces for better readability.
+    // Lighten the accent on dark surfaces for readability.
     final foreground = isDark
         ? Color.lerp(accent, Colors.white, 0.45)!
         : accent;
-
-    final titleColor = isDark
-        ? const Color(0xFFF5F5FA)
-        : const Color(0xFF191B2A);
-
-    final secondaryColor = isDark
-        ? const Color(0xFFADB3C4)
-        : const Color(0xFF62697C);
-
     final hasAction = actionLabel != null && onAction != null;
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.04),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
+    return Material(
+      color: cs.surface,
+      shape: RoundedRectangleBorder(borderRadius: radius),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.md,
           ),
-        ],
-      ),
-      child: Material(
-        color: base,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(
-                  accent.withValues(alpha: isDark ? 0.16 : 0.08),
-                  base,
-                ),
-                base,
-              ],
-            ),
-            border: Border.all(
-              color: foreground.withValues(alpha: isDark ? 0.20 : 0.14),
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: radius,
-            splashColor: foreground.withValues(alpha: 0.08),
-            highlightColor: foreground.withValues(alpha: 0.04),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: foreground.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(
-                            color: foreground.withValues(alpha: 0.12),
-                          ),
-                        ),
-                        child: Icon(icon, size: 25, color: foreground),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.only(top: 9),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: foreground.withValues(alpha: 0.09),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              status,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: foreground,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.1,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 13),
-                        child: Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 19,
-                          color: secondaryColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    title,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: titleColor,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.6,
-                      height: 1.2,
-                    ),
-                  ),
-                  if (subtitle.trim().isNotEmpty) ...[
-                    const SizedBox(height: 7),
+          child: Row(
+            children: [
+              Icon(icon, size: 24, color: foreground),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      subtitle,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: secondaryColor,
-                        fontSize: 13,
-                        height: 1.5,
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                  ],
-                  if (hasAction) ...[
-                    const SizedBox(height: 20),
-                    Container(
-                      height: 1,
-                      color: foreground.withValues(alpha: 0.12),
-                    ),
-                    const SizedBox(height: 14),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        onPressed: onAction,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: isDark ? foreground : accent,
-                          foregroundColor: isDark
-                              ? const Color(0xFF141620)
-                              : Colors.white,
-                          elevation: 0,
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 12,
+                    const SizedBox(height: 1),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: _sentence(status),
+                            style: TextStyle(
+                              color: foreground,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          textStyle: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        child: Text(actionLabel!),
+                          if (subtitle.trim().isNotEmpty)
+                            TextSpan(text: ' · $subtitle'),
+                        ],
                       ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.sm),
+              if (hasAction)
+                TextButton(onPressed: onAction, child: Text(actionLabel!))
+              else
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: cs.onSurfaceVariant,
+                ),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  /// "PREMIUM TRIAL" → "Premium trial".
+  static String _sentence(String s) {
+    final lower = s.toLowerCase();
+    return lower.isEmpty ? lower : lower[0].toUpperCase() + lower.substring(1);
   }
 }

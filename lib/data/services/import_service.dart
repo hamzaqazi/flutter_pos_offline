@@ -68,7 +68,7 @@ class ImportService {
       if (result != null && result.files.single.extension != 'json') {
         Get.snackbar(
           "Invalid file",
-          backgroundColor: AppColors.danger.withOpacity(0.3),
+          backgroundColor: AppColors.snackBar,
           "Please select a valid JSON backup file.",
           snackPosition: SnackPosition.BOTTOM,
         );

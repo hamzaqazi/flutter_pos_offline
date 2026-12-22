@@ -1,7 +1,9 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// KPI stat card — icon + value + label + optional trend.
+/// KPI stat card — small grey icon + label, then the value. `color` is kept
+/// for API compatibility but no longer tints the card: colour is reserved
+/// for meaning (trend up/down), not decoration.
 /// Used on dashboards, reports, and overview screens.
 class AppStatCard extends StatelessWidget {
   const AppStatCard({
@@ -28,137 +30,93 @@ class AppStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
-    // The trend chip's colours, resolved once. `trendUp` is nullable and null
-    // means "no comparison", which reads as neutral grey.
     final trendColor = trendUp == true
         ? AppColors.success
         : trendUp == false
         ? AppColors.danger
-        : AppColors.textSecondary;
+        : cs.onSurfaceVariant;
     final trendIcon = trendUp == true
-        ? Icons.trending_up_rounded
+        ? Icons.arrow_upward_rounded
         : trendUp == false
-        ? Icons.trending_down_rounded
-        : Icons.trending_flat_rounded;
+        ? Icons.arrow_downward_rounded
+        : Icons.remove_rounded;
 
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.sm,
-          ),
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // ── Icon row ──
-              // A card can put three things here: the leading icon tile, a
-              // trend chip and the tooltip button. On a narrow card the three
-              // together outgrow the space, so exactly one of them is allowed
-              // to give ground: the chip, whose text can be shortened without
-              // hiding information. The tile and the tooltip button keep their
-              // full size, so the row never overflows its card.
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                    ),
-                    child: Icon(icon, color: color, size: 20),
-                  ),
-                  if (trend != null || tooltip != null)
-                    Flexible(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (trend != null)
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.sm,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: trendColor.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(
-                                    AppSpacing.radiusXs,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      trendIcon,
-                                      size: 12,
-                                      color: trendColor,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Flexible(
-                                      child: Text(
-                                        trend!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: trendColor,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          if (trend != null && tooltip != null)
-                            const SizedBox(width: AppSpacing.xs),
-
-                          // tool tip icon
-                          if (tooltip != null)
-                            Tooltip(
-                              message: tooltip!,
-                              child: const Icon(
-                                Icons.info_outline,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                        ],
+                  Icon(icon, size: 16, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
                       ),
+                    ),
+                  ),
+                  if (tooltip != null)
+                    Tooltip(
+                      message: tooltip!,
+                      triggerMode: TooltipTriggerMode.tap,
+                      child: Icon(
+                        Icons.info_outline_rounded,
+                        size: 15,
+                        color: AppColors.textTertiary,
+                      ),
+                    )
+                  else if (onTap != null)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.textTertiary,
                     ),
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-
-              // ── Value ──
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
                   value,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppText.tabular,
                   ),
                 ),
               ),
-              const SizedBox(height: 2),
-
-              // ── Label ──
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
+              if (trend != null) ...[
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Icon(trendIcon, size: 12, color: trendColor),
+                    const SizedBox(width: 2),
+                    Flexible(
+                      child: Text(
+                        trend!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: trendColor,
+                          fontFeatures: AppText.tabular,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
+              ],
             ],
           ),
         ),

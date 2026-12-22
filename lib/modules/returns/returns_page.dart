@@ -7,34 +7,22 @@ import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class ReturnsPage extends GetView<ReturnsController> {
   const ReturnsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: DefaultTextStyle.merge(
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
             fontSize: 18,
+            letterSpacing: -0.2,
           ),
           child: Text("Returns & Refunds"),
-        ),
-        flexibleSpace: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [cs.primaryContainer, cs.surface],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
         ),
       ),
       body: PremiumGate(
@@ -53,34 +41,26 @@ class ReturnsPage extends GetView<ReturnsController> {
           return Column(
             children: [
               // ---------- Summary banner ----------
-              Container(
+              Card(
                 margin: const EdgeInsets.all(AppSpacing.lg),
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.warning,
-                      AppColors.warning.withValues(alpha: 0.75),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _BannerStat(
+                          label: "Total refunded",
+                          value: Formatters.currency(totalRefund),
+                        ),
+                      ),
+                      Expanded(
+                        child: _BannerStat(
+                          label: "Returns",
+                          value: returnsList.length.toString(),
+                        ),
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _BannerStat(
-                        label: "Total Refunds",
-                        value: Formatters.currency(totalRefund),
-                      ),
-                    ),
-                    Container(width: 1, height: 36, color: Colors.white24),
-                    Expanded(
-                      child: _BannerStat(
-                        label: "Returns",
-                        value: returnsList.length.toString(),
-                      ),
-                    ),
-                  ],
                 ),
               ),
 
@@ -130,27 +110,15 @@ class _ReturnCard extends StatelessWidget {
               // Header row
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: AppColors.warning.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                    ),
-                    child: const Icon(
-                      Icons.assignment_return,
-                      color: AppColors.warning,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Refund ${Formatters.currency(returnRecord.refundAmount)}",
+                          "Refunded ${Formatters.currency(returnRecord.refundAmount)}",
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppText.tabular,
                           ),
                         ),
                         Text(
@@ -167,7 +135,7 @@ class _ReturnCard extends StatelessWidget {
                     icon: Icon(
                       Icons.delete_outline,
                       size: 20,
-                      color: AppColors.danger.withValues(alpha: 0.6),
+                      color: cs.onSurfaceVariant,
                     ),
                     tooltip: "Delete return record",
                   ),
@@ -177,28 +145,9 @@ class _ReturnCard extends StatelessWidget {
               // Reason
               if (returnRecord.reason.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.notes, size: 14, color: cs.onSurfaceVariant),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        returnRecord.reason,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
-                  ),
+                Text(
+                  "Reason: ${returnRecord.reason}",
+                  style: theme.textTheme.bodySmall,
                 ),
               ],
 
@@ -215,36 +164,21 @@ class _ReturnCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           item.name,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: theme.textTheme.bodyMedium,
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.warning.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusSm,
-                          ),
-                        ),
-                        child: Text(
-                          "×${item.returnQty}",
-                          style: const TextStyle(
-                            color: AppColors.warning,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      Text(
+                        "×${item.returnQty}",
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFeatures: AppText.tabular,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: AppSpacing.md),
                       Text(
                         Formatters.currency(item.totalRefund),
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w500,
+                          fontFeatures: AppText.tabular,
                         ),
                       ),
                     ],
@@ -282,14 +216,9 @@ class _ReturnCard extends StatelessWidget {
                   }
                   return Row(
                     children: [
-                      Icon(Icons.link, size: 12, color: cs.onSurfaceVariant),
-                      const SizedBox(width: 4),
                       Text(
-                        saleRef,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontSize: 10,
-                        ),
+                        "From $saleRef",
+                        style: theme.textTheme.bodySmall,
                       ),
                     ],
                   );
@@ -339,23 +268,22 @@ class _BannerStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(label, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
           child: Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppText.tabular,
             ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white70, fontSize: 11),
         ),
       ],
     );
