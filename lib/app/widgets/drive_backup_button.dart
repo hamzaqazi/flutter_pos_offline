@@ -20,6 +20,8 @@ class DriveBackupButton extends StatefulWidget {
     required this.onBackup,
     this.onFinished,
     this.label = 'Back up now',
+    this.doneLabel = 'Backed up to Google Drive',
+    this.doneIcon = Icons.cloud_done_rounded,
   });
 
   final Future<bool> Function() onBackup;
@@ -29,6 +31,10 @@ class DriveBackupButton extends StatefulWidget {
   final VoidCallback? onFinished;
 
   final String label;
+
+  /// Shown, with [doneIcon], once the backup has succeeded.
+  final String doneLabel;
+  final IconData doneIcon;
 
   @override
   State<DriveBackupButton> createState() => _DriveBackupButtonState();
@@ -124,7 +130,7 @@ class _DriveBackupButtonState extends State<DriveBackupButton>
 
         final String text;
         if (succeeded) {
-          text = 'Backed up to Google Drive';
+          text = widget.doneLabel;
         } else if (busy) {
           text = 'Backing up…';
         } else {
@@ -138,7 +144,7 @@ class _DriveBackupButtonState extends State<DriveBackupButton>
             opacity: pop,
             child: Transform.scale(
               scale: 0.5 + 0.5 * s,
-              child: Icon(Icons.cloud_done_rounded, size: 22, color: fg),
+              child: Icon(widget.doneIcon, size: 22, color: fg),
             ),
           );
         } else if (busy) {

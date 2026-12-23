@@ -14,6 +14,7 @@ import 'package:get/get.dart';
 import '../../data/models/cart_item_model.dart';
 import '../../data/services/invoice_pdf_service.dart';
 import 'package:printing/printing.dart';
+import 'package:ad_shop_pos/app/utils/share_helper.dart';
 
 class InvoicePreviewPage extends StatelessWidget {
   final List<CartItemModel> items;
@@ -81,7 +82,11 @@ class InvoicePreviewPage extends StatelessWidget {
     final filename = safeInv.isNotEmpty
         ? 'receipt_$safeInv.pdf'
         : 'receipt.pdf';
-    await Printing.sharePdf(bytes: pdfBytes, filename: filename);
+    await Printing.sharePdf(
+      bytes: pdfBytes,
+      filename: filename,
+      bounds: shareOrigin(),
+    );
   }
 
   Future<Uint8List> _generatePdfBytes() {
@@ -108,9 +113,7 @@ class InvoicePreviewPage extends StatelessWidget {
     final cs = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(readOnly ? "Receipt" : "Invoice Preview"),
-      ),
+      appBar: AppBar(title: Text(readOnly ? "Receipt" : "Invoice Preview")),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Center(

@@ -33,6 +33,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import 'backup_history_page.dart';
+import 'backup_ui.dart';
 import 'settings_controller.dart';
 
 class SettingsPage extends GetView<SettingsController> {
@@ -413,47 +414,25 @@ class SettingsPage extends GetView<SettingsController> {
 
   void _showImportDialog(BuildContext context) async {
     final data = await ImportService.pickBackupFile();
-    if (data == null) return;
+    if (data == null || !context.mounted) return;
 
     final summary = ImportService.analyzeBackup(data);
-
-    if (!context.mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => _ImportConfirmDialog(summary: summary),
+    final date = summary.exportedDate;
+    final confirmed = await confirmBackupRestore(
+      context,
+      when: date == null ? 'Backup file' : backupWhen(date),
+      summary: summary,
     );
+    if (!confirmed || !context.mounted) return;
 
-    if (confirmed != true) return;
-
-    if (!context.mounted) return;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: AppSpacing.lg),
-                Text("Restoring backup..."),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
+    final close = showBackupBusy(context, 'Restoring…');
     final success = await ImportService.importBackup(data);
-
-    if (context.mounted) Navigator.of(context).pop();
+    close();
 
     if (success) {
       Get.snackbar(
-        "Restore Complete",
-        "All data has been successfully restored from backup",
+        'Restored',
+        'Your data has been restored from the backup file.',
         snackPosition: SnackPosition.BOTTOM,
         duration: const Duration(seconds: 4),
         backgroundColor: AppColors.snackBar,
@@ -2637,231 +2616,6 @@ class _PrinterSettingsSectionState extends State<_PrinterSettingsSection> {
 
 // =================== Import Confirm Dialog ===================
 
-class _ImportConfirmDialog extends StatelessWidget {
-  final BackupSummary summary;
-
-  const _ImportConfirmDialog({required this.summary});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return AlertDialog(
-      title: Row(
-        children: [
-          Icon(Icons.warning_amber_rounded, color: AppColors.warning),
-          const SizedBox(width: AppSpacing.sm),
-          const Text("Confirm Restore"),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "This will replace ALL your current data with the backup data.",
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Backup info
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Backup Details",
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _SummaryRow(
-                  icon: Icons.calendar_today_outlined,
-                  label: "Exported",
-                  value: summary.formattedDate,
-                ),
-                _SummaryRow(
-                  icon: Icons.tag,
-                  label: "Version",
-                  value: "v${summary.version}",
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.md),
-
-          // Data counts
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Data to Restore",
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                if (summary.productCount > 0)
-                  _SummaryRow(
-                    icon: Icons.inventory_2_outlined,
-                    label: "Products",
-                    value: "${summary.productCount}",
-                  ),
-                if (summary.saleCount > 0)
-                  _SummaryRow(
-                    icon: Icons.receipt_long_outlined,
-                    label: "Sales",
-                    value: "${summary.saleCount}",
-                  ),
-                if (summary.expenseCount > 0)
-                  _SummaryRow(
-                    icon: Icons.account_balance_wallet_outlined,
-                    label: "Expenses",
-                    value: "${summary.expenseCount}",
-                  ),
-                if (summary.returnCount > 0)
-                  _SummaryRow(
-                    icon: Icons.undo_outlined,
-                    label: "Returns",
-                    value: "${summary.returnCount}",
-                  ),
-                if (summary.customerCount > 0)
-                  _SummaryRow(
-                    icon: Icons.person_outline,
-                    label: "Customers",
-                    value: "${summary.customerCount}",
-                  ),
-                if (summary.staffCount > 0)
-                  _SummaryRow(
-                    icon: Icons.badge_outlined,
-                    label: "Staff",
-                    value: "${summary.staffCount}",
-                  ),
-                if (summary.categoryCount > 0)
-                  _SummaryRow(
-                    icon: Icons.category_outlined,
-                    label: "Categories",
-                    value: "${summary.categoryCount}",
-                  ),
-                if (summary.hasSettings)
-                  _SummaryRow(
-                    icon: Icons.settings_outlined,
-                    label: "Settings",
-                    value: "Included",
-                  ),
-                if (summary.totalRecords == 0 && !summary.hasSettings)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.sm),
-                    child: Text(
-                      "Backup appears to be empty",
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.warning,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.md),
-
-          // Warning
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.danger.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              border: Border.all(
-                color: AppColors.danger.withValues(alpha: 0.2),
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.error_outline, size: 18, color: AppColors.danger),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    "Your current data will be permanently deleted and replaced with the backup data. This action cannot be undone.",
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.danger,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text("Cancel"),
-        ),
-        FilledButton.icon(
-          onPressed: () => Navigator.of(context).pop(true),
-          icon: const Icon(Icons.restore_outlined, size: 18),
-          label: const Text("Restore"),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.danger,
-            minimumSize: const Size(120, 44),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _SummaryRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: AppColors.accent),
-          const SizedBox(width: AppSpacing.sm),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          const Spacer(),
-          Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// =================== Low Stock Threshold Form ===================
 class _LowStockThresholdForm extends StatefulWidget {
   final ShopSettingsModel settings;
   const _LowStockThresholdForm({required this.settings});

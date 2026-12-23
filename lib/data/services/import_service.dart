@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
+import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/modules/expenses/expenses_controller.dart';
@@ -66,7 +67,7 @@ class ImportService {
       );
 
       // if not a json file, show error and return null
-      if (result != null && result.files.single.extension != 'json') {
+      if (result != null && result.files.single.extension?.toLowerCase() != 'json') {
         Get.snackbar(
           "Invalid file",
           backgroundColor: AppColors.snackBar,
@@ -163,11 +164,22 @@ class ImportService {
       // Backups made before images were included simply have none.
       await ProductImageService.restoreFromBackup(data['images']);
 
-      // Import products
+      // Import products. The free plan's product limit applies to a
+      // restore just as it does to adding products by hand: products past
+      // the limit are left out (the confirmation sheet says so up front).
+      // Sales keep their own copy of each item, so history is unaffected.
       final products = (data['products'] as List?) ?? [];
       final productBox = HiveService.productBox;
+      final limit = LicenseService.isPremium
+          ? null
+          : LicenseService.freeMaxProducts;
       for (final p in products) {
         final map = Map<String, dynamic>.from(p);
+        if (limit != null &&
+            !productBox.containsKey(map['id']) &&
+            productBox.length >= limit) {
+          continue;
+        }
         productBox.put(map['id'], map);
       }
 
@@ -435,6 +447,16 @@ class BackupSummary {
       categoryCount +
       customerCount +
       staffCount;
+
+  /// Products the free plan will leave out of a restore (0 on Premium).
+  int get productsOverFreeLimit {
+    if (LicenseService.isPremium) return 0;
+    final over = productCount - LicenseService.freeMaxProducts;
+    return over > 0 ? over : 0;
+  }
+
+  /// When the backup was made, or null if the file doesn't say.
+  DateTime? get exportedDate => DateTime.tryParse(exportedAt);
 
   String get formattedDate {
     try {

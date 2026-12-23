@@ -1,11 +1,16 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
-import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
+import 'package:ad_shop_pos/app/widgets/drive_backup_button.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/import_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:share_plus/share_plus.dart' show XFile;
+import 'package:ad_shop_pos/app/utils/share_helper.dart';
 
-/// Page showing all auto-backup files with restore/delete options.
+import 'backup_ui.dart';
+
+/// Backups saved on this phone: back up now, and restore, share or
+/// delete each backup. Same layout as the Google Drive page.
 class BackupHistoryPage extends StatefulWidget {
   const BackupHistoryPage({super.key});
 
@@ -36,510 +41,235 @@ class _BackupHistoryPageState extends State<BackupHistoryPage> {
     });
   }
 
-  String _formattedTotalSize() {
-    if (_totalSizeKB < 1024) return '$_totalSizeKB KB';
-    return '${(_totalSizeKB / 1024).toStringAsFixed(1)} MB';
-  }
+  String get _totalSize => _totalSizeKB < 1024
+      ? '$_totalSizeKB KB'
+      : '${(_totalSizeKB / 1024).toStringAsFixed(1)} MB';
 
-  void _confirmDelete(BackupFileInfo info) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Backup?'),
-        content: Text(
-          'Delete backup from ${info.formattedDate} (${info.formattedSize})? This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              await AutoBackupService.deleteBackup(info);
-              _loadBackups();
-              if (mounted) {
-                Get.snackbar(
-                  'Deleted',
-                  'Backup file removed',
-                  snackPosition: SnackPosition.BOTTOM,
-                );
-              }
-            },
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmRestore(BackupFileInfo info) async {
-    // Show loading
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: AppSpacing.lg),
-                Text('Reading backup...'),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    final data = await AutoBackupService.readBackupFile(info.file);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-
-    if (data == null) {
-      Get.snackbar(
-        'Error',
-        'Could not read backup file',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
-
-    final summary = ImportService.analyzeBackup(data);
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.restore_outlined, color: AppColors.warning),
-            const SizedBox(width: AppSpacing.sm),
-            const Expanded(child: Text('Restore Backup?')),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Backup from ${info.formattedDate} (${info.formattedSize})',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ...[
-                  ('Products', summary.productCount),
-                  ('Sales', summary.saleCount),
-                  ('Expenses', summary.expenseCount),
-                  ('Returns', summary.returnCount),
-                  ('Customers', summary.customerCount),
-                  ('Staff', summary.staffCount),
-                  ('Categories', summary.categoryCount),
-                ]
-                .where((e) => e.$2 > 0)
-                .map(
-                  (e) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.check_circle_outline,
-                          size: 14,
-                          color: AppColors.success,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Text(
-                          '${e.$1}: ${e.$2}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: AppColors.danger.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                border: Border.all(
-                  color: AppColors.danger.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    size: 16,
-                    color: AppColors.danger,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'This will replace ALL current data!',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: AppColors.danger),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
-            child: const Text('Restore'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: AppSpacing.lg),
-                Text('Restoring backup...'),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    final success = await ImportService.importBackup(data);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-
-    if (success) {
-      Get.snackbar(
-        'Restored!',
-        'Backup from ${info.formattedDate} restored successfully',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.snackBar,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 4),
-      );
+  String get _autoBackupLabel {
+    if (!AutoBackupService.isEnabled) return 'Off';
+    switch (AutoBackupService.frequency) {
+      case 'daily':
+        return 'Daily';
+      case 'weekly':
+        return 'Weekly';
+      default:
+        return 'On';
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-
-    return Scaffold(
-      appBar: AppBar(
-        title: DefaultTextStyle.merge(
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
-            letterSpacing: -0.2,
-          ),
-          child: const Text("Backup History"),
-        ),
-        actions: [
-          if (_backups.isNotEmpty)
-            IconButton(
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Delete All Backups?'),
-                    content: Text(
-                      'This will delete all ${_backups.length} backup files (${_formattedTotalSize()}). This cannot be undone.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('Cancel'),
-                      ),
-                      FilledButton(
-                        onPressed: () async {
-                          Navigator.of(ctx).pop();
-                          await AutoBackupService.deleteAllBackups();
-                          _loadBackups();
-                          Get.snackbar(
-                            'Deleted',
-                            'All backup files removed',
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.danger,
-                        ),
-                        child: const Text('Delete All'),
-                      ),
-                    ],
-                  ),
-                );
-              },
-              icon: const Icon(Icons.delete_sweep_outlined),
-              tooltip: 'Delete all backups',
-            ),
-        ],
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _backups.isEmpty
-          ? _EmptyState(onRefresh: _loadBackups)
-          : RefreshIndicator(
-              onRefresh: _loadBackups,
-              child: CustomScrollView(
-                slivers: [
-                  // Summary card
-                  SliverToBoxAdapter(
-                    child: Container(
-                      margin: const EdgeInsets.all(AppSpacing.lg),
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      decoration: BoxDecoration(
-                        color: AppColors.card,
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusMd,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _SummaryStat(
-                              icon: Icons.folder_outlined,
-                              label: 'Total Backups',
-                              value: _backups.length.toString(),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: _SummaryStat(
-                              icon: Icons.sd_card_outlined,
-                              label: 'Total Size',
-                              value: _formattedTotalSize(),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: _SummaryStat(
-                              icon: Icons.schedule_outlined,
-                              label: 'Latest',
-                              value: _backups.isNotEmpty
-                                  ? _backups.first.formattedDate
-                                  : '—',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Backup list
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                    ),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final backup = _backups[index];
-                        return _BackupTile(
-                          info: backup,
-                          isLatest: index == 0,
-                          onRestore: () => _confirmRestore(backup),
-                          onDelete: () => _confirmDelete(backup),
-                        );
-                      }, childCount: _backups.length),
-                    ),
-                  ),
-
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppSpacing.xl),
-                  ),
-                ],
-              ),
-            ),
+  void _toast(String title, String message) {
+    Get.snackbar(
+      title,
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: AppColors.snackBar,
+      colorText: Colors.white,
+      duration: const Duration(seconds: 3),
     );
   }
-}
 
-class _SummaryStat extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _SummaryStat({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: theme.textTheme.bodySmall),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-              fontFeatures: AppText.tabular,
-            ),
-          ),
+  void _openActions(BackupFileInfo info) {
+    showBackupActions(
+      context,
+      title: backupWhen(info.date),
+      subtitle: info.formattedSize,
+      actions: [
+        BackupAction(
+          Icons.restore_rounded,
+          'Restore to this phone',
+          onTap: () => _restore(info),
+        ),
+        BackupAction(
+          Icons.ios_share_rounded,
+          'Share backup file',
+          onTap: () => _share(info),
+        ),
+        BackupAction(
+          Icons.delete_outline_rounded,
+          'Delete backup',
+          destructive: true,
+          onTap: () => _delete(info),
         ),
       ],
     );
   }
-}
 
-class _BackupTile extends StatelessWidget {
-  final BackupFileInfo info;
-  final bool isLatest;
-  final VoidCallback onRestore;
-  final VoidCallback onDelete;
+  Future<void> _restore(BackupFileInfo info) async {
+    final data = await AutoBackupService.readBackupFile(info.file);
+    if (!mounted) return;
+    if (data == null) {
+      _toast("Couldn't read backup", 'This backup file may be damaged.');
+      return;
+    }
 
-  const _BackupTile({
-    required this.info,
-    required this.isLatest,
-    required this.onRestore,
-    required this.onDelete,
-  });
+    final confirmed = await confirmBackupRestore(
+      context,
+      when: backupWhen(info.date),
+      size: info.formattedSize,
+      summary: ImportService.analyzeBackup(data),
+    );
+    if (!confirmed || !mounted) return;
+
+    final close = showBackupBusy(context, 'Restoring…');
+    final ok = await ImportService.importBackup(data);
+    close();
+    if (ok) _toast('Restored', 'Backup from ${backupWhen(info.date)}.');
+  }
+
+  /// Send the file anywhere (WhatsApp, email, Files…) to keep a copy off
+  /// this phone.
+  Future<void> _share(BackupFileInfo info) async {
+    try {
+      await shareFiles([
+        XFile(info.file.path),
+      ], subject: 'Codynest POS backup · ${backupWhen(info.date)}');
+    } catch (e) {
+      _toast("Couldn't share", '$e');
+    }
+  }
+
+  Future<void> _delete(BackupFileInfo info) async {
+    final ok = await confirmBackupDelete(
+      context,
+      title: 'Delete this backup?',
+      message:
+          'The backup from ${backupWhen(info.date)} will be removed from '
+          "this phone. This can't be undone.",
+    );
+    if (!ok || !mounted) return;
+    await AutoBackupService.deleteBackup(info);
+    await _loadBackups();
+  }
+
+  Future<void> _deleteAll() async {
+    final ok = await confirmBackupDelete(
+      context,
+      title: 'Delete all backups?',
+      message:
+          'All ${_backups.length} backups ($_totalSize) will be removed from '
+          "this phone. This can't be undone.",
+    );
+    if (!ok || !mounted) return;
+    await AutoBackupService.deleteAllBackups();
+    await _loadBackups();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final latest = _backups.isEmpty ? null : _backups.first;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Backups on this phone'),
+        actions: [
+          IconButton(
+            onPressed: _loading ? null : _loadBackups,
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Refresh',
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadBackups,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.massive,
+          ),
           children: [
-            Row(
+            BackupGroup(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: (isLatest ? AppColors.success : AppColors.seed)
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                  ),
-                  child: Icon(
-                    isLatest
-                        ? Icons.check_circle_outline
-                        : Icons.folder_outlined,
-                    color: isLatest ? AppColors.success : AppColors.seed,
-                    size: 20,
-                  ),
+                _InfoRow(
+                  label: 'Last backup',
+                  value: _loading
+                      ? '…'
+                      : latest == null
+                      ? 'Never'
+                      : backupWhen(latest.date),
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            info.formattedDate,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (isLatest) ...[
-                            const SizedBox(width: AppSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.success.withValues(
-                                  alpha: 0.12,
-                                ),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                'LATEST',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: AppColors.success,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 9,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${info.formattedSize} • ${info.filename}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontFamily: 'monospace',
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
+                _InfoRow(label: 'Auto backup', value: _autoBackupLabel),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: DriveBackupButton(
+                    onBackup: AutoBackupService.performAutoBackup,
+                    onFinished: _loadBackups,
+                    doneLabel: 'Saved on this phone',
+                    doneIcon: Icons.check_circle_rounded,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 120,
-                  height: 38,
-                  child: OutlinedButton.icon(
-                    onPressed: onRestore,
-                    icon: const Icon(Icons.restore_outlined, size: 16),
-                    label: const Text('Restore'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.warning,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox(
-                  width: 120,
-                  height: 38,
-                  child: OutlinedButton.icon(
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('Delete'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.danger,
-                    ),
-                  ),
-                ),
-              ],
+
+            BackupGroupLabel(
+              _backups.isEmpty
+                  ? 'Backups'
+                  : 'Backups · ${_backups.length} · $_totalSize',
             ),
+            if (_loading)
+              const BackupGroup(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(AppSpacing.xl),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else if (_backups.isEmpty)
+              BackupGroup(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Text(
+                      'No backups on this phone yet. Tap Back up now to '
+                      'make the first one.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              BackupGroup(
+                children: [
+                  for (var i = 0; i < _backups.length; i++)
+                    _BackupRow(
+                      info: _backups[i],
+                      isLatest: i == 0,
+                      onTap: () => _openActions(_backups[i]),
+                    ),
+                ],
+              ),
+            BackupFootnote(
+              'The ${AutoBackupService.keepLast} newest backups are kept. '
+              'Uninstalling the app deletes them, so use Google Drive or '
+              'Share to keep a copy somewhere else.',
+            ),
+
+            if (_backups.length > 1) ...[
+              const SizedBox(height: AppSpacing.xl),
+              BackupGroup(
+                children: [
+                  ListTile(
+                    title: Text(
+                      'Delete all backups',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.danger),
+                    ),
+                    onTap: _deleteAll,
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -547,18 +277,85 @@ class _BackupTile extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({this.onRefresh});
-  final VoidCallback? onRefresh;
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    return AppEmptyState(
-      icon: Icons.history_outlined,
-      title: 'No backups yet',
-      subtitle: 'Enable auto-backup or create a manual backup',
-      actionLabel: onRefresh != null ? 'Refresh' : null,
-      onAction: onRefresh,
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md + 2,
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+          Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackupRow extends StatelessWidget {
+  const _BackupRow({
+    required this.info,
+    required this.isLatest,
+    required this.onTap,
+  });
+
+  final BackupFileInfo info;
+  final bool isLatest;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.description_outlined,
+              size: 22,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(backupWhen(info.date), style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 2),
+                  Text(
+                    isLatest
+                        ? '${info.formattedSize} · Latest'
+                        : info.formattedSize,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.more_horiz_rounded, color: AppColors.textTertiary),
+          ],
+        ),
+      ),
     );
   }
 }

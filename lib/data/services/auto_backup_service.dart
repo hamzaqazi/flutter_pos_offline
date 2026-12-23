@@ -227,10 +227,15 @@ class AutoBackupService {
   /// /storage/emulated/0/Documents, so we use the app-specific external
   /// directory instead: it needs no storage permission and works on every
   /// supported Android version.
+  ///
+  /// iOS (and desktop) has no external storage — `getExternalStorageDirectory`
+  /// throws there — so they use the app's documents folder.
   static Future<Directory?> _backupDirectory() async {
     if (kIsWeb) return null;
     try {
-      final base = await getExternalStorageDirectory();
+      final base = Platform.isAndroid
+          ? await getExternalStorageDirectory()
+          : await getApplicationDocumentsDirectory();
       if (base == null) return null;
       final dir = Directory('${base.path}/Codynest POS Backups');
       if (!await dir.exists()) {

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
 import 'package:printing/printing.dart';
+import 'package:ad_shop_pos/app/utils/share_helper.dart';
 
 import 'reports_controller.dart';
 
@@ -1145,7 +1146,11 @@ class _ShopReportSheetState extends State<_ShopReportSheet> {
   Future<void> _share() async {
     final bytes = _bytes;
     if (bytes == null) return;
-    await Printing.sharePdf(bytes: bytes, filename: _reportFilename);
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: _reportFilename,
+      bounds: shareOrigin(),
+    );
   }
 
   /// Open the report in the on-screen print/preview dialog: the system

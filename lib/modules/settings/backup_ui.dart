@@ -203,9 +203,10 @@ Future<void> showBackupActions(
 Future<bool> confirmBackupRestore(
   BuildContext context, {
   required String when,
-  required String size,
+  String? size,
   required BackupSummary summary,
 }) async {
+  final over = summary.productsOverFreeLimit;
   final counts = [
     ('Products', summary.productCount),
     ('Sales', summary.saleCount),
@@ -242,7 +243,7 @@ Future<bool> confirmBackupRestore(
             Text('Restore this backup?', style: theme.textTheme.titleLarge),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              '$when · $size',
+              size == null ? when : '$when · $size',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -285,6 +286,19 @@ Future<bool> confirmBackupRestore(
                         ),
                     ],
             ),
+            if (over > 0) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Free plan: ${summary.productCount - over} of '
+                '${summary.productCount} products will be restored. Upgrade '
+                'to Premium, then restore again to get them all back.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.warning,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.md),
             Text(
               'Everything on this phone will be replaced with this backup. '

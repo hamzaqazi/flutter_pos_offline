@@ -19,7 +19,8 @@ import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:share_plus/share_plus.dart' show XFile;
+import 'package:ad_shop_pos/app/utils/share_helper.dart';
 
 /// Service for exporting data as CSV files and sharing them.
 class ExportService {
@@ -182,7 +183,10 @@ class ExportService {
       final trialStart = settingsBox.get('trial_startDate');
       if (trialStart != null) {
         backup['trial_startDate'] = trialStart;
-        backup['trial_expired'] = settingsBox.get('trial_expired', defaultValue: false);
+        backup['trial_expired'] = settingsBox.get(
+          'trial_expired',
+          defaultValue: false,
+        );
         final trialPhone = settingsBox.get('trial_customerPhone');
         if (trialPhone != null) {
           backup['trial_customerPhone'] = trialPhone;
@@ -204,7 +208,7 @@ class ExportService {
       final file = File('${directory.path}/full_backup_$timestamp.json');
       await file.writeAsString(jsonStr);
 
-      await Share.shareXFiles(
+      await shareFiles(
         [XFile(file.path)],
         subject: 'Full Backup - $timestamp',
         text:
@@ -232,7 +236,7 @@ class ExportService {
       final file = File('${directory.path}/${prefix}_$timestamp.csv');
       await file.writeAsString(csvContent);
 
-      await Share.shareXFiles(
+      await shareFiles(
         [XFile(file.path)],
         subject: '$prefix export - $timestamp',
         text: 'Shop POS $prefix export',
