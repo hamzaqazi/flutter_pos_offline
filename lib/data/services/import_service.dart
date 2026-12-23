@@ -343,6 +343,7 @@ class ImportService {
       'license_plan',
       'license_lastVerified',
       'license_pin',
+      'license_pinHash',
       'license_pinEnabled',
       'license_deactivationReason',
       'trial_startDate',

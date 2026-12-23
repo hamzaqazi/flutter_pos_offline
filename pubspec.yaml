@@ -38,6 +38,7 @@ dependencies:
   firebase_core: ^4.11.0
   google_sign_in: ^7.2.0
   googleapis: ^16.0.0
+  crypto: ^3.0.6
   googleapis_auth: ^2.3.3
   http: ^1.6.0
   lottie: ^3.3.1

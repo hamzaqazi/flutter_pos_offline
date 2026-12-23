@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -410,14 +414,56 @@ class LicenseService {
     return _box.get('license_pinEnabled', defaultValue: false) as bool;
   }
 
-  /// Get the stored PIN.
-  static String get storedPin {
-    return _box.get('license_pin', defaultValue: '') as String;
+  // The PIN is never stored as typed. It is kept as a salted, slow hash
+  // ("v1$rounds$salt$hash") under `license_pinHash`. Older installs kept it
+  // in plain text under `license_pin`; [migratePinStorage] converts that on
+  // start-up, and [verifyPin] still accepts it until then.
+  static const _pinHashKey = 'license_pinHash';
+  static const _legacyPinKey = 'license_pin';
+  static const _pinRounds = 20000;
+
+  static String _hashPin(String pin, List<int> salt, int rounds) {
+    var digest = sha256.convert([...salt, ...utf8.encode(pin)]).bytes;
+    for (var i = 1; i < rounds; i++) {
+      digest = sha256.convert([...digest, ...salt]).bytes;
+    }
+    return base64Url.encode(digest);
   }
 
-  /// Set PIN lock.
+  static String _encodePin(String pin) {
+    final rnd = Random.secure();
+    final salt = List<int>.generate(16, (_) => rnd.nextInt(256));
+    final hash = _hashPin(pin, salt, _pinRounds);
+    return 'v1\$$_pinRounds\$${base64Url.encode(salt)}\$$hash';
+  }
+
+  static bool _sameText(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  /// Moves a PIN saved in plain text by an older version to the hashed form.
+  static Future<void> migratePinStorage() async {
+    final legacy = _box.get(_legacyPinKey);
+    if (legacy is! String) return;
+    if (legacy.isNotEmpty && _box.get(_pinHashKey) == null) {
+      await _box.put(_pinHashKey, _encodePin(legacy));
+    }
+    await _box.delete(_legacyPinKey);
+  }
+
+  /// Set PIN lock. An empty [pin] removes it.
   static Future<void> setPin(String pin) async {
-    await _box.put('license_pin', pin);
+    if (pin.isEmpty) {
+      await _box.delete(_pinHashKey);
+    } else {
+      await _box.put(_pinHashKey, _encodePin(pin));
+    }
+    await _box.delete(_legacyPinKey);
     await _box.put('license_pinEnabled', pin.isNotEmpty);
   }
 
@@ -428,7 +474,24 @@ class LicenseService {
 
   /// Verify a PIN.
   static bool verifyPin(String pin) {
-    return pin == storedPin;
+    if (pin.isEmpty) return false;
+    final stored = _box.get(_pinHashKey);
+    if (stored is String) {
+      final parts = stored.split(r'$');
+      if (parts.length != 4 || parts[0] != 'v1') return false;
+      final rounds = int.tryParse(parts[1]) ?? 0;
+      if (rounds <= 0) return false;
+      final List<int> salt;
+      try {
+        salt = base64Url.decode(parts[2]);
+      } catch (_) {
+        return false;
+      }
+      return _sameText(_hashPin(pin, salt, rounds), parts[3]);
+    }
+    // Not migrated yet (plain text from an older version).
+    final legacy = _box.get(_legacyPinKey);
+    return legacy is String && legacy.isNotEmpty && _sameText(pin, legacy);
   }
 
   // ── Wrong-PIN lockout ──
@@ -929,9 +992,10 @@ class LicenseService {
       devices.removeWhere((device) => device.id == currentDeviceId);
 
       if (devices.length != before) {
-        await FirebaseFirestore.instance.collection('licenses').doc(key).update(
-          _devicesUpdateFields(devices),
-        );
+        await FirebaseFirestore.instance
+            .collection('licenses')
+            .doc(key)
+            .update(_devicesUpdateFields(devices));
       }
     } catch (e) {
       debugPrint('⚠️ Failed to unregister device: $e');

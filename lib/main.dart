@@ -33,6 +33,7 @@ void main() async {
   await Hive.openBox('products');
   await Hive.openBox('sales');
   await Hive.openBox('settings');
+  await LicenseService.migratePinStorage();
   // Main color picked in More → App color (before any theme is built).
   AppAccent.loadSaved();
   await Hive.openBox('expenses');
