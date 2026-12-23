@@ -1,14 +1,17 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
-import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
+import 'package:ad_shop_pos/app/widgets/drive_backup_button.dart';
+import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
+import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/google_drive_service.dart';
 import 'package:ad_shop_pos/data/services/import_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
 
-/// Page showing backups stored in the user's Google Drive, with
-/// restore/delete options.
+import 'backup_ui.dart';
+
+/// Backups stored in the user's Google Drive: back up now, and restore,
+/// save a copy of, or delete each backup.
 class DriveBackupPage extends StatefulWidget {
   const DriveBackupPage({super.key});
 
@@ -19,6 +22,7 @@ class DriveBackupPage extends StatefulWidget {
 class _DriveBackupPageState extends State<DriveBackupPage> {
   List<DriveBackupInfo> _backups = [];
   bool _loading = true;
+  bool _signingIn = false;
 
   @override
   void initState() {
@@ -27,6 +31,10 @@ class _DriveBackupPageState extends State<DriveBackupPage> {
   }
 
   Future<void> _loadBackups() async {
+    if (!GoogleDriveService.isSignedIn) {
+      setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = true);
     final backups = await GoogleDriveService.listBackups();
     if (!mounted) return;
@@ -36,60 +44,98 @@ class _DriveBackupPageState extends State<DriveBackupPage> {
     });
   }
 
-  void _confirmDelete(DriveBackupInfo info) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Cloud Backup?'),
-        content: Text(
-          'Delete backup from ${info.formattedDate} (${info.formattedSize}) '
-          'from Google Drive? This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.of(ctx).pop();
-              final ok = await GoogleDriveService.deleteBackup(info.id);
-              await _loadBackups();
-              if (!mounted) return;
-              Get.snackbar(
-                ok ? 'Deleted' : 'Error',
-                ok ? 'Cloud backup removed' : 'Could not delete backup',
-                snackPosition: SnackPosition.BOTTOM,
-              );
-            },
-            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+  void _toast(String title, String message) {
+    Get.snackbar(
+      title,
+      message,
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: AppColors.snackBar,
+      colorText: Colors.white,
+      duration: const Duration(seconds: 3),
     );
   }
 
-  /// Download the backup file from Drive and let the user save it anywhere
-  /// on their device via the system file-save dialog (SAF on Android).
-  Future<void> _downloadToDevice(DriveBackupInfo info) async {
-    _showBlockingLoader('Downloading backup...');
-    final bytes = await GoogleDriveService.downloadBackupBytes(info.id);
+  Future<void> _signIn() async {
+    setState(() => _signingIn = true);
+    final ok = await GoogleDriveService.signIn();
     if (!mounted) return;
-    Navigator.of(context).pop();
-
-    if (bytes == null) {
-      Get.snackbar(
-        'Error',
-        'Could not download this cloud backup',
-        snackPosition: SnackPosition.BOTTOM,
+    setState(() => _signingIn = false);
+    if (ok) {
+      await _loadBackups();
+    } else if (!GoogleDriveService.lastSignInCancelled) {
+      _toast(
+        "Couldn't connect",
+        GoogleDriveService.lastErrorMessage.isNotEmpty
+            ? GoogleDriveService.lastErrorMessage
+            : 'Check your internet connection and try again.',
       );
+    }
+  }
+
+  void _openActions(DriveBackupInfo info) {
+    showBackupActions(
+      context,
+      title: backupWhen(info.createdTime),
+      subtitle: info.formattedSize,
+      actions: [
+        BackupAction(
+          Icons.restore_rounded,
+          'Restore to this phone',
+          onTap: () => _restore(info),
+        ),
+        BackupAction(
+          Icons.download_rounded,
+          'Save a copy to this phone',
+          onTap: () => _saveCopy(info),
+        ),
+        BackupAction(
+          Icons.delete_outline_rounded,
+          'Delete from Drive',
+          destructive: true,
+          onTap: () => _delete(info),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _restore(DriveBackupInfo info) async {
+    var close = showBackupBusy(context, 'Downloading backup…');
+    final data = await GoogleDriveService.downloadBackup(info.id);
+    close();
+    if (!mounted) return;
+    if (data == null) {
+      _toast("Couldn't download", 'Check your connection and try again.');
       return;
     }
 
+    final confirmed = await confirmBackupRestore(
+      context,
+      when: backupWhen(info.createdTime),
+      size: info.formattedSize,
+      summary: ImportService.analyzeBackup(data),
+    );
+    if (!confirmed || !mounted) return;
+
+    close = showBackupBusy(context, 'Restoring…');
+    final ok = await ImportService.importBackup(data);
+    close();
+    if (ok) {
+      _toast('Restored', 'Backup from ${backupWhen(info.createdTime)}.');
+    }
+  }
+
+  /// Download the file and let the user pick where to save it (the system
+  /// save dialog: Downloads, SD card, Files…).
+  Future<void> _saveCopy(DriveBackupInfo info) async {
+    final close = showBackupBusy(context, 'Downloading backup…');
+    final bytes = await GoogleDriveService.downloadBackupBytes(info.id);
+    close();
+    if (!mounted) return;
+    if (bytes == null) {
+      _toast("Couldn't download", 'Check your connection and try again.');
+      return;
+    }
     try {
-      // Opens the system "save file" dialog — the user picks the folder
-      // (Downloads, SD card, etc.). Returns null if they cancel.
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Save backup file',
         fileName: info.name,
@@ -97,365 +143,303 @@ class _DriveBackupPageState extends State<DriveBackupPage> {
         allowedExtensions: ['json'],
         bytes: bytes,
       );
-      if (path == null) return; // user cancelled
-
-      Get.snackbar(
-        'Saved!',
-        'Backup (${info.formattedSize}) saved to your device',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.snackBar,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 3),
-      );
+      if (path != null) _toast('Saved', 'Backup copy saved to this phone.');
     } catch (e) {
-      Get.snackbar(
-        'Error',
-        'Could not save the file: $e',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      _toast("Couldn't save", '$e');
     }
   }
 
-  Future<void> _confirmRestore(DriveBackupInfo info) async {
-    _showBlockingLoader('Downloading backup...');
-    final data = await GoogleDriveService.downloadBackup(info.id);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-
-    if (data == null) {
-      Get.snackbar(
-        'Error',
-        'Could not download or read this cloud backup',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
-
-    final summary = ImportService.analyzeBackup(data);
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.cloud_download_outlined, color: AppColors.warning),
-            const SizedBox(width: AppSpacing.sm),
-            const Expanded(child: Text('Restore from Drive?')),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Backup from ${info.formattedDate} (${info.formattedSize})',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ...[
-                  ('Products', summary.productCount),
-                  ('Sales', summary.saleCount),
-                  ('Expenses', summary.expenseCount),
-                  ('Returns', summary.returnCount),
-                  ('Customers', summary.customerCount),
-                  ('Staff', summary.staffCount),
-                  ('Categories', summary.categoryCount),
-                ]
-                .where((e) => e.$2 > 0)
-                .map(
-                  (e) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.check_circle_outline,
-                          size: 14,
-                          color: AppColors.success,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Text(
-                          '${e.$1}: ${e.$2}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              decoration: BoxDecoration(
-                color: AppColors.danger.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                border: Border.all(
-                  color: AppColors.danger.withValues(alpha: 0.2),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    size: 16,
-                    color: AppColors.danger,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'This will replace ALL current data!',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: AppColors.danger),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
-            child: const Text('Restore'),
-          ),
-        ],
-      ),
+  Future<void> _delete(DriveBackupInfo info) async {
+    final ok = await confirmBackupDelete(
+      context,
+      title: 'Delete this backup?',
+      message:
+          'The backup from ${backupWhen(info.createdTime)} will be removed '
+          "from your Google Drive. This can't be undone.",
     );
-
-    if (confirmed != true) return;
-
-    _showBlockingLoader('Restoring backup...');
-    final success = await ImportService.importBackup(data);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-
-    if (success) {
-      Get.snackbar(
-        'Restored!',
-        'Cloud backup from ${info.formattedDate} restored successfully',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.snackBar,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 4),
-      );
+    if (!ok || !mounted) return;
+    final close = showBackupBusy(context, 'Deleting…');
+    final deleted = await GoogleDriveService.deleteBackup(info.id);
+    close();
+    await _loadBackups();
+    if (!deleted) {
+      _toast("Couldn't delete", 'Check your connection and try again.');
     }
-  }
-
-  void _showBlockingLoader(String message) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: AppSpacing.lg),
-                Text(message),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: DefaultTextStyle.merge(
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18, letterSpacing: -0.2),
-          child: const Text("Google Drive Backups"),
-        ),
+        title: const Text('Google Drive'),
         actions: [
-          IconButton(
-            onPressed: _loadBackups,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-          ),
+          if (GoogleDriveService.isSignedIn)
+            IconButton(
+              onPressed: _loading ? null : _loadBackups,
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'Refresh',
+            ),
         ],
       ),
       body: PremiumGate(
         feature: 'Google Drive Backup',
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _backups.isEmpty
-            ? _EmptyState(onRefresh: _loadBackups)
-            : RefreshIndicator(
-                onRefresh: _loadBackups,
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  itemCount: _backups.length,
-                  itemBuilder: (context, index) {
-                    final backup = _backups[index];
-                    return _DriveBackupTile(
-                      info: backup,
-                      isLatest: index == 0,
-                      onRestore: () => _confirmRestore(backup),
-                      onDownload: () => _downloadToDevice(backup),
-                      onDelete: () => _confirmDelete(backup),
-                    );
-                  },
+        child: Obx(() {
+          GoogleDriveService.revision.value;
+          return GoogleDriveService.isSignedIn
+              ? _buildSignedIn(context)
+              : _buildSignedOut(context);
+        }),
+      ),
+    );
+  }
+
+  Widget _buildSignedOut(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: [
+        const SizedBox(height: AppSpacing.xxxl),
+        Icon(Icons.cloud_outlined, size: 48, color: AppColors.textTertiary),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          'Back up to Google Drive',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Keep a copy of your products, sales and customers in your own '
+          'Google Drive, so nothing is lost if this phone is lost or reset.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: AppColors.textSecondary,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xxl),
+        FilledButton(
+          onPressed: _signingIn ? null : _signIn,
+          child: _signingIn
+              ? const _ButtonSpinner()
+              : const Text('Connect Google account'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSignedIn(BuildContext context) {
+    final theme = Theme.of(context);
+    final latest = _backups.isEmpty ? null : _backups.first;
+
+    return RefreshIndicator(
+      onRefresh: _loadBackups,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.massive,
+        ),
+        children: [
+          BackupGroup(
+            children: [
+              _AccountRow(),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Last backup',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                        Text(
+                          _loading
+                              ? '…'
+                              : latest == null
+                              ? 'Never'
+                              : backupWhen(latest.createdTime),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    DriveBackupButton(
+                      onBackup: AutoBackupService.uploadToDriveNow,
+                      onFinished: _loadBackups,
+                    ),
+                  ],
                 ),
               ),
+            ],
+          ),
+
+          BackupGroupLabel(
+            _backups.isEmpty ? 'Backups' : 'Backups · ${_backups.length}',
+          ),
+          if (_loading)
+            const BackupGroup(
+              children: [
+                Padding(
+                  padding: EdgeInsets.all(AppSpacing.xl),
+                  child: Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else if (_backups.isEmpty)
+            BackupGroup(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Text(
+                    'No backups in Drive yet. Tap Back up now to make the '
+                    'first one.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            BackupGroup(
+              children: [
+                for (var i = 0; i < _backups.length; i++)
+                  _BackupRow(
+                    info: _backups[i],
+                    isLatest: i == 0,
+                    onTap: () => _openActions(_backups[i]),
+                  ),
+              ],
+            ),
+          BackupFootnote(
+            'Drive keeps your ${GoogleDriveService.maxDriveBackups} newest '
+            'backups in the "Codynest POS Backups" folder. Tap a backup to '
+            'restore it, save a copy, or delete it.',
+          ),
+        ],
       ),
     );
   }
 }
 
-class _DriveBackupTile extends StatelessWidget {
-  final DriveBackupInfo info;
-  final bool isLatest;
-  final VoidCallback onRestore;
-  final VoidCallback onDownload;
-  final VoidCallback onDelete;
+class _AccountRow extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = GoogleDriveService.accountName;
+    final email = GoogleDriveService.accountEmail;
+    final photo = GoogleDriveService.accountPhoto;
+    final initial = (name.isNotEmpty ? name : email).characters.firstOrNull;
 
-  const _DriveBackupTile({
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: AppColors.muted,
+            backgroundImage: photo.isNotEmpty ? NetworkImage(photo) : null,
+            child: photo.isEmpty
+                ? Text(
+                    (initial ?? '?').toUpperCase(),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name.isNotEmpty ? name : 'Google account',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (email.isNotEmpty)
+                  Text(
+                    email,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackupRow extends StatelessWidget {
+  const _BackupRow({
     required this.info,
     required this.isLatest,
-    required this.onRestore,
-    required this.onDownload,
-    required this.onDelete,
+    required this.onTap,
   });
+
+  final DriveBackupInfo info;
+  final bool isLatest;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      clipBehavior: Clip.antiAlias,
+    return InkWell(
+      onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: (isLatest ? AppColors.success : AppColors.seed)
-                        .withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                  ),
-                  child: Icon(
-                    Icons.cloud_done_outlined,
-                    color: isLatest ? AppColors.success : AppColors.seed,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            info.formattedDate,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (isLatest) ...[
-                            const SizedBox(width: AppSpacing.sm),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.success.withValues(
-                                  alpha: 0.12,
-                                ),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                'LATEST',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: AppColors.success,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 9,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${info.formattedSize} • ${info.name}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontFamily: 'monospace',
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            Icon(
+              Icons.description_outlined,
+              size: 22,
+              color: AppColors.textSecondary,
             ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                SizedBox(
-                  width: 38,
-                  height: 38,
-                  child: IconButton.filledTonal(
-                    onPressed: onDownload,
-                    icon: const Icon(Icons.download_outlined, size: 18),
-                    tooltip: 'Save to device',
-                    style: IconButton.styleFrom(
-                      foregroundColor: AppColors.seed,
-                      side: BorderSide(
-                        color: AppColors.seed.withValues(alpha: 0.5),
-                      ),
-                      padding: EdgeInsets.zero,
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    backupWhen(info.createdTime),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isLatest
+                        ? '${info.formattedSize} · Latest'
+                        : info.formattedSize,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
                     ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox(
-                  width: 120,
-                  height: 38,
-                  child: OutlinedButton.icon(
-                    onPressed: onRestore,
-                    icon: const Icon(Icons.restore_outlined, size: 16),
-                    label: const Text('Restore'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.warning,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox(
-                  width: 120,
-                  height: 38,
-                  child: OutlinedButton.icon(
-                    onPressed: onDelete,
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('Delete'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.danger,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
+            Icon(Icons.more_horiz_rounded, color: AppColors.textTertiary),
           ],
         ),
       ),
@@ -463,18 +447,15 @@ class _DriveBackupTile extends StatelessWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({this.onRefresh});
-  final VoidCallback? onRefresh;
+class _ButtonSpinner extends StatelessWidget {
+  const _ButtonSpinner();
 
   @override
   Widget build(BuildContext context) {
-    return AppEmptyState(
-      icon: Icons.cloud_off_outlined,
-      title: 'No Drive backups yet',
-      subtitle: 'Upload a backup to Google Drive to see it here',
-      actionLabel: onRefresh != null ? 'Refresh' : null,
-      onAction: onRefresh,
+    return const SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(strokeWidth: 2.2),
     );
   }
 }

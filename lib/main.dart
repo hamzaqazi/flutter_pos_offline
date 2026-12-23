@@ -5,6 +5,7 @@ import 'package:ad_shop_pos/app/routes/app_routes.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/google_drive_service.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -25,6 +26,8 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   await Hive.initFlutter();
+  // Product photos and the logo are stored by file name; this resolves them.
+  await ProductImageService.init();
 
   await Hive.openBox('products');
   await Hive.openBox('sales');

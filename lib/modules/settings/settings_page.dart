@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
@@ -7,6 +8,7 @@ import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/theme/theme_controller.dart';
 import 'package:ad_shop_pos/app/theme/app_accent.dart';
 import 'package:ad_shop_pos/app/widgets/custom_color_picker.dart';
+import 'package:ad_shop_pos/app/widgets/drive_backup_button.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
 import 'package:ad_shop_pos/data/models/receipt_settings_model.dart';
 import 'package:ad_shop_pos/data/models/shop_settings_model.dart';
@@ -26,7 +28,6 @@ import 'package:ad_shop_pos/modules/printer/thermal_printer_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
@@ -1596,16 +1597,11 @@ class _ReceiptCustomizationWithPreviewState
   }
 
   Future<void> _pickLogo() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 600,
-      maxHeight: 600,
-      imageQuality: 85,
-    );
-    if (picked != null) {
-      final newPath = picked.path;
-      widget.onChanged(_settings.copyWith(logoPath: newPath, showLogo: true));
+    // Copied into permanent storage; the picker's own file is in a cache
+    // the OS can clear at any time.
+    final name = await ProductImageService.pickLogo();
+    if (name != null) {
+      widget.onChanged(_settings.copyWith(logoPath: name, showLogo: true));
     }
   }
 
@@ -1637,7 +1633,10 @@ class _ReceiptCustomizationWithPreviewState
                           AppSpacing.radiusSm,
                         ),
                         child: Image.file(
-                          File(_settings.logoPath),
+                          File(
+                            ProductImageService.resolve(_settings.logoPath) ??
+                                '',
+                          ),
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) =>
                               const Icon(Icons.broken_image_outlined, size: 24),
@@ -3384,23 +3383,6 @@ class _DriveBackupSectionState extends State<_DriveBackupSection> {
     setState(() {});
   }
 
-  Future<void> _backupToDriveNow() async {
-    setState(() => _busy = true);
-    final ok = await AutoBackupService.uploadToDriveNow();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    setState(() {});
-    Get.snackbar(
-      ok ? 'Backup uploaded' : 'Upload failed',
-      ok
-          ? 'Backup uploaded to Google Drive'
-          : 'Could not upload backup to Google Drive',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.snackBar,
-      colorText: Colors.white,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // Rebuild whenever the connected Google account changes, so the tile
@@ -3630,31 +3612,12 @@ class _DriveBackupSectionState extends State<_DriveBackupSection> {
 
           const SizedBox(height: AppSpacing.md),
 
-          // Backup to Drive now
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: _busy ? null : _backupToDriveNow,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.cloud_upload_outlined, size: 20),
-              label: Text(
-                _busy ? "Uploading..." : "Back up to Drive now",
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: cs.onPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: FilledButton.styleFrom(backgroundColor: _driveGreen),
-            ),
+          // Backup to Drive now — animates through uploading → backed up.
+          DriveBackupButton(
+            label: "Back up to Drive now",
+            onBackup: AutoBackupService.uploadToDriveNow,
+            // Refreshes the "Last Drive backup" line above.
+            onFinished: () => setState(() {}),
           ),
 
           const SizedBox(height: AppSpacing.sm),

@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -22,10 +21,7 @@ class ProductImagePicker extends StatelessWidget {
   final String? imagePath;
   final ValueChanged<String?> onChanged;
 
-  bool get _hasImage =>
-      imagePath != null &&
-      imagePath!.isNotEmpty &&
-      File(imagePath!).existsSync();
+  bool get _hasImage => ProductImageService.fileFor(imagePath) != null;
 
   Future<void> _pick(BuildContext context) async {
     final source = await showModalBottomSheet<ImageSource>(
@@ -75,7 +71,7 @@ class ProductImagePicker extends StatelessWidget {
             ),
             child: hasImage
                 ? Image.file(
-                    File(imagePath!),
+                    ProductImageService.fileFor(imagePath)!,
                     fit: BoxFit.cover,
                     cacheWidth: 192,
                   )

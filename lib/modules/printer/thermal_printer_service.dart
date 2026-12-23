@@ -1,6 +1,6 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'dart:math';
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
 import 'package:ad_shop_pos/data/models/receipt_settings_model.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
@@ -181,8 +181,8 @@ class ThermalPrinterService {
     // --- Logo ---
     if (receiptSettings.showLogo && receiptSettings.hasLogo) {
       try {
-        final file = File(receiptSettings.logoPath);
-        if (await file.exists()) {
+        final file = ProductImageService.fileFor(receiptSettings.logoPath);
+        if (file != null) {
           final imageBytes = await file.readAsBytes();
           final decoded = img.decodeImage(imageBytes);
           if (decoded != null) {

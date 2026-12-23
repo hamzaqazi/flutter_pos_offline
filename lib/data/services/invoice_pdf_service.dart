@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -8,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../app/utils/formatters.dart';
 import '../models/cart_item_model.dart';
 import '../services/license_service.dart';
+import '../services/product_image_service.dart';
 import '../services/settings_service.dart';
 
 /// Generates the receipt/invoice PDF.
@@ -56,8 +56,8 @@ class InvoicePdfService {
     pw.MemoryImage? logoImage;
     if (!kIsWeb && receiptSettings.showLogo && receiptSettings.hasLogo) {
       try {
-        final file = File(receiptSettings.logoPath);
-        if (file.existsSync()) {
+        final file = ProductImageService.fileFor(receiptSettings.logoPath);
+        if (file != null) {
           logoImage = pw.MemoryImage(file.readAsBytesSync());
         }
       } catch (_) {

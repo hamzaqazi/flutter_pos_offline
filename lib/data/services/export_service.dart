@@ -8,6 +8,7 @@ import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/models/staff_model.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/modules/expenses/expenses_controller.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
@@ -119,6 +120,7 @@ class ExportService {
               'purchasePrice': p.purchasePrice,
               'discount': p.discount,
               'stock': p.stock,
+              'image': p.image,
               'sku': p.sku,
               'barcode': p.barcode,
             },
@@ -158,6 +160,13 @@ class ExportService {
       backup['categories'] = catController.categories
           .map((c) => c.toMap())
           .toList();
+
+      // Product photos and the shop logo, so a restore on another phone
+      // (or after a reinstall) brings them back.
+      backup['images'] = await ProductImageService.encodeForBackup([
+        ...productsController.products.map((p) => p.image),
+        settingsController.receiptSettings.value.logoPath,
+      ]);
 
       // Last invoice number (for sequential numbering persistence)
       final settingsBox = Hive.box('settings');

@@ -1,5 +1,5 @@
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
-import 'dart:io';
 
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
@@ -1044,6 +1044,7 @@ class _CartTile extends StatelessWidget {
     final p = item.product;
     final hasDiscount = p.discount > 0;
 
+    final thumbFile = ProductImageService.fileFor(p.image);
     final thumbFallback = Icon(
       Icons.inventory_2_outlined,
       size: 22,
@@ -1067,9 +1068,9 @@ class _CartTile extends StatelessWidget {
                 width: 48,
                 height: 48,
                 color: cs.surfaceContainer,
-                child: p.hasImage
+                child: thumbFile != null
                     ? Image.file(
-                        File(p.image!),
+                        thumbFile,
                         fit: BoxFit.cover,
                         cacheWidth: 144,
                         errorBuilder: (_, __, ___) => thumbFallback,

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ad_shop_pos/data/services/category_service.dart';
 import 'package:ad_shop_pos/data/services/google_drive_service.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/modules/expenses/expenses_controller.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
@@ -312,6 +313,7 @@ class AutoBackupService {
               'purchasePrice': p.purchasePrice,
               'discount': p.discount,
               'stock': p.stock,
+              'image': p.image,
               'sku': p.sku,
               'barcode': p.barcode,
             },
@@ -388,6 +390,19 @@ class AutoBackupService {
       if (catBox.get('items') != null) {
         backup['categories'] = catBox.get('items');
       }
+    }
+
+    // Product photos and the shop logo (read from the records above, so
+    // the Hive fallbacks are covered too).
+    try {
+      final receipt = backup['receiptSettings'];
+      backup['images'] = await ProductImageService.encodeForBackup([
+        for (final p in (backup['products'] as List? ?? const []))
+          if (p is Map) p['image'] as String?,
+        if (receipt is Map) receipt['logoPath'] as String?,
+      ]);
+    } catch (e) {
+      debugPrint('⚠️ Images left out of backup: $e');
     }
 
     // Last invoice number

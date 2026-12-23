@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/modules/expenses/expenses_controller.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
@@ -157,6 +158,10 @@ class ImportService {
       if (replaceExisting) {
         await _clearAllData();
       }
+
+      // Photos and logo first, so products show them as soon as they load.
+      // Backups made before images were included simply have none.
+      await ProductImageService.restoreFromBackup(data['images']);
 
       // Import products
       final products = (data['products'] as List?) ?? [];

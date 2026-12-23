@@ -1,5 +1,5 @@
-import 'dart:io';
 
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/app/widgets/fly_to_cart.dart';
@@ -396,11 +396,12 @@ class _ProductThumb extends StatelessWidget {
     final fallback = Center(
       child: Icon(icon, size: iconSize, color: AppColors.textTertiary),
     );
+    final file = ProductImageService.fileFor(product.image);
     return ColoredBox(
       color: cs.surfaceContainer,
-      child: product.hasImage
+      child: file != null
           ? Image.file(
-              File(product.image!),
+              file,
               fit: BoxFit.cover,
               // Decode small — keeps grid scrolling smooth.
               cacheWidth: cacheWidth,

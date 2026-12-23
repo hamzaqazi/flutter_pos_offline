@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/premium_license_banner.dart';
@@ -741,7 +742,7 @@ class _ShopTitle extends StatelessWidget {
               return ClipRRect(
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                 child: Image.file(
-                  File(logoPath),
+                  File(ProductImageService.resolve(logoPath) ?? ''),
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => Icon(
                     Icons.storefront_rounded,
