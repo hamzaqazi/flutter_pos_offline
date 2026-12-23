@@ -198,16 +198,29 @@ class LicenseRefresher with WidgetsBindingObserver {
 
   Future<void> refresh() async {
     await LicenseService.noteClock();
-    if (_busy || !LicenseService.isActivated) return;
+    if (_busy) return;
+    final activated = LicenseService.isActivated;
+    final clockWrong = LicenseService.clockLooksWrong;
+    // Trials and the free plan only need a check to recover from a clock
+    // that looks wrong (the check resets it from server time).
+    if (!activated && !clockWrong) return;
     final since = LicenseService.daysSinceVerified;
-    if (since != null && since < 1 && !LicenseService.salesBlocked) return;
+    if (activated &&
+        !clockWrong &&
+        since != null &&
+        since < 1 &&
+        !LicenseService.salesBlocked) {
+      return;
+    }
     _busy = true;
     try {
       await LicenseService.verifyActiveLicense().timeout(
         const Duration(seconds: 15),
         onTimeout: () => true,
       );
-      if (!LicenseService.isActivated && !_exempt.contains(Get.currentRoute)) {
+      if (activated &&
+          !LicenseService.isActivated &&
+          !_exempt.contains(Get.currentRoute)) {
         HapticFeedback.mediumImpact();
         Get.offAllNamed(Routes.activation);
       }

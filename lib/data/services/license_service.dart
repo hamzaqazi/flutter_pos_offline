@@ -108,6 +108,8 @@ class LicenseService {
       if (date == null) return null;
       final server = HttpDate.parse(date).toLocal();
       await _box.put(_clockHighKey, server.millisecondsSinceEpoch);
+      // Trial days and the "clock looks wrong" banner depend on this.
+      _notifyChanged();
       return server;
     } catch (e) {
       debugPrint('Server time unavailable: $e');

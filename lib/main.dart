@@ -79,6 +79,8 @@ class _PosAppState extends State<PosApp> {
     super.initState();
     AppLock.instance.attach();
     LicenseRefresher.instance.attach();
+    // Recovers a clock that looked wrong (trial phones included).
+    LicenseRefresher.instance.refresh();
     _determineStartRoute();
   }
 
