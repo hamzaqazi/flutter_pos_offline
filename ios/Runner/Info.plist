@@ -42,7 +42,9 @@
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>This app needs Bluetooth to connect to thermal printers for receipt printing</string>
 	<key>NSCameraUsageDescription</key>
-	<string>This app needs camera access to scan product barcodes and QR codes</string>
+	<string>Scan product barcodes and take product photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose photos from your library for products and your shop logo.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>This app needs location access to discover nearby Bluetooth printers</string>
 	<key>UIApplicationSceneManifest</key>
