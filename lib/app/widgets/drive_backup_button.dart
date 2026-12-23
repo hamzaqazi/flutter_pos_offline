@@ -22,6 +22,8 @@ class DriveBackupButton extends StatefulWidget {
     this.label = 'Back up now',
     this.doneLabel = 'Backed up to Google Drive',
     this.doneIcon = Icons.cloud_done_rounded,
+    this.failTitle = "Backup didn't upload",
+    this.failMessage = 'Check your internet connection and try again.',
   });
 
   final Future<bool> Function() onBackup;
@@ -35,6 +37,10 @@ class DriveBackupButton extends StatefulWidget {
   /// Shown, with [doneIcon], once the backup has succeeded.
   final String doneLabel;
   final IconData doneIcon;
+
+  /// Snackbar shown when [onBackup] returns false.
+  final String failTitle;
+  final String failMessage;
 
   @override
   State<DriveBackupButton> createState() => _DriveBackupButtonState();
@@ -76,8 +82,8 @@ class _DriveBackupButtonState extends State<DriveBackupButton>
       _spin.stop();
       setState(() => _phase = _Phase.idle);
       Get.snackbar(
-        "Backup didn't upload",
-        'Check your internet connection and try again.',
+        widget.failTitle,
+        widget.failMessage,
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: AppColors.snackBar,
         colorText: Colors.white,

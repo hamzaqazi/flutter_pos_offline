@@ -11,7 +11,8 @@ import 'package:ad_shop_pos/modules/dashboard/dashboard_controlller.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
-import 'package:ad_shop_pos/data/services/google_drive_service.dart';
+import 'package:ad_shop_pos/modules/settings/backup_ui.dart';
+import 'package:ad_shop_pos/app/widgets/drive_backup_button.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/scanner/barcode_scanner_page.dart';
@@ -32,13 +33,8 @@ class DashboardPage extends GetView<DashboardController> {
       appBar: AppShellAppBar(
         title: const _ShopTitle(),
         helpTopicId: 'getting-started',
-        actions: const [_AutoBackupAppBarAction()],
-        // Red dot on "•••" while there's data no backup covers yet.
-        attention: () {
-          AutoBackupService.revision.value;
-          return !AutoBackupService.isEnabled &&
-              AutoBackupService.hasPendingChanges;
-        },
+        // Outside the "•••" tray so it is seen; hidden unless needed.
+        primaryAction: const _AutoBackupAppBarAction(),
       ),
       body: SafeArea(
         bottom: false,
@@ -497,49 +493,40 @@ class DashboardPage extends GetView<DashboardController> {
 //  AUTO BACKUP SHORTCUT — app bar button + status sheet
 // ═══════════════════════════════════════════════════════════════
 
-/// Trailing app-bar button that only appears while auto backup is switched
-/// on. Tapping it opens [_AutoBackupSheet] with the current status and a
-/// "Back up now" action.
+/// App-bar backup reminder. Hidden while backups are up to date; appears
+/// (with a small dot) only when new data has gone unbacked-up for too long,
+/// see [AutoBackupService.needsAttention]. Tapping it opens [_AutoBackupSheet].
 class _AutoBackupAppBarAction extends StatelessWidget {
   const _AutoBackupAppBarAction();
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      // Rebuild when auto backup is toggled, a backup completes, or data
+      // Rebuild when a backup completes, the schedule changes, or data
       // changes (markDataChanged bumps revision).
       AutoBackupService.revision.value;
-
-      final autoOn = AutoBackupService.isEnabled;
-      final pending = AutoBackupService.hasPendingChanges;
-      // Show for auto backup, AND whenever there is data not yet covered by
-      // a backup — so the user knows they should back up now.
-      if (!autoOn && !pending) return const SizedBox.shrink();
+      if (!AutoBackupService.needsAttention) return const SizedBox.shrink();
 
       return IconButton(
-        onPressed: () {
-          showModalBottomSheet(
-            context: context,
-            builder: (_) => const _AutoBackupSheet(),
-          );
-        },
-        icon: Badge(
-          backgroundColor: autoOn
-              ? AppColors.warning.withValues(alpha: 0.8)
-              : AppColors.danger.withValues(alpha: 0.9),
-          label: Text(
-            autoOn ? AutoBackupService.lastBackupAgo : 'New',
-            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600),
-          ),
-          child: const Icon(Icons.cloud_sync_outlined, size: 28),
+        onPressed: () => showModalBottomSheet(
+          context: context,
+          showDragHandle: true,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          builder: (_) => const _AutoBackupSheet(),
         ),
-        tooltip: autoOn ? 'Auto backup is on' : 'Data changed — back up now',
+        icon: Badge(
+          smallSize: 8,
+          backgroundColor: AppColors.warning,
+          child: const Icon(Icons.cloud_upload_outlined),
+        ),
+        tooltip: 'Back up your data',
       );
     });
   }
 }
 
-/// Status sheet: what auto backup is doing right now + a manual trigger.
+/// Short sheet behind the reminder: why it showed, Back up now, and the way
+/// to every backup option.
 class _AutoBackupSheet extends StatefulWidget {
   const _AutoBackupSheet();
 
@@ -548,206 +535,86 @@ class _AutoBackupSheet extends StatefulWidget {
 }
 
 class _AutoBackupSheetState extends State<_AutoBackupSheet> {
-  bool _busy = false;
+  String _doneLabel = 'Saved on this phone';
 
-  Future<void> _backupNow() async {
-    setState(() => _busy = true);
-    final success = await AutoBackupService.backupNow();
-    if (!mounted) return;
-    setState(() => _busy = false);
-
-    Get.snackbar(
-      success ? 'Backup complete' : 'Backup failed',
-      success
-          ? 'Saved to this device'
-          : 'Could not create the backup. Please try again.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.snackBar,
-      colorText: Colors.white,
-    );
+  Future<bool> _backUp() async {
+    final ok = await AutoBackupService.performAutoBackup();
+    if (mounted) {
+      setState(() {
+        _doneLabel = AutoBackupService.lastBackupUploaded
+            ? 'Saved on this phone and Drive'
+            : 'Saved on this phone';
+      });
+    }
+    return ok;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final text = Theme.of(context).textTheme;
+    final last = AutoBackupService.lastBackupDate;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AppSpacing.xl,
-        right: AppSpacing.xl,
-        top: AppSpacing.xl,
-        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.xl,
-      ),
-      child: Obx(() {
-        // Keeps the sheet in sync while it is open.
-        AutoBackupService.revision.value;
-
-        final autoOn = AutoBackupService.isEnabled;
-        final frequency = switch (AutoBackupService.frequency) {
-          'weekly' => 'Every week',
-          'manual' => 'Manual only',
-          _ => 'Every day',
-        };
-        final driveOn =
-            GoogleDriveService.isEnabled && GoogleDriveService.isSignedIn;
-
-        return Column(
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          0,
+          AppSpacing.xl,
+          AppSpacing.lg,
+        ),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: cs.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            Icon(Icons.backup_outlined, size: 40, color: cs.primary),
-            const SizedBox(height: AppSpacing.md),
             Text(
-              autoOn ? 'Auto backup is on' : 'Back up your data',
+              'Back up your data',
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
+              style: text.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              autoOn
-                  ? (AutoBackupService.frequency == 'manual'
-                        ? 'Scheduling is set to manual — run a backup '
-                              'whenever you like.'
-                        : 'Your data is being saved automatically. '
-                              'You can also run a backup right now.')
-                  : 'New sales, returns or edits since your last backup. '
-                        'Auto backup is off — run one now to keep them safe.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Status rows
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-              ),
-              child: Column(
-                children: [
-                  _BackupInfoRow(
-                    icon: Icons.schedule_outlined,
-                    label: 'Schedule',
-                    value: frequency,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _BackupInfoRow(
-                    icon: Icons.history_toggle_off_outlined,
-                    label: 'Last backup',
-                    value: AutoBackupService.lastBackupAgo,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _BackupInfoRow(
-                    icon: Icons.inventory_2_outlined,
-                    label: 'Backups kept',
-                    value: '${AutoBackupService.keepLast} latest',
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  _BackupInfoRow(
-                    icon: Icons.cloud_outlined,
-                    label: 'Google Drive',
-                    value: driveOn ? 'Also uploading' : 'Off',
-                    valueColor: driveOn ? AppColors.success : null,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Primary action
-            SizedBox(
-              height: 48,
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _backupNow,
-                icon: _busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.backup_outlined, size: 20),
-                label: Text(_busy ? 'Backing up…' : 'Back up now'),
-                style: FilledButton.styleFrom(backgroundColor: cs.primary),
+                letterSpacing: -0.3,
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-
-            TextButton.icon(
+            Text(
+              last == null
+                  ? "Your sales and products haven't been backed up yet."
+                  : 'New sales or changes since your last backup '
+                        '(${backupWhen(last)}).',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            DriveBackupButton(
+              onBackup: _backUp,
+              doneLabel: _doneLabel,
+              doneIcon: Icons.check_circle_rounded,
+              failTitle: 'Backup failed',
+              failMessage:
+                  "Couldn't save the backup on this phone. Please try again.",
+              // Let the "Saved" state show for a moment, then close.
+              onFinished: () =>
+                  Future.delayed(const Duration(milliseconds: 1400), () {
+                    if (mounted) Navigator.of(context).maybePop();
+                  }),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextButton(
               onPressed: () {
                 Navigator.of(context).pop();
-                ShellController.to.goSettings();
+                Get.toNamed('/backup-history');
               },
-              icon: const Icon(Icons.settings_outlined, size: 18),
-              label: const Text('Manage backup settings'),
+              child: Text(
+                AutoBackupService.isScheduled
+                    ? 'All backup options'
+                    : 'Turn on automatic backups',
+              ),
             ),
           ],
-        );
-      }),
-    );
-  }
-}
-
-/// Label/value row used by [_AutoBackupSheet].
-class _BackupInfoRow extends StatelessWidget {
-  const _BackupInfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: cs.onSurfaceVariant),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
-          ),
         ),
-        Text(
-          value,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: valueColor ?? cs.onSurface,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

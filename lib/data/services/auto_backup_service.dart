@@ -121,7 +121,44 @@ class AutoBackupService {
     _notifyChanged();
   }
 
+  /// True when backups run on a schedule (an old "manual" frequency counts
+  /// as off — it never ran anything).
+  static bool get isScheduled => isEnabled && frequency != 'manual';
+
+  /// 'Off', 'Daily' or 'Weekly'.
+  static String get scheduleLabel {
+    if (!isScheduled) return 'Off';
+    return frequency == 'weekly' ? 'Weekly' : 'Daily';
+  }
+
+  /// True when new data has gone unbacked-up for longer than it should:
+  /// a day when there is no schedule, or a day past the schedule.
+  static bool get needsAttention {
+    if (!hasPendingChanges) return false;
+    final last = lastBackupDate;
+    if (last == null) return true;
+    final allowed = !isScheduled
+        ? const Duration(days: 1)
+        : frequency == 'weekly'
+        ? const Duration(days: 8)
+        : const Duration(days: 2);
+    return DateTime.now().difference(last) > allowed;
+  }
+
+  /// Whether the last [performAutoBackup] also reached Google Drive.
+  static bool lastBackupUploaded = false;
+
   // ─── Settings Setters ────────────────────────────────────────
+
+  /// 'off', 'daily' or 'weekly'.
+  static Future<void> setSchedule(String schedule) async {
+    if (schedule == 'off') {
+      await setEnabled(false);
+      return;
+    }
+    await _settingsBox.put(_keyFrequency, schedule);
+    await setEnabled(true);
+  }
 
   static Future<void> setEnabled(bool enabled) async {
     await _settingsBox.put(_keyEnabled, enabled);
@@ -279,10 +316,12 @@ class AutoBackupService {
       await _pruneOldBackups(backupDir);
 
       debugPrint('✅ Auto-backup saved: ${file.path}');
+      lastBackupUploaded = false;
 
       // Also upload to Google Drive if the user opted in and is signed in.
       if (GoogleDriveService.isEnabled && GoogleDriveService.isSignedIn) {
         final uploaded = await GoogleDriveService.uploadBackup(jsonStr);
+        lastBackupUploaded = uploaded;
         debugPrint(uploaded
             ? '☁️ Auto-backup uploaded to Drive'
             : '⚠️ Auto-backup Drive upload failed');

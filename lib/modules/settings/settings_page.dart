@@ -275,13 +275,21 @@ class SettingsPage extends GetView<SettingsController> {
               ),
             ],
           ),
-          _SectionTile(
-            icon: Icons.schedule_outlined,
-            title: "Auto Backup",
-            subtitle: "Automatic scheduled backups to local storage",
-            color: AppColors.seed,
-            children: [_AutoBackupSection()],
-          ),
+          // One row into the Backups page — always there, whatever the
+          // schedule, so existing backups and Back up now are never hidden.
+          Obx(() {
+            AutoBackupService.revision.value;
+            final last = AutoBackupService.lastBackupDate;
+            return AppActionTile(
+              icon: Icons.history_rounded,
+              title: "Backups",
+              subtitle:
+                  "${AutoBackupService.isScheduled ? AutoBackupService.scheduleLabel : 'Automatic off'}"
+                  " · Last: ${last == null ? 'never' : backupWhen(last)}",
+              color: AppColors.seed,
+              onTap: () => Get.toNamed('/backup-history'),
+            );
+          }),
           _SectionTile(
             icon: Icons.cloud_outlined,
             title: "Google Drive Backup",
@@ -916,9 +924,9 @@ class _AccentRow extends StatelessWidget {
           children: [
             Text(
               accent.name,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(width: AppSpacing.sm),
             Container(
@@ -1077,10 +1085,7 @@ class _AccentSheet extends StatelessWidget {
                       ],
                     ),
                   ),
-                  FilledButton(
-                    onPressed: () {},
-                    child: const Text("Charge"),
-                  ),
+                  FilledButton(onPressed: () {}, child: const Text("Charge")),
                 ],
               ),
             ),
@@ -2796,250 +2801,6 @@ class _PinLockSectionState extends State<_PinLockSection> {
 }
 
 // =================== Auto Backup Section ===================
-class _AutoBackupSection extends StatefulWidget {
-  const _AutoBackupSection();
-
-  @override
-  State<_AutoBackupSection> createState() => _AutoBackupSectionState();
-}
-
-class _AutoBackupSectionState extends State<_AutoBackupSection> {
-  bool _backingUp = false;
-
-  Future<void> _backupNow() async {
-    setState(() => _backingUp = true);
-    final success = await AutoBackupService.backupNow();
-    if (!mounted) return;
-    setState(() => _backingUp = false);
-
-    if (success) {
-      Get.snackbar(
-        'Backup Complete',
-        'Auto-backup saved successfully',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.snackBar,
-        colorText: Colors.white,
-      );
-    } else {
-      Get.snackbar(
-        'Backup Failed',
-        'Could not create backup. Try again.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: AppColors.snackBar,
-        colorText: Colors.white,
-      );
-    }
-    setState(() {}); // Refresh last backup time
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isEnabled = AutoBackupService.isEnabled;
-    final frequency = AutoBackupService.frequency;
-    final maxBackups = AutoBackupService.maxBackups;
-    final lastBackup = AutoBackupService.lastBackupAgo;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          "Automatically save backups to this device on a schedule. "
-          "Backups are stored locally and can be restored anytime.",
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-
-        // Enable toggle
-        SwitchListTile(
-          value: isEnabled,
-          onChanged: (enabled) async {
-            await AutoBackupService.setEnabled(enabled);
-            setState(() {});
-          },
-          title: const Text("Enable Auto Backup"),
-          subtitle: Text(
-            isEnabled ? "Backups saved automatically" : "Manual backup only",
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: cs.onSurfaceVariant,
-            ),
-          ),
-          secondary: Icon(
-            isEnabled ? Icons.backup_outlined : Icons.backup_outlined,
-            color: isEnabled ? AppColors.seed : cs.onSurfaceVariant,
-          ),
-        ),
-
-        if (isEnabled) ...[
-          const SizedBox(height: AppSpacing.md),
-
-          // Frequency selector
-          Text(
-            "Backup Frequency",
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              _FreqChip(
-                label: "Daily",
-                selected: frequency == 'daily',
-                onTap: () async {
-                  await AutoBackupService.setFrequency('daily');
-                  setState(() {});
-                },
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              _FreqChip(
-                label: "Weekly",
-                selected: frequency == 'weekly',
-                onTap: () async {
-                  await AutoBackupService.setFrequency('weekly');
-                  setState(() {});
-                },
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              _FreqChip(
-                label: "Manual",
-                selected: frequency == 'manual',
-                onTap: () async {
-                  await AutoBackupService.setFrequency('manual');
-                  setState(() {});
-                },
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppSpacing.md),
-
-          // Keep last N backups
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  "Keep last $maxBackups backups",
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              IconButton(
-                onPressed: maxBackups > 1
-                    ? () async {
-                        await AutoBackupService.setMaxBackups(maxBackups - 1);
-                        setState(() {});
-                      }
-                    : null,
-                icon: const Icon(Icons.remove_circle_outline, size: 20),
-              ),
-              IconButton(
-                onPressed: maxBackups < 30
-                    ? () async {
-                        await AutoBackupService.setMaxBackups(maxBackups + 1);
-                        setState(() {});
-                      }
-                    : null,
-                icon: const Icon(Icons.add_circle_outline, size: 20),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppSpacing.md),
-
-          // Last backup info
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.schedule_outlined,
-                  size: 16,
-                  color: cs.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  "Last backup: $lastBackup",
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.md),
-
-          // Backup now button
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: _backingUp ? null : _backupNow,
-              icon: _backingUp
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.backup_outlined, size: 20),
-              label: Text(
-                _backingUp ? "Backing up..." : "Backup Now",
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: cs.onPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: FilledButton.styleFrom(backgroundColor: AppColors.seed),
-            ),
-          ),
-
-          const SizedBox(height: AppSpacing.sm),
-
-          // View backup history
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => Get.toNamed('/backup-history'),
-              icon: const Icon(Icons.history_outlined, size: 18),
-              label: const Text("View Backup History"),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-// Delegates to _ChoiceChip so all selection chips on this page share one
-// visual language (previously had its own bordered-box styling).
-class _FreqChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _FreqChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _ChoiceChip(label: label, selected: selected, onTap: onTap);
-  }
-}
-
-// =================== Google Drive Backup Section ===================
 class _DriveBackupSection extends StatefulWidget {
   const _DriveBackupSection();
 
