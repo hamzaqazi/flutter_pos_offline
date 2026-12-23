@@ -7,7 +7,11 @@ import 'pin_pad.dart';
 import 'pin_reset_sheet.dart';
 
 class PinLockScreen extends StatefulWidget {
-  const PinLockScreen({super.key});
+  const PinLockScreen({super.key, this.closeOnUnlock = false});
+
+  /// True when shown over the app after it was in the background: the
+  /// right PIN just closes this screen and leaves what was open in place.
+  final bool closeOnUnlock;
 
   @override
   State<PinLockScreen> createState() => _PinLockScreenState();
@@ -39,7 +43,12 @@ class _PinLockScreenState extends State<PinLockScreen> with PinLockoutMixin {
     _checking = true;
     if (LicenseService.verifyPin(_pin)) {
       await LicenseService.resetPinFailures();
-      Get.offAllNamed('/');
+      if (!mounted) return;
+      if (widget.closeOnUnlock) {
+        Navigator.of(context).pop();
+      } else {
+        Get.offAllNamed('/');
+      }
       return;
     }
     _dotsKey.currentState?.shake();

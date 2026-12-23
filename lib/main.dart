@@ -18,6 +18,7 @@ import 'package:workmanager/workmanager.dart';
 import 'app/routes/app_pages.dart';
 import 'app/theme/app_theme.dart';
 import 'app/bindings/initial_binding.dart';
+import 'modules/activation/app_lock.dart';
 import 'modules/onboarding/onboarding_page.dart';
 
 void main() async {
@@ -73,6 +74,7 @@ class _PosAppState extends State<PosApp> {
   @override
   void initState() {
     super.initState();
+    AppLock.instance.attach();
     _determineStartRoute();
   }
 
