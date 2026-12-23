@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show HttpDate;
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -7,6 +8,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
+import 'package:http/http.dart' as http;
 
 /// Service for license key validation via Firebase Firestore.
 ///
@@ -47,8 +49,107 @@ class LicenseService {
   /// Maximum products allowed on the free plan.
   static const int freeMaxProducts = 14;
 
-  /// Number of days to trust premium status when offline.
-  static const int offlineGraceDays = 3;
+  /// Days an activated license keeps working without a successful online
+  /// check. After that, new sales wait until the app gets online once.
+  static const int offlineGraceDays = 7;
+
+  // =================== Trusted Clock ===================
+  //
+  // Trial and expiry dates must not move back when someone sets the phone's
+  // clock back. The app remembers the latest time it has seen
+  // (`license_clockHigh`), never counts from earlier than that, and sets it
+  // from Google's servers whenever it gets online.
+
+  static const _clockHighKey = 'license_clockHigh';
+
+  /// How far behind the remembered time the clock may be before the app
+  /// treats it as wrong (small drift and time-zone travel are fine).
+  static const _clockTolerance = Duration(hours: 1);
+
+  static DateTime? get _clockHigh {
+    final ms = _box.get(_clockHighKey);
+    return ms is int ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+  }
+
+  /// The current time, never earlier than the latest time this app has seen.
+  static DateTime get trustedNow {
+    final now = DateTime.now();
+    final high = _clockHigh;
+    return high != null && high.isAfter(now) ? high : now;
+  }
+
+  /// True when the phone's clock is well behind a time the app has already
+  /// seen, so it was probably set back.
+  static bool get clockLooksWrong {
+    final high = _clockHigh;
+    if (high == null) return false;
+    return DateTime.now().isBefore(high.subtract(_clockTolerance));
+  }
+
+  /// Remembers the current time if it is later than anything seen before.
+  /// Called on start-up, on resume and after each license check.
+  static Future<void> noteClock() async {
+    final now = DateTime.now();
+    final high = _clockHigh;
+    if (high == null || now.isAfter(high)) {
+      await _box.put(_clockHighKey, now.millisecondsSinceEpoch);
+    }
+  }
+
+  /// Reads the real time from Google's servers (the HTTP `Date` header) and
+  /// makes it the remembered time. Returns null when offline.
+  static Future<DateTime?> _syncServerClock() async {
+    if (kIsWeb) return null;
+    try {
+      final res = await http
+          .head(Uri.parse('https://www.googleapis.com/generate_204'))
+          .timeout(const Duration(seconds: 5));
+      final date = res.headers['date'];
+      if (date == null) return null;
+      final server = HttpDate.parse(date).toLocal();
+      await _box.put(_clockHighKey, server.millisecondsSinceEpoch);
+      return server;
+    } catch (e) {
+      debugPrint('Server time unavailable: $e');
+      return null;
+    }
+  }
+
+  // =================== Offline Limit ===================
+
+  /// Days since the license was last confirmed online (null if never).
+  static int? get daysSinceVerified {
+    final last = lastVerified;
+    if (last == null) return null;
+    return trustedNow.difference(last).inDays;
+  }
+
+  /// True when an activated license has gone too long without an online
+  /// check, or the clock looks wrong.
+  static bool get needsOnlineCheck {
+    if (!isActivated) return false;
+    if (clockLooksWrong) return true;
+    final last = lastVerified;
+    if (last == null) return true;
+    // A check stamped in the "future" came from a clock set forward.
+    if (last.isAfter(trustedNow.add(_clockTolerance))) return true;
+    return trustedNow.difference(last) >=
+        const Duration(days: offlineGraceDays);
+  }
+
+  /// Days left before sales pause for an online check (null when not
+  /// activated or no check is recorded).
+  static int? get onlineCheckDaysLeft {
+    if (!isActivated) return null;
+    final since = daysSinceVerified;
+    if (since == null) return null;
+    final left = offlineGraceDays - since;
+    return left < 0 ? 0 : left;
+  }
+
+  /// New sales are paused: the license needs an online check, or the
+  /// phone's clock looks wrong (this also covers trials).
+  static bool get salesBlocked => needsOnlineCheck || clockLooksWrong;
 
   // =================== Activation Status ===================
 
@@ -90,14 +191,14 @@ class LicenseService {
   static bool get isExpired {
     final exp = expiresAt;
     if (exp == null) return false;
-    return exp.isBefore(DateTime.now());
+    return exp.isBefore(trustedNow);
   }
 
   /// Days until license expires (null if no expiry / lifetime).
   static int? get daysUntilExpiry {
     final exp = expiresAt;
     if (exp == null) return null;
-    return exp.difference(DateTime.now()).inDays;
+    return exp.difference(trustedNow).inDays;
   }
 
   /// Get the deactivation reason (shown on activation screen).
@@ -146,24 +247,11 @@ class LicenseService {
       final p = storedPlan;
       if (p == 'lifetime') return true;
 
-      // Monthly / 6-month / yearly — check expiry
+      // Monthly / 6-month / yearly — check expiry. Going too long without
+      // an online check pauses new sales (see [salesBlocked]) rather than
+      // taking premium features away.
       if (p == 'monthly' || p == '6month' || p == 'yearly') {
-        if (isExpired) return false;
-
-        // Offline grace: trust premium for N days without verification
-        final lastVerifiedStr = _box.get('license_lastVerified') as String?;
-        if (lastVerifiedStr != null) {
-          final lastVerified = DateTime.tryParse(lastVerifiedStr);
-          if (lastVerified != null) {
-            final daysSinceVerification = DateTime.now()
-                .difference(lastVerified)
-                .inDays;
-            if (daysSinceVerification < offlineGraceDays) {
-              return true;
-            }
-          }
-        }
-        return p != 'free';
+        return !isExpired;
       }
       return false;
     }
@@ -217,7 +305,7 @@ class LicenseService {
     final start = trialStartDate;
     if (start == null) return false;
     if (_box.get('trial_expired', defaultValue: false) as bool) return false;
-    final daysElapsed = DateTime.now().difference(start).inDays;
+    final daysElapsed = trustedNow.difference(start).inDays;
     return daysElapsed < trialDurationDays;
   }
 
@@ -225,7 +313,7 @@ class LicenseService {
   static int get trialDaysRemaining {
     final start = trialStartDate;
     if (start == null) return 0;
-    final daysElapsed = DateTime.now().difference(start).inDays;
+    final daysElapsed = trustedNow.difference(start).inDays;
     final remaining = trialDurationDays - daysElapsed;
     return remaining > 0 ? remaining : 0;
   }
@@ -258,7 +346,7 @@ class LicenseService {
     if (start == null) return false;
     final wasNotExpired =
         !(_box.get('trial_expired', defaultValue: false) as bool);
-    final daysElapsed = DateTime.now().difference(start).inDays;
+    final daysElapsed = trustedNow.difference(start).inDays;
     final isNowExpired = daysElapsed >= trialDurationDays;
     return wasNotExpired && isNowExpired;
   }
@@ -657,7 +745,7 @@ class LicenseService {
       final doc = await FirebaseFirestore.instance
           .collection('licenses')
           .doc(key.trim().toUpperCase())
-          .get();
+          .get(const GetOptions(source: Source.server));
 
       if (!doc.exists) {
         return LicenseResult(
@@ -749,6 +837,8 @@ class LicenseService {
 
   /// Background check — verify license is still active (called on app start).
   static Future<bool> verifyActiveLicense() async {
+    await noteClock();
+    final serverNow = await _syncServerClock();
     // Check trial status first
     if (isTrialActive && !isActivated) {
       // Check if trial just expired
@@ -786,7 +876,7 @@ class LicenseService {
       final doc = await FirebaseFirestore.instance
           .collection('licenses')
           .doc(key)
-          .get();
+          .get(const GetOptions(source: Source.server));
 
       if (!doc.exists) {
         await deactivate(reason: 'License key not found. Contact support.');
@@ -805,7 +895,7 @@ class LicenseService {
 
       // Check expiry
       final serverExpiry = parseExpiry(data['expiresAt']);
-      if (serverExpiry != null && serverExpiry.isBefore(DateTime.now())) {
+      if (serverExpiry != null && serverExpiry.isBefore(trustedNow)) {
         await deactivate(
           reason:
               'Your license expired on ${_formatDate(serverExpiry)}. Contact support to renew your license.',
@@ -835,12 +925,9 @@ class LicenseService {
       // renaming the shop, or switching a plan — never reached the app: it
       // kept showing the expiry it was activated with, however often it was
       // restarted.
-      var changed = false;
-
       final serverPlan = data['plan'] as String? ?? storedPlan;
       if (serverPlan != storedPlan) {
         await _box.put('license_plan', serverPlan);
-        changed = true;
       }
 
       final serverShop = data['shopName'] as String?;
@@ -848,7 +935,6 @@ class LicenseService {
           serverShop.isNotEmpty &&
           serverShop != shopName) {
         await _box.put('license_shopName', serverShop);
-        changed = true;
       }
 
       if (serverExpiry == null) {
@@ -856,15 +942,17 @@ class LicenseService {
         // so the app stops counting down to it.
         if (expiresAt != null) {
           await _box.delete('license_expiresAt');
-          changed = true;
         }
       } else if (serverExpiry != expiresAt) {
         await _box.put('license_expiresAt', serverExpiry.toIso8601String());
-        changed = true;
       }
 
-      // Save last verified timestamp for offline grace
-      await _box.put('license_lastVerified', DateTime.now().toIso8601String());
+      // Stamp the successful check (server time when we have it) — this is
+      // what keeps sales open for the next [offlineGraceDays].
+      await _box.put(
+        'license_lastVerified',
+        (serverNow ?? DateTime.now()).toIso8601String(),
+      );
 
       // Record this device's activity and persist the device list. Writing
       // the full `devices` array also migrates a legacy doc on the same call.
@@ -875,7 +963,7 @@ class LicenseService {
 
       // Screens showing the expiry read this inside an Obx, so a renewal
       // appears as soon as verification finishes.
-      if (changed) _notifyChanged();
+      _notifyChanged();
 
       return true;
     } catch (e) {
@@ -939,6 +1027,7 @@ class LicenseService {
     await _box.delete('license_plan');
     await _box.delete('license_lastVerified');
     await _box.delete('license_pin');
+    await _box.delete('license_pinHash');
     await _box.delete('license_pinEnabled');
     // Keep trial_startDate so we know trial was used — don't delete it
 
@@ -948,7 +1037,7 @@ class LicenseService {
     // on a "trial has ended" screen — the trial never actually ran out.
     final trialStart = trialStartDate;
     if (trialStart != null &&
-        DateTime.now().difference(trialStart).inDays < trialDurationDays) {
+        trustedNow.difference(trialStart).inDays < trialDurationDays) {
       await _box.put('trial_expired', false);
     }
 

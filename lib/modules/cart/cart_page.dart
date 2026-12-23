@@ -5,6 +5,7 @@ import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
+import 'package:ad_shop_pos/app/widgets/license_gate.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
@@ -574,7 +575,9 @@ class CartPage extends GetView<CartController> {
     );
   }
 
-  void _checkout(BuildContext context) {
+  Future<void> _checkout(BuildContext context) async {
+    if (!await LicenseGate.ensureCanSell(context)) return;
+    if (!context.mounted) return;
     final cart = Get.find<CartController>();
     final cashController = TextEditingController();
     final checkoutDiscountController = TextEditingController();

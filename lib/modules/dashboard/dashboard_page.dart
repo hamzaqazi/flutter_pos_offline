@@ -4,6 +4,7 @@ import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/premium_license_banner.dart';
+import 'package:ad_shop_pos/app/widgets/license_gate.dart';
 import 'package:ad_shop_pos/app/widgets/tooltip_label.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/modules/dashboard/dashboard_controlller.dart';
@@ -121,6 +122,39 @@ class DashboardPage extends GetView<DashboardController> {
         onTap: openLicense,
         actionLabel: showUpgrade ? 'Enter Key' : null,
         onAction: showUpgrade ? () => _showUpgradeSheet(context) : null,
+      );
+    }
+
+    // Sales paused (or about to) until the license is checked online.
+    final checkDaysLeft = LicenseService.onlineCheckDaysLeft;
+    if (LicenseService.salesBlocked) {
+      banners.add(
+        PremiumLicenseBanner(
+          status: 'SALES PAUSED',
+          title: LicenseService.clockLooksWrong
+              ? "Check your phone's date and time"
+              : 'Connect to the internet to keep selling',
+          subtitle: 'Tap to check your license now.',
+          icon: LicenseService.clockLooksWrong
+              ? Icons.schedule_rounded
+              : Icons.wifi_off_rounded,
+          accent: AppColors.danger,
+          onTap: () => LicenseGate.ensureCanSell(context),
+        ),
+      );
+    } else if (checkDaysLeft != null && checkDaysLeft <= 2) {
+      banners.add(
+        PremiumLicenseBanner(
+          status: 'ONLINE CHECK DUE',
+          title: checkDaysLeft == 0
+              ? 'Connect to the internet today'
+              : 'Connect to the internet within '
+                    '$checkDaysLeft day${checkDaysLeft == 1 ? '' : 's'}',
+          subtitle: 'Your license needs a quick online check to keep selling.',
+          icon: Icons.wifi_rounded,
+          accent: AppColors.warning,
+          onTap: () => LicenseRefresher.instance.refresh(),
+        ),
       );
     }
 
@@ -862,9 +896,12 @@ class _LinkRow extends StatelessWidget {
               if (detail != null)
                 Padding(
                   padding: const EdgeInsets.only(right: AppSpacing.xs),
-                  child: Text(detail!, style: theme.textTheme.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  )),
+                  child: Text(
+                    detail!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               Icon(
                 Icons.chevron_right_rounded,

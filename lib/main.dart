@@ -18,6 +18,7 @@ import 'package:workmanager/workmanager.dart';
 import 'app/routes/app_pages.dart';
 import 'app/theme/app_theme.dart';
 import 'app/bindings/initial_binding.dart';
+import 'app/widgets/license_gate.dart';
 import 'modules/activation/app_lock.dart';
 import 'modules/onboarding/onboarding_page.dart';
 
@@ -34,6 +35,7 @@ void main() async {
   await Hive.openBox('sales');
   await Hive.openBox('settings');
   await LicenseService.migratePinStorage();
+  await LicenseService.noteClock();
   // Main color picked in More → App color (before any theme is built).
   AppAccent.loadSaved();
   await Hive.openBox('expenses');
@@ -76,6 +78,7 @@ class _PosAppState extends State<PosApp> {
   void initState() {
     super.initState();
     AppLock.instance.attach();
+    LicenseRefresher.instance.attach();
     _determineStartRoute();
   }
 

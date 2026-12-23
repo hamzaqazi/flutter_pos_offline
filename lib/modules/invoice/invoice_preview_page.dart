@@ -15,6 +15,7 @@ import '../../data/models/cart_item_model.dart';
 import '../../data/services/invoice_pdf_service.dart';
 import 'package:printing/printing.dart';
 import 'package:ad_shop_pos/app/utils/share_helper.dart';
+import 'package:ad_shop_pos/app/widgets/license_gate.dart';
 
 class InvoicePreviewPage extends StatelessWidget {
   final List<CartItemModel> items;
@@ -548,7 +549,8 @@ class InvoicePreviewPage extends StatelessWidget {
                     FilledButton.icon(
                       icon: const Icon(Icons.check_circle_outline),
                       label: const Text("Complete sale"),
-                      onPressed: () {
+                      onPressed: () async {
+                        if (!await LicenseGate.ensureCanSell(context)) return;
                         // completeSale recomputes the totals with
                         // OrderTotals — the same helper this preview was
                         // built from — so the saved sale matches what was

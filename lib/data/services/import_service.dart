@@ -342,6 +342,7 @@ class ImportService {
       'license_expiresAt',
       'license_plan',
       'license_lastVerified',
+      'license_clockHigh',
       'license_pin',
       'license_pinHash',
       'license_pinEnabled',
