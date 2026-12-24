@@ -352,6 +352,7 @@ class ImportService {
       'trial_expired',
       'trial_customerPhone',
       'trial_registrationPending',
+      'trial_days',
       'autoBackup_enabled',
       'autoBackup_frequency',
       'autoBackup_lastBackup',

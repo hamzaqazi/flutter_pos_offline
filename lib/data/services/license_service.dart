@@ -50,6 +50,14 @@ class LicenseService {
   /// Number of days the free trial lasts.
   static const int trialDurationDays = 14;
 
+  /// How long this phone's trial lasts. Normally [trialDurationDays], but the
+  /// trial record in Firestore is the source of truth, so an admin can
+  /// lengthen or shorten a trial there (see [_syncTrialFromServer]).
+  static int get trialLengthDays {
+    final days = _box.get('trial_days');
+    return days is int && days > 0 ? days : trialDurationDays;
+  }
+
   /// Maximum products allowed on the free plan.
   static const int freeMaxProducts = 14;
 
@@ -342,7 +350,7 @@ class LicenseService {
     if (start == null) return false;
     if (_box.get('trial_expired', defaultValue: false) as bool) return false;
     final daysElapsed = trustedNow.difference(start).inDays;
-    return daysElapsed < trialDurationDays;
+    return daysElapsed < trialLengthDays;
   }
 
   /// Days remaining in the trial (0 if expired or no trial).
@@ -350,7 +358,7 @@ class LicenseService {
     final start = trialStartDate;
     if (start == null) return 0;
     final daysElapsed = trustedNow.difference(start).inDays;
-    final remaining = trialDurationDays - daysElapsed;
+    final remaining = trialLengthDays - daysElapsed;
     return remaining > 0 ? remaining : 0;
   }
 
@@ -383,7 +391,7 @@ class LicenseService {
     final wasNotExpired =
         !(_box.get('trial_expired', defaultValue: false) as bool);
     final daysElapsed = trustedNow.difference(start).inDays;
-    final isNowExpired = daysElapsed >= trialDurationDays;
+    final isNowExpired = daysElapsed >= trialLengthDays;
     return wasNotExpired && isNowExpired;
   }
 
@@ -515,6 +523,43 @@ class LicenseService {
           .update({'lastUsedAt': FieldValue.serverTimestamp()});
     } catch (e) {
       debugPrint('⚠️ Failed to update trial device last-used timestamp: $e');
+    }
+  }
+
+  /// Takes the trial's start date and length from this phone's record in
+  /// Firestore. The record is the source of truth: the app can't change
+  /// those fields (the rules allow it only to create the record), so this
+  /// also undoes local tampering, and an admin can extend or end a trial by
+  /// editing it. Offline or with no record, the local values stay.
+  static Future<void> _syncTrialFromServer() async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('trial_devices')
+          .doc(await deviceId)
+          .get();
+      final data = doc.data();
+      if (data == null) return;
+      final started = data['trialStartedAt'];
+      if (started is Timestamp) {
+        await _box.put(
+          'trial_startDate',
+          started.toDate().toLocal().toIso8601String(),
+        );
+      }
+      final days = data['trialDurationDays'];
+      if (days is num && days > 0) {
+        await _box.put('trial_days', days.toInt());
+      }
+      // Match the expired flag to the server's dates, so an extended trial
+      // comes back and a shortened one ends.
+      final start = trialStartDate;
+      if (start != null) {
+        final over = trustedNow.difference(start).inDays >= trialLengthDays;
+        await _box.put('trial_expired', over);
+      }
+      _notifyChanged();
+    } catch (e) {
+      debugPrint('⚠️ Failed to read trial record: $e');
     }
   }
 
@@ -1083,14 +1128,8 @@ class LicenseService {
   static Future<bool> verifyActiveLicense() async {
     await noteClock();
     final serverNow = await _syncServerClock();
-    // Check trial status first
-    if (isTrialActive && !isActivated) {
-      // Check if trial just expired
-      if (trialJustExpired) {
-        expireTrial();
-        return false;
-      }
-
+    // Trial (running or ended): the server's record decides the dates.
+    if (!isActivated && hasUsedTrial) {
       // Verify provisional trial: if Firestore registration is pending
       // (started while offline), check eligibility now.
       if (trialRegistrationPending) {
@@ -1107,7 +1146,9 @@ class LicenseService {
         await retryTrialRegistration();
       }
 
-      await _touchTrialDeviceLastUsed();
+      await _syncTrialFromServer();
+      if (trialJustExpired) expireTrial();
+      if (isTrialActive) await _touchTrialDeviceLastUsed();
       return isTrialActive;
     }
 
@@ -1298,7 +1339,7 @@ class LicenseService {
     // on a "trial has ended" screen — the trial never actually ran out.
     final trialStart = trialStartDate;
     if (trialStart != null &&
-        trustedNow.difference(trialStart).inDays < trialDurationDays) {
+        trustedNow.difference(trialStart).inDays < trialLengthDays) {
       await _box.put('trial_expired', false);
     }
 
