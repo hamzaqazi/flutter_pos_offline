@@ -1,4 +1,6 @@
 
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
@@ -371,7 +373,12 @@ class ProductCard extends StatelessWidget {
 
   /// Open the full-screen product form to edit this product.
   void _openProductForm() =>
-      Get.to(() => ProductFormPage(product: product));
+      Get.to(
+        () => AccessGuard(
+          perm: Perm.editProducts,
+          child: ProductFormPage(product: product),
+        ),
+      );
 }
 
 /// Product image, or a tinted category icon when there is no photo.

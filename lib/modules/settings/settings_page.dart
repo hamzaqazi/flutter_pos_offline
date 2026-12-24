@@ -1,3 +1,6 @@
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
+import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'dart:io';
 
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
@@ -37,10 +40,31 @@ import 'backup_ui.dart';
 import 'settings_controller.dart';
 
 class SettingsPage extends GetView<SettingsController> {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.ownerUnlocked = false});
+
+  /// Opened through "Owner settings" after the owner entered their PIN:
+  /// shows every section, whoever is signed in.
+  final bool ownerUnlocked;
+
+  /// Sections only the owner may change when staff sign in with PINs.
+  static const _ownerGroups = {
+    'Plan',
+    'Shop settings',
+    'Receipts & Printing',
+    'Data & Backup',
+    'Security',
+  };
 
   @override
   Widget build(BuildContext context) {
+    return Obx(() {
+      // Rebuild on a user switch.
+      Get.find<StaffController>().activeCashierId.value;
+      return _build(context);
+    });
+  }
+
+  Widget _build(BuildContext context) {
     // Sections are clustered into labeled groups (General, Receipts &
     // Printing, Data & Backup, Security & Plan) instead of one flat list of
     // 11 accordions — improves scannability without touching any logic.
@@ -80,6 +104,7 @@ class SettingsPage extends GetView<SettingsController> {
             subtitle: "Revenue, profit, top products & charts",
             color: AppColors.seed,
             onTap: () => Get.toNamed('/reports'),
+            trailing: _lockedTrailing(Perm.viewReports),
           ),
           AppActionTile(
             icon: Icons.people_outline_rounded,
@@ -94,6 +119,7 @@ class SettingsPage extends GetView<SettingsController> {
             subtitle: "Rent, bills & other shop costs",
             color: AppColors.seed,
             onTap: () => Get.toNamed('/expenses'),
+            trailing: _lockedTrailing(Perm.expenses),
           ),
           AppActionTile(
             icon: Icons.assignment_return_outlined,
@@ -108,6 +134,7 @@ class SettingsPage extends GetView<SettingsController> {
             subtitle: "Staff accounts, roles & active cashier",
             color: AppColors.seed,
             onTap: () => Get.toNamed('/staff'),
+            trailing: _lockedTrailing(Perm.ownerSettings),
           ),
         ],
       ),
@@ -359,6 +386,47 @@ class SettingsPage extends GetView<SettingsController> {
       ),
     ];
 
+    // With staff sign-in, a manager or cashier sees one "Owner settings"
+    // row in place of the owner's sections; the owner's PIN opens them.
+    final owner = ownerUnlocked || Access.can(Perm.ownerSettings);
+    if (!owner) {
+      groups.removeWhere((g) => _ownerGroups.contains(g.$1));
+      groups.insert(0, (
+        'Owner',
+        [
+          AppActionTile(
+            icon: Icons.lock_outline,
+            title: "Owner settings",
+            subtitle: "Shop, receipts, backups & security",
+            color: AppColors.seed,
+            onTap: () async {
+              if (await ensureAccess(context, Perm.ownerSettings)) {
+                Get.to(() => const SettingsPage(ownerUnlocked: true));
+              }
+            },
+          ),
+        ],
+      ));
+    }
+    if (Access.staffMode && !ownerUnlocked) {
+      final who = Access.currentStaff;
+      groups.insert(0, (
+        'Signed in',
+        [
+          AppActionTile(
+            icon: Icons.person_outline,
+            title: who?.name ?? 'Owner',
+            subtitle: "${who?.role ?? 'Full access'} · Tap to switch user",
+            color: AppColors.seed,
+            onTap: switchUser,
+          ),
+        ],
+      ));
+    }
+    if (ownerUnlocked) {
+      groups.retainWhere((g) => _ownerGroups.contains(g.$1));
+    }
+
     // Each group renders as ONE grouped card (rows separated by thin
     // dividers) instead of a card per row — a monochrome, iOS-Settings-style
     // list rather than a stack of colorful bordered tiles. The header +
@@ -403,11 +471,13 @@ class SettingsPage extends GetView<SettingsController> {
     children.add(const _AppVersionFooter());
 
     return Scaffold(
-      appBar: const AppShellAppBar(
-        title: Text("More"),
-        showSettingsAction: false,
-        helpTopicId: 'shop-information',
-      ),
+      appBar: ownerUnlocked
+          ? AppBar(title: const Text("Owner settings"))
+          : const AppShellAppBar(
+              title: Text("More"),
+              showSettingsAction: false,
+              helpTopicId: 'shop-information',
+            ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
@@ -905,6 +975,24 @@ class _LowStockCount extends StatelessWidget {
 
 /// "App color" row on the More tab: shows the current accent and opens the
 /// picker sheet.
+/// A small lock before the chevron when the signed-in person needs approval
+/// to open the row. Null (default chevron) when they can open it.
+Widget? _lockedTrailing(Perm perm) {
+  if (Access.can(perm)) return null;
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.textTertiary),
+      const SizedBox(width: AppSpacing.xs),
+      Icon(
+        Icons.chevron_right_rounded,
+        size: 20,
+        color: AppColors.textTertiary,
+      ),
+    ],
+  );
+}
+
 class _AccentRow extends StatelessWidget {
   const _AccentRow();
 

@@ -4,6 +4,11 @@ class StaffModel {
   final String name;
   final String role; // e.g. "Cashier", "Manager", "Owner"
   final String phone;
+
+  /// Hash of this person's own PIN (see LicenseService.encodePinHash), or ''
+  /// when they have none. With a PIN they sign in as themselves, and their
+  /// role decides what they can do.
+  final String pinHash;
   final DateTime createdAt;
 
   StaffModel({
@@ -11,16 +16,19 @@ class StaffModel {
     required this.name,
     this.role = 'Cashier',
     this.phone = '',
+    this.pinHash = '',
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
   bool get hasPhone => phone.isNotEmpty;
+  bool get hasPin => pinHash.isNotEmpty;
 
   StaffModel copyWith({
     String? id,
     String? name,
     String? role,
     String? phone,
+    String? pinHash,
     DateTime? createdAt,
   }) {
     return StaffModel(
@@ -28,6 +36,7 @@ class StaffModel {
       name: name ?? this.name,
       role: role ?? this.role,
       phone: phone ?? this.phone,
+      pinHash: pinHash ?? this.pinHash,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -38,6 +47,7 @@ class StaffModel {
       'name': name,
       'role': role,
       'phone': phone,
+      'pinHash': pinHash,
       'createdAt': createdAt.toIso8601String(),
     };
   }
@@ -48,6 +58,7 @@ class StaffModel {
       name: map['name'] ?? '',
       role: map['role'] ?? 'Cashier',
       phone: map['phone'] ?? '',
+      pinHash: map['pinHash'] ?? '',
       createdAt: DateTime.tryParse(map['createdAt'] ?? '') ?? DateTime.now(),
     );
   }

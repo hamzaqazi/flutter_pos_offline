@@ -1,4 +1,5 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -7,7 +8,14 @@ import 'pin_pad.dart';
 import 'pin_reset_sheet.dart';
 
 class PinLockScreen extends StatefulWidget {
-  const PinLockScreen({super.key, this.closeOnUnlock = false});
+  const PinLockScreen({
+    super.key,
+    this.closeOnUnlock = false,
+    this.switchUser = false,
+  });
+
+  /// Opened from "Switch user": can be cancelled, and says so.
+  final bool switchUser;
 
   /// True when shown over the app after it was in the background: the
   /// right PIN just closes this screen and leaves what was open in place.
@@ -41,9 +49,23 @@ class _PinLockScreenState extends State<PinLockScreen> with PinLockoutMixin {
   Future<void> _verify() async {
     if (!mounted) return;
     _checking = true;
-    if (LicenseService.verifyPin(_pin)) {
+    // The PIN says who is working: the app PIN is the owner, a staff PIN
+    // signs that person in (see Access).
+    final who = Access.identify(_pin);
+    if (who != null) {
+      final wasStaff = Access.currentStaff?.id;
+      Access.signIn(who);
       await LicenseService.resetPinFailures();
       if (!mounted) return;
+      final now = Access.currentStaff;
+      if (Access.staffMode && now?.id != wasStaff) {
+        Get.snackbar(
+          'Signed in',
+          now == null ? 'Owner' : '${now.name} · ${now.role}',
+          snackPosition: SnackPosition.BOTTOM,
+          duration: const Duration(seconds: 2),
+        );
+      }
       if (widget.closeOnUnlock) {
         Navigator.of(context).pop();
       } else {
@@ -62,7 +84,7 @@ class _PinLockScreenState extends State<PinLockScreen> with PinLockoutMixin {
     final theme = Theme.of(context);
 
     return PopScope(
-      canPop: false,
+      canPop: widget.switchUser,
       child: Scaffold(
         body: SafeArea(
           child: Column(
@@ -76,7 +98,9 @@ class _PinLockScreenState extends State<PinLockScreen> with PinLockoutMixin {
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                LicenseService.shopName.isNotEmpty
+                widget.switchUser
+                    ? 'Switch user'
+                    : LicenseService.shopName.isNotEmpty
                     ? LicenseService.shopName
                     : 'Codynest POS',
                 style: theme.textTheme.titleLarge?.copyWith(
@@ -88,7 +112,12 @@ class _PinLockScreenState extends State<PinLockScreen> with PinLockoutMixin {
               SizedBox(
                 height: 20,
                 child: Text(
-                  pinLocked ? pinLockMessage : (pinError ?? 'Enter your PIN'),
+                  pinLocked
+                      ? pinLockMessage
+                      : (pinError ??
+                            (widget.switchUser
+                                ? 'Enter the PIN of who is working'
+                                : 'Enter your PIN')),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: pinLocked || pinError != null
                         ? AppColors.danger
@@ -111,14 +140,23 @@ class _PinLockScreenState extends State<PinLockScreen> with PinLockoutMixin {
                   child: PinPad(onDigit: _onDigit, onDelete: _onDelete),
                 ),
               ),
-              // Always available, even during a lockout.
-              TextButton(
-                onPressed: () => showPinResetSheet(context),
-                child: Text(
-                  'Forgot PIN?',
-                  style: TextStyle(color: AppColors.textSecondary),
+              if (widget.switchUser)
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                )
+              else
+                // Always available, even during a lockout.
+                TextButton(
+                  onPressed: () => showPinResetSheet(context),
+                  child: Text(
+                    'Forgot PIN?',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
                 ),
-              ),
               const SizedBox(height: AppSpacing.sm),
             ],
           ),

@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'dart:io';
 
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
@@ -250,6 +251,8 @@ class DashboardPage extends GetView<DashboardController> {
     final profit = controller.todayProfit.value;
     final expenses = controller.todayExpenses.value;
     final net = profit - expenses;
+    // Cashiers don't see profit (staff sign-in, see Access).
+    final seeProfit = Access.can(Perm.viewReports);
 
     Widget figure(String label, String value, {Color? color, String? tip}) {
       final child = Column(
@@ -328,12 +331,13 @@ class DashboardPage extends GetView<DashboardController> {
                       '$sales',
                       tip: FinancialTooltips.todaySales,
                     ),
-                    figure(
-                      'profit',
-                      Formatters.currency(profit),
-                      tip: FinancialTooltips.todayProfit,
-                    ),
-                    if (expenses > 0)
+                    if (seeProfit)
+                      figure(
+                        'profit',
+                        Formatters.currency(profit),
+                        tip: FinancialTooltips.todayProfit,
+                      ),
+                    if (expenses > 0 && seeProfit)
                       figure(
                         'net after expenses',
                         Formatters.currency(net),
@@ -385,12 +389,14 @@ class DashboardPage extends GetView<DashboardController> {
         _Group(
           children: [
             _ValueRow(label: 'Revenue', value: Formatters.currency(revenue)),
-            _ValueRow(
-              label: 'Profit',
-              value: Formatters.currency(profit),
-              tooltip: FinancialTooltips.profit,
-            ),
-            _ValueRow(label: 'Margin', value: margin),
+            if (Access.can(Perm.viewReports)) ...[
+              _ValueRow(
+                label: 'Profit',
+                value: Formatters.currency(profit),
+                tooltip: FinancialTooltips.profit,
+              ),
+              _ValueRow(label: 'Margin', value: margin),
+            ],
             _ValueRow(
               label: 'Sales',
               value: '${controller.totalSales.value}',

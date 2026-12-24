@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
@@ -67,7 +69,8 @@ class SalesHistoryPage extends GetView<SalesController> {
                         itemCount: _filters.length,
                         separatorBuilder: (_, __) =>
                             const SizedBox(width: AppSpacing.sm),
-                        itemBuilder: (_, i) => _filterChip(context, _filters[i]),
+                        itemBuilder: (_, i) =>
+                            _filterChip(context, _filters[i]),
                       ),
                     ),
 
@@ -150,9 +153,12 @@ class SalesHistoryPage extends GetView<SalesController> {
                             _SaleRow(
                               sale: sale,
                               returnsCtrl: returnsCtrl,
-                              onReturn: () {
+                              onReturn: () async {
                                 if (!LicenseService.isPremium) {
                                   _showUpgradeDialog(context);
+                                  return;
+                                }
+                                if (!await ensureAccess(context, Perm.refund)) {
                                   return;
                                 }
                                 showReturnDialog(sale);
@@ -255,8 +261,18 @@ class SalesHistoryPage extends GetView<SalesController> {
     if (diff == 1) return 'Yesterday';
     const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const mo = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final base = '${wd[day.weekday - 1]} ${day.day} ${mo[day.month - 1]}';
     return day.year == now.year ? base : '$base ${day.year}';
@@ -296,31 +312,30 @@ class _Summary extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(right: AppSpacing.md),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: color,
-                fontFeatures: AppText.tabular,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: color,
+                  fontFeatures: AppText.tabular,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
 
     final notes = [
       if (totalRefundAmount > 0)
         'Refunds ${Formatters.currency(totalRefundAmount)}',
-      if (totalDiscount > 0)
-        'Discounts ${Formatters.currency(totalDiscount)}',
+      if (totalDiscount > 0) 'Discounts ${Formatters.currency(totalDiscount)}',
     ];
 
     return Card(
@@ -345,11 +360,13 @@ class _Summary extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
-                figure(
-                  totalProfitReversed > 0 ? 'Net profit' : 'Profit',
-                  Formatters.currency(totalProfit),
-                  color: totalProfit < 0 ? AppColors.danger : null,
-                ),
+                // Profit is for people who may see reports.
+                if (Access.can(Perm.viewReports))
+                  figure(
+                    totalProfitReversed > 0 ? 'Net profit' : 'Profit',
+                    Formatters.currency(totalProfit),
+                    color: totalProfit < 0 ? AppColors.danger : null,
+                  ),
                 figure('Sales', '${sales.length}'),
               ],
             ),
@@ -477,7 +494,7 @@ class _SaleRow extends StatelessWidget {
         'Refunded ${Formatters.currency(totalRefund)}',
         style: theme.textTheme.bodySmall?.copyWith(color: AppColors.warning),
       );
-    } else if (loss > 0) {
+    } else if (loss > 0 && Access.can(Perm.viewReports)) {
       status = Text(
         '−${Formatters.currency(loss)} loss',
         style: theme.textTheme.bodySmall?.copyWith(
@@ -485,6 +502,9 @@ class _SaleRow extends StatelessWidget {
           fontFeatures: AppText.tabular,
         ),
       );
+    } else if (!Access.can(Perm.viewReports)) {
+      // Cashiers don't see profit or loss.
+      status = const SizedBox.shrink();
     } else {
       status = Text(
         '+${Formatters.currency(netProfit)}',
@@ -548,10 +568,7 @@ class _SaleRow extends StatelessWidget {
             ),
             PopupMenuButton<String>(
               tooltip: 'More actions',
-              icon: Icon(
-                Icons.more_horiz_rounded,
-                color: cs.onSurfaceVariant,
-              ),
+              icon: Icon(Icons.more_horiz_rounded, color: cs.onSurfaceVariant),
               onSelected: (v) {
                 if (v == 'receipt') _openReceipt();
                 if (v == 'return') onReturn();
@@ -608,12 +625,13 @@ void _showUpgradeDialog(BuildContext context) {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            Icon(Icons.lock_outline_rounded, size: 36, color: cs.onSurfaceVariant),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              'Returns & refunds',
-              style: theme.textTheme.titleLarge,
+            Icon(
+              Icons.lock_outline_rounded,
+              size: 36,
+              color: cs.onSurfaceVariant,
             ),
+            const SizedBox(height: AppSpacing.md),
+            Text('Returns & refunds', style: theme.textTheme.titleLarge),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'This feature is available on Premium plans.',

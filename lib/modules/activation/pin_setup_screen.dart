@@ -1,5 +1,6 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
+import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -30,6 +31,17 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   bool _mismatch = false;
   bool _saving = false;
 
+  /// The PIN typed is already a staff member's (each PIN must say who is
+  /// signing in, so the owner's can't be the same as a staff PIN).
+  bool _taken = false;
+
+  bool _staffUses(String pin) {
+    if (!Get.isRegistered<StaffController>()) return false;
+    return Get.find<StaffController>().staff.any(
+      (s) => s.hasPin && LicenseService.pinMatchesHash(pin, s.pinHash),
+    );
+  }
+
   /// True when opened from Settings (there's a screen to go back to).
   bool get _fromSettings => Navigator.of(context).canPop();
   final bool _isChange = LicenseService.isPinEnabled;
@@ -38,8 +50,15 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
     if (_saving) return;
     setState(() {
       _mismatch = false;
+      _taken = false;
       if (!_isConfirmStep) {
         if (_pin.length < _length) _pin += digit;
+        if (_pin.length == _length && _staffUses(_pin)) {
+          _taken = true;
+          _dotsKey.currentState?.shake();
+          _pin = '';
+          return;
+        }
         if (_pin.length == _length) {
           // Short pause so the 4th dot is seen filling before the step changes.
           Future.delayed(const Duration(milliseconds: 150), () {
@@ -123,6 +142,9 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
     if (_mismatch) {
       message = "PINs didn't match. Try again.";
       messageColor = AppColors.danger;
+    } else if (_taken) {
+      message = 'A staff member uses this PIN. Pick another.';
+      messageColor = AppColors.danger;
     } else if (_isConfirmStep) {
       message = 'Enter the same 4 digits again.';
       messageColor = AppColors.textSecondary;
@@ -195,7 +217,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                 key: _dotsKey,
                 filled: current.length,
                 length: _length,
-                error: _mismatch,
+                error: _mismatch || _taken,
               ),
               const SizedBox(height: AppSpacing.md),
               // Step indicator: which of the two entries this is.

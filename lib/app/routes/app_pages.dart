@@ -18,6 +18,8 @@ import 'package:ad_shop_pos/modules/settings/backup_history_page.dart';
 import 'package:ad_shop_pos/modules/settings/drive_backup_page.dart';
 import 'package:ad_shop_pos/modules/settings/license_page.dart';
 import 'package:ad_shop_pos/modules/staff/staff_page.dart';
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:get/get.dart';
 
 import 'app_routes.dart';
@@ -29,13 +31,15 @@ class AppPages {
     // Non-tab pages (pushed on top of the shell) — fadeIn transition for smooth navigation
     GetPage(
       name: Routes.reports,
-      page: () => const ReportsPage(),
+      page: () =>
+          const AccessGuard(perm: Perm.viewReports, child: ReportsPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
     GetPage(
       name: Routes.expenses,
-      page: () => const ExpensesPage(),
+      page: () =>
+          const AccessGuard(perm: Perm.expenses, child: ExpensesPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
@@ -53,7 +57,8 @@ class AppPages {
     ),
     GetPage(
       name: Routes.staff,
-      page: () => const StaffPage(),
+      page: () =>
+          const AccessGuard(perm: Perm.ownerSettings, child: StaffPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
@@ -73,7 +78,8 @@ class AppPages {
       name: Routes.productForm,
       // The product argument (add vs edit) is passed through Get.to, not
       // the route's arguments, so the page builder needs no parameters.
-      page: () => const ProductFormPage(),
+      page: () =>
+          const AccessGuard(perm: Perm.editProducts, child: ProductFormPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
@@ -91,7 +97,8 @@ class AppPages {
     ),
     GetPage(
       name: Routes.pinSetup,
-      page: () => const PinSetupScreen(),
+      page: () =>
+          const AccessGuard(perm: Perm.ownerSettings, child: PinSetupScreen()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
@@ -103,19 +110,22 @@ class AppPages {
     ),
     GetPage(
       name: Routes.backupHistory,
-      page: () => const BackupHistoryPage(),
+      page: () =>
+          const AccessGuard(perm: Perm.ownerSettings, child: BackupHistoryPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
     GetPage(
       name: Routes.driveBackup,
-      page: () => const DriveBackupPage(),
+      page: () =>
+          const AccessGuard(perm: Perm.ownerSettings, child: DriveBackupPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
     GetPage(
       name: Routes.license,
-      page: () => const LicensePage(),
+      page: () =>
+          const AccessGuard(perm: Perm.ownerSettings, child: LicensePage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),

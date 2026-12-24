@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_empty_state.dart';
@@ -44,7 +46,12 @@ class ProductsPage extends GetView<ProductsController> {
         // Settings live in the More tab; no gear here.
         showSettingsAction: false,
         primaryAction: IconButton(
-          onPressed: () => Get.to(() => const ProductFormPage()),
+          onPressed: () => Get.to(
+            () => const AccessGuard(
+              perm: Perm.editProducts,
+              child: ProductFormPage(),
+            ),
+          ),
           icon: const Icon(Icons.add_rounded, size: 28),
           color: AppColors.seed,
           tooltip: 'Add product',

@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
@@ -249,7 +251,10 @@ class _ReturnCard extends StatelessWidget {
                 vertical: AppSpacing.sm,
               ),
             ),
-            onPressed: () {
+            onPressed: () async {
+              if (!await ensureAccess(Get.context!, Perm.deleteRecords)) {
+                return;
+              }
               controller.deleteReturn(returnRecord.id);
               Get.back();
             },

@@ -8,6 +8,8 @@ import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/widgets/license_gate.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
 import 'package:ad_shop_pos/data/services/order_totals.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
@@ -1000,7 +1002,16 @@ class CartPage extends GetView<CartController> {
                           flex: 2,
                           child: FilledButton(
                             onPressed: enough || onCredit
-                                ? () {
+                                ? () async {
+                                    // A cashier's extra discount needs a
+                                    // manager to approve it.
+                                    if (totals.checkoutDiscountAmount > 0 &&
+                                        !await ensureAccess(
+                                          context,
+                                          Perm.discount,
+                                        )) {
+                                      return;
+                                    }
                                     Get.back();
                                     final invNum = Get.find<SalesController>()
                                         .peekNextInvoiceNumber();

@@ -657,23 +657,30 @@ class LicenseService {
     await _box.put('license_pinEnabled', enabled);
   }
 
+  /// A salted, slow hash of [pin] for storing (staff PINs use it too).
+  static String encodePinHash(String pin) => _encodePin(pin);
+
+  /// Whether [pin] matches a hash made by [encodePinHash].
+  static bool pinMatchesHash(String pin, Object? stored) {
+    if (pin.isEmpty || stored is! String) return false;
+    final parts = stored.split(r'$');
+    if (parts.length != 4 || parts[0] != 'v1') return false;
+    final rounds = int.tryParse(parts[1]) ?? 0;
+    if (rounds <= 0) return false;
+    final List<int> salt;
+    try {
+      salt = base64Url.decode(parts[2]);
+    } catch (_) {
+      return false;
+    }
+    return _sameText(_hashPin(pin, salt, rounds), parts[3]);
+  }
+
   /// Verify a PIN.
   static bool verifyPin(String pin) {
     if (pin.isEmpty) return false;
     final stored = _box.get(_pinHashKey);
-    if (stored is String) {
-      final parts = stored.split(r'$');
-      if (parts.length != 4 || parts[0] != 'v1') return false;
-      final rounds = int.tryParse(parts[1]) ?? 0;
-      if (rounds <= 0) return false;
-      final List<int> salt;
-      try {
-        salt = base64Url.decode(parts[2]);
-      } catch (_) {
-        return false;
-      }
-      return _sameText(_hashPin(pin, salt, rounds), parts[3]);
-    }
+    if (stored is String) return pinMatchesHash(pin, stored);
     // Not migrated yet (plain text from an older version).
     final legacy = _box.get(_legacyPinKey);
     return legacy is String && legacy.isNotEmpty && _sameText(pin, legacy);

@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
@@ -253,7 +255,8 @@ class CustomerDetailPage extends StatelessWidget {
           TextButton(onPressed: Get.back, child: const Text('Cancel')),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            onPressed: () {
+            onPressed: () async {
+              if (!await ensureAccess(context, Perm.deleteRecords)) return;
               Get.find<CustomersController>().deleteCustomer(customer.id);
               Get.back(); // dialog
               Get.back(); // page
@@ -566,7 +569,10 @@ class _LedgerRow extends StatelessWidget {
           TextButton(onPressed: Get.back, child: const Text('Cancel')),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            onPressed: () {
+            onPressed: () async {
+              if (!await ensureAccess(Get.context!, Perm.deleteRecords)) {
+                return;
+              }
               Get.find<CustomersController>().deletePayment(entry.refId);
               Get.back();
             },

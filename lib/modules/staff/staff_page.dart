@@ -3,14 +3,18 @@ import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/data/models/staff_model.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/data/services/access.dart';
+import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
 
 class StaffPage extends GetView<StaffController> {
   const StaffPage({super.key});
 
-  static const _roles = ['Cashier', 'Manager', 'Owner'];
+  static final _roles = StaffRole.values.reversed.map((r) => r.label).toList();
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +46,13 @@ class StaffPage extends GetView<StaffController> {
           // Active cashier banner
           Obx(() {
             final cashier = controller.activeCashier;
+            if (Access.staffMode) {
+              final who = Access.currentStaff;
+              return _SignedInCard(
+                name: who?.name ?? 'Owner',
+                role: who?.role ?? 'Full access',
+              );
+            }
             if (cashier == null) {
               return Container(
                 margin: const EdgeInsets.all(AppSpacing.lg),
@@ -164,7 +175,9 @@ void _showAddEditDialog(StaffController controller, [StaffModel? existing]) {
   final isEdit = existing != null;
   final nameController = TextEditingController(text: existing?.name ?? '');
   final phoneController = TextEditingController(text: existing?.phone ?? '');
-  String selectedRole = existing?.role ?? 'Cashier';
+  String selectedRole = StaffRole.of(existing?.role ?? 'Cashier').label;
+  final pinController = TextEditingController();
+  var removePin = false;
 
   Get.dialog(
     Dialog(
@@ -192,13 +205,36 @@ void _showAddEditDialog(StaffController controller, [StaffModel? existing]) {
               ),
               const SizedBox(height: AppSpacing.md),
               StatefulBuilder(
-                builder: (context, setState) => AppPickerField<String>(
-                  label: "Role",
-                  value: selectedRole,
-                  options: StaffPage._roles
-                      .map((r) => AppPickerOption(r, r))
-                      .toList(),
-                  onChanged: (v) => setState(() => selectedRole = v),
+                builder: (context, setState) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppPickerField<String>(
+                      label: "Role",
+                      value: selectedRole,
+                      options: StaffPage._roles
+                          .map(
+                            (r) => AppPickerOption(
+                              r,
+                              r,
+                              subtitle: StaffRole.of(r).summary,
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => selectedRole = v),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: AppSpacing.xs,
+                        left: AppSpacing.sm,
+                      ),
+                      child: Text(
+                        StaffRole.of(selectedRole).summary,
+                        style: Get.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -210,6 +246,53 @@ void _showAddEditDialog(StaffController controller, [StaffModel? existing]) {
                   prefixIcon: Icon(Icons.phone_outlined),
                 ),
               ),
+              const SizedBox(height: AppSpacing.md),
+              // Their own PIN: signs them in, and their role decides what
+              // they can do. Needs the app's PIN lock (the owner's PIN).
+              if (LicenseService.isPinEnabled)
+                StatefulBuilder(
+                  builder: (context, setState) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        controller: pinController,
+                        enabled: !removePin,
+                        keyboardType: TextInputType.number,
+                        obscureText: true,
+                        maxLength: 4,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: InputDecoration(
+                          labelText: existing?.hasPin == true
+                              ? "New PIN (leave empty to keep)"
+                              : "PIN (4 digits)",
+                          prefixIcon: const Icon(Icons.pin_outlined),
+                          counterText: '',
+                          helperText: "They sign in with this PIN",
+                        ),
+                      ),
+                      if (existing?.hasPin == true)
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: removePin,
+                          title: const Text("Remove their PIN"),
+                          onChanged: (v) =>
+                              setState(() => removePin = v ?? false),
+                        ),
+                    ],
+                  ),
+                )
+              else
+                Text(
+                  "To give staff their own PIN, turn on PIN lock in "
+                  "Settings → Security first.",
+                  style: Get.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               const SizedBox(height: AppSpacing.xl),
               Row(
                 children: [
@@ -231,12 +314,41 @@ void _showAddEditDialog(StaffController controller, [StaffModel? existing]) {
                           );
                           return;
                         }
+                        final pin = pinController.text.trim();
+                        if (pin.isNotEmpty && !removePin) {
+                          if (pin.length != 4) {
+                            Get.snackbar(
+                              "PIN too short",
+                              "Use 4 digits",
+                              snackPosition: SnackPosition.BOTTOM,
+                            );
+                            return;
+                          }
+                          if (Access.pinTaken(
+                            pin,
+                            exceptStaffId: existing?.id,
+                          )) {
+                            Get.snackbar(
+                              "PIN already used",
+                              "Each person needs their own PIN. "
+                                  "Pick another.",
+                              snackPosition: SnackPosition.BOTTOM,
+                            );
+                            return;
+                          }
+                        }
+                        final pinHash = removePin
+                            ? ''
+                            : pin.isNotEmpty
+                            ? LicenseService.encodePinHash(pin)
+                            : (existing?.pinHash ?? '');
                         if (isEdit) {
                           controller.updateStaff(
-                            existing!.copyWith(
+                            existing.copyWith(
                               name: nameController.text.trim(),
                               role: selectedRole,
                               phone: phoneController.text.trim(),
+                              pinHash: pinHash,
                             ),
                           );
                         } else {
@@ -246,6 +358,7 @@ void _showAddEditDialog(StaffController controller, [StaffModel? existing]) {
                               name: nameController.text.trim(),
                               role: selectedRole,
                               phone: phoneController.text.trim(),
+                              pinHash: pinHash,
                             ),
                           );
                         }
@@ -321,6 +434,8 @@ class _StaffTile extends StatelessWidget {
                     Text(
                       [
                         member.role,
+                        if (LicenseService.isPinEnabled)
+                          member.hasPin ? 'Has PIN' : 'No PIN',
                         if (member.hasPhone) member.phone,
                       ].join(' · '),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -331,7 +446,9 @@ class _StaffTile extends StatelessWidget {
                 ),
               ),
               // Actions
-              if (isActive)
+              if (Access.staffMode)
+                const SizedBox.shrink()
+              else if (isActive)
                 Text(
                   "On till",
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -408,6 +525,52 @@ class _EmptyStaff extends StatelessWidget {
       icon: Icons.badge_outlined,
       title: 'No staff members yet',
       subtitle: 'Add cashiers to track their performance',
+    );
+  }
+}
+
+/// Who is signed in, while staff sign in with their own PINs.
+class _SignedInCard extends StatelessWidget {
+  const _SignedInCard({required this.name, required this.role});
+  final String name;
+  final String role;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.muted,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.person, color: AppColors.textSecondary),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text("Signed in", style: theme.textTheme.bodySmall),
+                Text(name, style: theme.textTheme.titleMedium),
+                Text(role, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          TextButton(onPressed: switchUser, child: const Text("Switch user")),
+        ],
+      ),
     );
   }
 }
