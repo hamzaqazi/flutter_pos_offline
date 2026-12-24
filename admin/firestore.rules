@@ -1,23 +1,56 @@
 rules_version = '2';
+
+// Codynest POS licensing.
+//
+// - Only the admin (signed in with Google, listed below) can list, create,
+//   edit or delete licenses and trial records.
+// - The app reads one license at a time by its key; the key is the secret,
+//   so licenses can't be listed.
+// - The app may change only a license's `devices` list, and never past its
+//   `maxDevices`. Plan, expiry and shop come from the signed certificate
+//   (`cert`), which only the admin's private key can produce.
+// - The app may create a trial record once per phone and later only touch
+//   `lastUsedAt` / `upgradedAt`. It can't delete one (that would allow a
+//   second trial).
+//
+// Deploy from the admin/ folder:  firebase deploy --only firestore:rules
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ── Licenses collection ──
-    // Document ID = license key (e.g. "CNPO-K7ZM-2XN4-PQ9R")
-    // Admin panel manages keys; mobile app validates + registers devices
-    // IMPORTANT: In production, add authentication!
-    match /licenses/{licenseId} {
-      allow read, write: if true; // TODO: Add auth check before going public
+
+    // Must match ADMIN_EMAILS in admin/index.html.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['hqazi62@gmail.com'];
     }
 
-    // ── Trial Devices collection ──
-    // Document ID = device hardware ID (e.g. "android_abc123")
-    // Prevents repeat 14-day free trials on the same device.
-    // Mobile app: creates doc when trial starts, reads to check eligibility
-    // Admin panel: reads list, can delete to allow legitimate device resets
+    match /licenses/{key} {
+      allow get: if true;
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['devices'])
+        && request.resource.data.devices is list
+        && request.resource.data.devices.size() <= resource.data.maxDevices
+      );
+    }
+
     match /trial_devices/{deviceId} {
-      allow read: if true;        // App checks if device already used trial
-      allow create: if true;      // App registers device when trial starts
-      allow update, delete: if true; // Admin panel manages resets (TODO: auth)
+      allow get: if true;
+      allow list, delete: if isAdmin();
+      allow create: if isAdmin() || (
+        request.resource.data.keys().hasOnly(
+          ['trialStartedAt', 'lastUsedAt', 'deviceModel', 'trialDurationDays', 'customerPhone'])
+        && request.resource.data.trialStartedAt == request.time
+        && request.resource.data.trialDurationDays == 14
+      );
+      allow update: if isAdmin()
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastUsedAt', 'upgradedAt']);
+    }
+
+    // Everything else in this project is closed. If another app uses this
+    // Firebase project, add its rules here before deploying.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
