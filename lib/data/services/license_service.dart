@@ -55,7 +55,8 @@ class LicenseService {
   /// lengthen or shorten a trial there (see [_syncTrialFromServer]).
   static int get trialLengthDays {
     final days = _box.get('trial_days');
-    return days is int && days > 0 ? days : trialDurationDays;
+    // 0 is valid: an admin ended the trial on the day it started.
+    return days is int && days >= 0 ? days : trialDurationDays;
   }
 
   /// Maximum products allowed on the free plan.
@@ -547,7 +548,7 @@ class LicenseService {
         );
       }
       final days = data['trialDurationDays'];
-      if (days is num && days > 0) {
+      if (days is num && days >= 0) {
         await _box.put('trial_days', days.toInt());
       }
       // Match the expired flag to the server's dates, so an extended trial

@@ -221,7 +221,7 @@
     .form { display: grid; gap: 14px; padding-top: 16px; }
 
     /* ── Dialog ── */
-    dialog { border: 0; border-radius: var(--r-lg); padding: 0; width: min(420px, calc(100% - 32px)); background: var(--card); color: var(--text); box-shadow: var(--shadow-float); }
+    dialog { margin: auto; border: 0; border-radius: var(--r-lg); padding: 0; width: min(420px, calc(100% - 32px)); background: var(--card); color: var(--text); box-shadow: var(--shadow-float); }
     dialog::backdrop { background: rgba(0,0,0,.32); }
     .dlg { padding: 22px 22px 18px; display: grid; gap: 12px; }
     .dlg h2 { font-size: 17px; font-weight: 600; }
@@ -392,7 +392,7 @@
           </div>
           <div class="table-empty" id="trialEmpty" hidden></div>
         </div>
-        <p class="footnote">Each phone can start one 14-day trial. Delete a record only to let that phone try again.</p>
+        <p class="footnote">Each phone can start one 14-day trial. Extend or end a trial here; the phone picks it up the next time the app opens online. Delete a record only to let that phone start a fresh trial.</p>
       </section>
 
       <!-- Signing key -->
@@ -1205,9 +1205,10 @@
     function trialInfo(t) {
       const started = toDate(t.trialStartedAt);
       const used = started ? Math.floor((Date.now() - started) / 864e5) : 0;
-      const left = (Number(t.trialDurationDays) || TRIAL_DAYS) - used;
+      const days = typeof t.trialDurationDays === "number" ? t.trialDurationDays : TRIAL_DAYS;
+      const left = days - used;
       const state = t.upgradedAt ? "bought" : left > 0 ? "running" : "ended";
-      return { started, left, state };
+      return { started, used, days, left, state };
     }
 
     function renderTrials() {
@@ -1238,6 +1239,8 @@
           <td class="hide-sm num muted">${fmtWhen(t.lastUsedAt)}</td>
           <td style="text-align:right">
             ${hasPhone(t.customerPhone) && state !== "bought" ? `<a class="btn btn-sm" href="${waLink(t.customerPhone, msg)}" target="_blank" rel="noopener">${icon("chat")}<span class="hide-sm">Message</span></a>` : ""}
+            ${state !== "bought" ? `<button class="btn btn-sm" type="button" data-ext="${esc(t.id)}">${icon("plus")}<span class="hide-sm">Extend</span></button>` : ""}
+            ${state === "running" ? `<button class="btn icon-btn" type="button" data-end="${esc(t.id)}" aria-label="End trial now" title="End trial now">${icon("power")}</button>` : ""}
             <button class="btn icon-btn" type="button" data-del="${esc(t.id)}" aria-label="Delete trial record">${icon("trash")}</button>
           </td>
         </tr>`;
@@ -1252,7 +1255,48 @@
       $("trialSeg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       renderTrials();
     });
+    // The app reads trialStartedAt and trialDurationDays from this record on
+    // start-up, so changing the length here extends or ends the trial on the
+    // phone the next time it opens online. The start date is kept as it was.
+    async function setTrialDays(id, days, message) {
+      try {
+        await updateDoc(doc(db, "trial_devices", id), { trialDurationDays: days });
+        toast(message);
+      } catch (err) { fail(err); }
+    }
     $("trialRows").addEventListener("click", async (e) => {
+      const ext = e.target.closest("[data-ext]");
+      const end = e.target.closest("[data-end]");
+      if (ext || end) {
+        const t = trials.find((x) => x.id === (ext || end).dataset[ext ? "ext" : "end"]);
+        if (!t) return;
+        const { used, days, left, state } = trialInfo(t);
+        const name = esc(t.deviceModel || "This phone");
+        if (end) {
+          const ok = await ask({
+            title: "End this trial now?",
+            body: `${name} moves to the free plan the next time the app opens online. You can extend it again later.`,
+            confirm: "End trial", danger: true,
+          });
+          if (ok) await setTrialDays(t.id, used, "Trial ended");
+          return;
+        }
+        const raw = await ask({
+          title: "Extend this trial",
+          body: state === "running"
+            ? `${name} has ${left} ${left === 1 ? "day" : "days"} left. The new days are added on top.`
+            : `${name}'s trial has ended. The new days count from today.`,
+          confirm: "Extend",
+          input: { label: "Days to add", value: "7", type: "number" },
+        });
+        if (raw === false) return;
+        const add = Math.floor(Number(raw));
+        if (!(add >= 1 && add <= 365)) { toast("Enter between 1 and 365 days"); return; }
+        // Ended trials restart from today: the length becomes days used + add.
+        const next = state === "running" ? days + add : used + add;
+        await setTrialDays(t.id, next, `Trial extended by ${add} ${add === 1 ? "day" : "days"}`);
+        return;
+      }
       const b = e.target.closest("[data-del]"); if (!b) return;
       const t = trials.find((x) => x.id === b.dataset.del);
       const ok = await ask({
