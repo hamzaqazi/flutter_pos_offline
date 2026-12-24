@@ -2,6 +2,7 @@ package com.codynest.pos
 
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -10,6 +11,7 @@ import java.security.MessageDigest
 class MainActivity : FlutterActivity() {
     companion object {
         private const val SIGNING_CHANNEL = "com.codynest.pos/signing"
+        private const val DEVICE_CHANNEL = "com.codynest.pos/device"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -20,6 +22,20 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getSigningSha1" -> result.success(signingSha1())
+                else -> result.notImplemented()
+            }
+        }
+        // ANDROID_ID: unique to this phone (and this app's signing key) and
+        // kept across reinstalls. Used to tell phones apart for licenses and
+        // free trials. Changes only on a factory reset.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            DEVICE_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getAndroidId" -> result.success(
+                    Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID),
+                )
                 else -> result.notImplemented()
             }
         }

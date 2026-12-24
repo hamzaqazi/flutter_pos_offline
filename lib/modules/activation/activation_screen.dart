@@ -1,6 +1,7 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
+import 'package:ad_shop_pos/modules/settings/license_devices.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -73,6 +74,19 @@ class _ActivationScreenState extends State<ActivationScreen> {
     if (result.success) {
       LicenseService.clearDeactivationReason();
       Get.offAllNamed('/pin-setup');
+    } else if (result.deviceLimitReached) {
+      // Let the owner free a place on the spot, then try again.
+      final removed = await showDeviceLimitSheet(
+        context,
+        licenseKey: key,
+        maxDevices: result.maxDevices,
+      );
+      if (!mounted) return;
+      if (removed) {
+        await _activate();
+      } else {
+        setState(() => _error = result.message);
+      }
     } else {
       setState(() => _error = result.message);
     }

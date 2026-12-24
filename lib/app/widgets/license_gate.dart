@@ -184,6 +184,7 @@ class LicenseRefresher with WidgetsBindingObserver {
   static final LicenseRefresher instance = LicenseRefresher._();
   bool _attached = false;
   bool _busy = false;
+  bool _trialSynced = false;
 
   void attach() {
     if (_attached) return;
@@ -201,9 +202,12 @@ class LicenseRefresher with WidgetsBindingObserver {
     if (_busy) return;
     final activated = LicenseService.isActivated;
     final clockWrong = LicenseService.clockLooksWrong;
-    // Trials and the free plan only need a check to recover from a clock
-    // that looks wrong (the check resets it from server time).
-    if (!activated && !clockWrong) return;
+    // Trials and the free plan need a check to recover from a clock that
+    // looks wrong (the check resets it from server time), and once per
+    // session to finish an offline trial registration and keep the trial
+    // record up to date.
+    final trialSync = !activated && LicenseService.hasUsedTrial && !_trialSynced;
+    if (!activated && !clockWrong && !trialSync) return;
     final since = LicenseService.daysSinceVerified;
     if (activated &&
         !clockWrong &&
@@ -218,6 +222,7 @@ class LicenseRefresher with WidgetsBindingObserver {
         const Duration(seconds: 15),
         onTimeout: () => true,
       );
+      if (trialSync) _trialSynced = true;
       if (activated &&
           !LicenseService.isActivated &&
           !_exempt.contains(Get.currentRoute)) {

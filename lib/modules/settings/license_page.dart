@@ -4,6 +4,7 @@ import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
+import 'package:ad_shop_pos/modules/settings/license_devices.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -41,6 +42,12 @@ class LicensePage extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               _DetailsCard(),
+              if (LicenseService.isActivated)
+                LicenseDevicesSection(
+                  // A new key means a different list.
+                  key: ValueKey(LicenseService.licenseKey),
+                  licenseKey: LicenseService.licenseKey,
+                ),
               const SizedBox(height: AppSpacing.xxl),
 
               // ── Available Plans ──
