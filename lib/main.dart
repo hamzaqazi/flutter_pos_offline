@@ -43,6 +43,7 @@ void main() async {
   await Hive.openBox('expenses');
   await Hive.openBox('returns');
   await Hive.openBox('customers');
+  await Hive.openBox('credit_payments');
   await Hive.openBox('staff');
   await Hive.openBox('categories');
   await Hive.openBox('held_carts');

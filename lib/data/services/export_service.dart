@@ -146,6 +146,11 @@ class ExportService {
           .map((c) => c.toMap())
           .toList();
 
+      // Credit payments (khata)
+      backup['creditPayments'] = customersController.payments
+          .map((p) => p.toMap())
+          .toList();
+
       // Staff
       backup['staff'] = staffController.staff.map((s) => s.toMap()).toList();
 

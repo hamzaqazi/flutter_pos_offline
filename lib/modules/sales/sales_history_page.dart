@@ -419,6 +419,7 @@ class _SaleRow extends StatelessWidget {
         total: sale.total,
         cash: sale.cash,
         change: sale.change,
+        credit: sale.credit,
         totalSavings: sale.discount,
         customerId: sale.customerId,
         cashierId: sale.cashierId,
@@ -464,6 +465,7 @@ class _SaleRow extends StatelessWidget {
       time,
       '$itemCount item${itemCount == 1 ? '' : 's'}',
       if (customerName != null) customerName,
+      if (sale.isCredit) '${Formatters.currency(sale.credit)} on credit',
     ].join(' · ');
 
     // Status line under the amount: return state wins, then loss, then profit.

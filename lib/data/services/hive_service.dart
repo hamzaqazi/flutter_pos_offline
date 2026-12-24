@@ -6,4 +6,7 @@ class HiveService {
   static final returnsBox = Hive.box('returns');
   static final customersBox = Hive.box('customers');
   static final staffBox = Hive.box('staff');
+
+  /// Payments customers made towards what they owe on credit.
+  static final creditPaymentsBox = Hive.box('credit_payments');
 }

@@ -400,6 +400,14 @@ class AutoBackupService {
       backup['customers'] = HiveService.customersBox.values.toList();
     }
 
+    // Credit payments (khata)
+    try {
+      final cc = Get.find<CustomersController>();
+      backup['creditPayments'] = cc.payments.map((p) => p.toMap()).toList();
+    } catch (_) {
+      backup['creditPayments'] = HiveService.creditPaymentsBox.values.toList();
+    }
+
     // Staff
     try {
       final sc = Get.find<StaffController>();

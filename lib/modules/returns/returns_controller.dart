@@ -2,7 +2,10 @@ import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
+import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
+import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
+import 'package:ad_shop_pos/data/services/khata.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 
@@ -51,12 +54,15 @@ class ReturnsController extends GetxController {
       (sum, item) => sum + item.profitReversed,
     );
 
+    final creditApplied = creditForRefund(saleId, totalRefund);
+
     final returnRecord = ReturnModel(
       id: returnId,
       saleId: saleId,
       items: validItems,
       refundAmount: totalRefund,
       refundProfit: totalProfitReversed,
+      creditApplied: creditApplied,
       reason: reason,
       date: DateTime.now(),
     );
@@ -81,9 +87,21 @@ class ReturnsController extends GetxController {
 
     Get.snackbar(
       "Return processed",
-      "Refund: ${_fmtCurrency(totalRefund)} • ${validItems.fold<int>(0, (s, i) => s + i.returnQty)} item(s) restocked",
+      "${creditApplied > 0 ? "${_fmtCurrency(creditApplied)} off their balance${totalRefund - creditApplied > Khata.epsilon ? " · ${_fmtCurrency(totalRefund - creditApplied)} cash back" : ""}" : "Refund: ${_fmtCurrency(totalRefund)}"} • ${validItems.fold<int>(0, (s, i) => s + i.returnQty)} item(s) restocked",
       snackPosition: SnackPosition.BOTTOM,
     );
+  }
+
+  /// How much of a [refund] on [saleId] comes off the customer's credit
+  /// balance instead of being paid back in cash: as much as they owe. A
+  /// walk-in sale, or a customer who owes nothing, gets it all in cash.
+  double creditForRefund(String saleId, double refund) {
+    final sale = Get.find<SalesController>().sales.firstWhereOrNull(
+      (s) => s.id == saleId,
+    );
+    if (sale == null || !sale.hasCustomer) return 0;
+    final owed = Get.find<CustomersController>().balanceOf(sale.customerId);
+    return Khata.creditForRefund(refund, owed);
   }
 
   /// Delete a return record (does NOT undo the restock).

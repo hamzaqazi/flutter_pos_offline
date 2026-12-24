@@ -1,11 +1,21 @@
+import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
+import 'package:ad_shop_pos/data/services/khata.dart';
+import 'package:ad_shop_pos/modules/returns/returns_controller.dart';
+import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:get/get.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 
 class CustomersController extends GetxController {
   final customers = <CustomerModel>[].obs;
   final searchQuery = ''.obs;
+
+  /// Show only customers who owe money.
+  final owingOnly = false.obs;
+
+  /// Payments towards credit balances (the khata).
+  final payments = <CreditPaymentModel>[].obs;
 
   @override
   void onInit() {
@@ -17,6 +27,11 @@ class CustomersController extends GetxController {
     final data = HiveService.customersBox.values.toList();
     customers.assignAll(
       data.map((e) => CustomerModel.fromMap(Map<dynamic, dynamic>.from(e))),
+    );
+    payments.assignAll(
+      HiveService.creditPaymentsBox.values.map(
+        (e) => CreditPaymentModel.fromMap(Map<dynamic, dynamic>.from(e)),
+      ),
     );
   }
 
@@ -35,10 +50,14 @@ class CustomersController extends GetxController {
     }
   }
 
-  void deleteCustomer(String id) {
+  /// Deletes a customer. Refused (returns false) while they still owe
+  /// money, so a balance can't silently disappear.
+  bool deleteCustomer(String id) {
+    if (balanceOf(id) > 0) return false;
     AutoBackupService.markDataChanged();
     customers.removeWhere((c) => c.id == id);
     HiveService.customersBox.delete(id);
+    return true;
   }
 
   CustomerModel? findById(String id) {
@@ -49,15 +68,85 @@ class CustomersController extends GetxController {
     }
   }
 
+  // ─────────────────────────── Khata ───────────────────────────
+
+  // Sales and returns live in their own controllers. These read their Rx
+  // lists, so any Obx that shows a balance rebuilds when they change.
+
+  /// Balances of everyone who owes money, keyed by customer id.
+  Map<String, double> get balances => Khata.balances(
+    sales: Get.find<SalesController>().sales,
+    returns: Get.find<ReturnsController>().returns,
+    payments: payments,
+  );
+
+  /// What [customerId] owes now (0 when settled).
+  double balanceOf(String customerId) => Khata.balanceOf(
+    customerId,
+    sales: Get.find<SalesController>().sales,
+    returns: Get.find<ReturnsController>().returns,
+    payments: payments,
+  );
+
+  /// [customerId]'s khata, newest first.
+  List<KhataEntry> ledgerFor(String customerId) => Khata.ledger(
+    customerId,
+    sales: Get.find<SalesController>().sales,
+    returns: Get.find<ReturnsController>().returns,
+    payments: payments,
+  ).reversed.toList();
+
+  /// Total owed to the shop across all customers.
+  double get totalOwed => balances.values.fold(0, (a, b) => a + b);
+
+  /// Records a payment towards [customerId]'s balance. The amount is capped
+  /// at what they owe. Returns the amount recorded (0 if nothing was owed).
+  double receivePayment(
+    String customerId,
+    double amount, {
+    String note = '',
+    String cashierId = '',
+  }) {
+    final owed = balanceOf(customerId);
+    final take = amount > owed ? owed : amount;
+    if (take < Khata.epsilon) return 0;
+    AutoBackupService.markDataChanged();
+    final payment = CreditPaymentModel(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      customerId: customerId,
+      amount: take,
+      note: note,
+      cashierId: cashierId,
+      date: DateTime.now(),
+    );
+    HiveService.creditPaymentsBox.put(payment.id, payment.toMap());
+    payments.add(payment);
+    return take;
+  }
+
+  /// Removes a payment recorded by mistake; the balance goes back up.
+  void deletePayment(String id) {
+    AutoBackupService.markDataChanged();
+    payments.removeWhere((p) => p.id == id);
+    HiveService.creditPaymentsBox.delete(id);
+  }
+
   /// Search customers by name, phone, or email.
   List<CustomerModel> get filteredCustomers {
-    if (searchQuery.value.isEmpty) return customers;
-    final query = searchQuery.value.toLowerCase();
-    return customers.where((c) {
-      return c.name.toLowerCase().contains(query) ||
-          c.phone.toLowerCase().contains(query) ||
-          c.email.toLowerCase().contains(query);
-    }).toList();
+    Iterable<CustomerModel> result = customers;
+    if (owingOnly.value) {
+      final owing = balances;
+      result = result.where((c) => owing.containsKey(c.id));
+    }
+    if (searchQuery.value.isNotEmpty) {
+      final query = searchQuery.value.toLowerCase();
+      result = result.where((c) {
+        return c.name.toLowerCase().contains(query) ||
+            c.phone.toLowerCase().contains(query) ||
+            c.email.toLowerCase().contains(query);
+      });
+    }
+    return result.toList();
   }
 
   /// Total number of customers.

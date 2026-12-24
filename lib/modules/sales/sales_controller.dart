@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 
 import '../../data/models/sale_model.dart';
+import '../../app/utils/formatters.dart';
 import '../../data/services/hive_service.dart';
 import '../../data/services/order_totals.dart';
 import '../../data/services/settings_service.dart';
@@ -79,6 +80,7 @@ class SalesController extends GetxController {
           total: (e['total'] ?? 0).toDouble(),
           cash: (e['cash'] ?? 0).toDouble(),
           change: (e['change'] ?? 0).toDouble(),
+          credit: (e['credit'] ?? 0).toDouble(),
           discount: (e['discount'] ?? 0).toDouble(),
           profit: (e['profit'] ?? 0).toDouble(),
           customerId: e['customerId'] ?? '',
@@ -119,6 +121,7 @@ class SalesController extends GetxController {
   void completeSale({
     required double cash,
     required double change,
+    double credit = 0,
     double checkoutDiscount = 0,
     String customerId = '',
     String cashierId = '',
@@ -165,6 +168,10 @@ class SalesController extends GetxController {
       total: totals.total,
       cash: cash,
       change: change,
+      // Only a named customer can owe money, and never more than the bill.
+      credit: customerId.isEmpty
+          ? 0
+          : credit.clamp(0, totals.total).toDouble(),
       discount: totals.savings,
       profit: totals.profit,
       customerId: customerId,
@@ -210,6 +217,7 @@ class SalesController extends GetxController {
       'total': sale.total,
       'cash': sale.cash,
       'change': sale.change,
+      'credit': sale.credit,
       'discount': sale.discount,
       'profit': sale.profit,
       'customerId': sale.customerId,
@@ -220,7 +228,12 @@ class SalesController extends GetxController {
     sales.add(sale);
     cart.clearCart();
 
-    Get.snackbar("Success", "Sale completed — $invNum");
+    Get.snackbar(
+      "Success",
+      sale.isCredit
+          ? "Sale completed — $invNum · ${Formatters.currency(sale.credit)} on credit"
+          : "Sale completed — $invNum",
+    );
   }
 
   /// Filtered sales based on search query and date filter.

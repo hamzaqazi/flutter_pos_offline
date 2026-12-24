@@ -21,6 +21,10 @@ class SaleModel {
   final double total;
   final double cash;
   final double change;
+
+  /// The part of [total] the customer didn't pay at the till and owes on
+  /// credit (their khata). 0 for an ordinary paid sale.
+  final double credit;
   final double discount;
   final double profit;
   final String customerId;
@@ -38,6 +42,7 @@ class SaleModel {
     required this.total,
     required this.cash,
     required this.change,
+    this.credit = 0,
     this.discount = 0,
     this.profit = 0,
     this.customerId = '',
@@ -60,6 +65,10 @@ class SaleModel {
       total <= 0 ? 0 : amount * taxAmount / total;
 
   bool get hasCustomer => customerId.isNotEmpty;
+  bool get isCredit => credit > 0;
+
+  /// What the customer paid at the till for this sale.
+  double get paidNow => total - credit;
   bool get hasCashier => cashierId.isNotEmpty;
   bool get hasInvoiceNumber => invoiceNumber.isNotEmpty;
 
@@ -94,6 +103,7 @@ class SaleModel {
       'total': total,
       'cash': cash,
       'change': change,
+      'credit': credit,
       'discount': discount,
       'profit': profit,
       'customerId': customerId,
@@ -116,6 +126,7 @@ class SaleModel {
       total: data['total'],
       cash: data['cash'],
       change: data['change'],
+      credit: (data['credit'] ?? 0).toDouble(),
       discount: (data['discount'] ?? 0).toDouble(),
       profit: (data['profit'] ?? 0).toDouble(),
       customerId: data['customerId'] ?? '',

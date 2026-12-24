@@ -7,6 +7,10 @@ class ReturnModel {
   final List<ReturnItemModel> items;
   final double refundAmount; // total money returned
   final double refundProfit; // profit reversed (deducted)
+
+  /// The part of [refundAmount] taken off the customer's credit balance
+  /// instead of being paid back in cash. 0 for a plain cash refund.
+  final double creditApplied;
   final String reason; // optional reason for the return
   final DateTime date;
 
@@ -16,9 +20,13 @@ class ReturnModel {
     required this.items,
     required this.refundAmount,
     required this.refundProfit,
+    this.creditApplied = 0,
     this.reason = '',
     required this.date,
   });
+
+  /// What was handed back in cash.
+  double get cashRefund => refundAmount - creditApplied;
 
   Map<String, dynamic> toMap() {
     return {
@@ -27,6 +35,7 @@ class ReturnModel {
       'items': items.map((e) => e.toMap()).toList(),
       'refundAmount': refundAmount,
       'refundProfit': refundProfit,
+      'creditApplied': creditApplied,
       'reason': reason,
       'date': date.toIso8601String(),
     };
@@ -40,6 +49,7 @@ class ReturnModel {
       items: rawItems.map((e) => ReturnItemModel.fromMap(e)).toList(),
       refundAmount: (data['refundAmount'] ?? 0).toDouble(),
       refundProfit: (data['refundProfit'] ?? 0).toDouble(),
+      creditApplied: (data['creditApplied'] ?? 0).toDouble(),
       reason: data['reason'] ?? '',
       date: DateTime.tryParse(data['date'] ?? '') ?? DateTime.now(),
     );

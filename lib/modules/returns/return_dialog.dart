@@ -71,6 +71,13 @@ void showReturnDialog(SaleModel sale) {
                 totalProfitReversed += returnQty * allocation.profitPerUnit;
               }
             }
+            // A customer who owes money has the refund taken off their
+            // balance first; only the rest is paid back in cash.
+            final offBalance = returnsController.creditForRefund(
+              sale.id,
+              totalRefund,
+            );
+            final cashBack = totalRefund - offBalance;
 
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -273,6 +280,46 @@ void showReturnDialog(SaleModel sale) {
                             ),
                           ],
                         ),
+                        if (offBalance > 0) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "Taken off their balance",
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                              Text(
+                                Formatters.currency(offBalance),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: AppText.tabular,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "Cash to give back",
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                              Text(
+                                Formatters.currency(cashBack),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: AppText.tabular,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: AppSpacing.xs),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,

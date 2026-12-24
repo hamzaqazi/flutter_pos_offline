@@ -39,6 +39,7 @@ class InvoicePdfService {
     required double total,
     required double cash,
     required double change,
+    double credit = 0,
     double totalSavings = 0,
     String customerName = '',
     String cashierName = '',
@@ -322,8 +323,14 @@ class InvoicePdfService {
                   ],
                 ),
               ),
-              _totalRow('Cash', Formatters.currency(cash)),
-              _totalRow('Change', Formatters.currency(change)),
+              // A credit sale shows what was paid and what is still owed.
+              if (credit > 0) ...[
+                _totalRow('Paid', Formatters.currency(cash)),
+                _totalRow('On credit', Formatters.currency(credit)),
+              ] else ...[
+                _totalRow('Cash', Formatters.currency(cash)),
+                _totalRow('Change', Formatters.currency(change)),
+              ],
 
               // ═══════════ Footer ═══════════
               if (receiptSettings.showFooter &&

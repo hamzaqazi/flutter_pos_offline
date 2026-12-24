@@ -591,6 +591,7 @@ class CartPage extends GetView<CartController> {
           child: StatefulBuilder(
             builder: (context, setState) {
               final theme = Theme.of(context);
+              final cs = theme.colorScheme;
 
               final settings = SettingsService.getSettings();
 
@@ -631,6 +632,26 @@ class CartPage extends GetView<CartController> {
               final change = rawChange < 0 ? 0.0 : rawChange;
               final enough =
                   cash + cashTolerance >= totals.total && !discountInvalid;
+
+              // ── Credit (khata) ──
+              // A named customer can pay part or none of the bill now and owe
+              // the rest. The cashier has to enter what was paid (0 included,
+              // via "All on credit"), so an empty field never turns into a
+              // credit sale by accident.
+              final customersCtl = Get.find<CustomersController>();
+              final hasCustomer = selectedCustomerId != null;
+              final creditAmount =
+                  !enough &&
+                      hasCustomer &&
+                      !discountInvalid &&
+                      cashController.text.trim().isNotEmpty &&
+                      cash >= 0
+                  ? totals.total - cash
+                  : 0.0;
+              final onCredit = creditAmount > cashTolerance;
+              final owedBefore = hasCustomer
+                  ? customersCtl.balanceOf(selectedCustomerId!)
+                  : 0.0;
 
               // A bill that does not cover what the goods cost: the additional
               // discount is the usual cause, and the cashier sees the figures
@@ -854,6 +875,20 @@ class CartPage extends GetView<CartController> {
                             setState(() => selectedCustomerId = value),
                       );
                     }),
+                    if (owedBefore > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: AppSpacing.xs,
+                          left: AppSpacing.sm,
+                        ),
+                        child: Text(
+                          "Already owes ${Formatters.currency(owedBefore)}",
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.warning,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
 
                     const SizedBox(height: AppSpacing.lg),
 
@@ -889,6 +924,13 @@ class CartPage extends GetView<CartController> {
                           cashController,
                           setState,
                         ),
+                        if (hasCustomer)
+                          _quickChip(
+                            "All on credit",
+                            0,
+                            cashController,
+                            setState,
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -896,19 +938,53 @@ class CartPage extends GetView<CartController> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text("Change", style: theme.textTheme.bodyMedium),
+                          Text(
+                            onCredit ? "On credit" : "Change",
+                            style: theme.textTheme.bodyMedium,
+                          ),
                           Text(
                             enough
                                 ? Formatters.currency(change)
+                                : onCredit
+                                ? Formatters.currency(creditAmount)
                                 : "Insufficient",
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: enough
                                   ? AppColors.success
+                                  : onCredit
+                                  ? AppColors.warning
                                   : AppColors.danger,
                               fontWeight: FontWeight.w700,
+                              fontFeatures: AppText.tabular,
                             ),
                           ),
                         ],
+                      ),
+                    // Short of the total with no customer picked: say how to
+                    // sell on credit instead of only "Insufficient".
+                    if (cashController.text.isNotEmpty &&
+                        !enough &&
+                        !hasCustomer &&
+                        !discountInvalid)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Text(
+                          "To sell on credit, choose a customer above.",
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    if (onCredit)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Text(
+                          "${customersCtl.findById(selectedCustomerId!)?.name ?? 'The customer'} will owe "
+                          "${Formatters.currency(owedBefore + creditAmount)} in total.",
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                     const SizedBox(height: AppSpacing.xl),
                     Row(
@@ -923,7 +999,7 @@ class CartPage extends GetView<CartController> {
                         Expanded(
                           flex: 2,
                           child: FilledButton(
-                            onPressed: enough
+                            onPressed: enough || onCredit
                                 ? () {
                                     Get.back();
                                     final invNum = Get.find<SalesController>()
@@ -943,6 +1019,7 @@ class CartPage extends GetView<CartController> {
                                         total: totals.total,
                                         cash: cash,
                                         change: change,
+                                        credit: onCredit ? creditAmount : 0,
                                         totalSavings: totals.savings,
                                         customerId: selectedCustomerId ?? '',
                                         cashierId:
@@ -955,7 +1032,9 @@ class CartPage extends GetView<CartController> {
                                     );
                                   }
                                 : null,
-                            child: const Text("Complete sale"),
+                            child: Text(
+                              onCredit ? "Sale on credit" : "Complete sale",
+                            ),
                           ),
                         ),
                       ],

@@ -19,6 +19,8 @@ import 'package:ad_shop_pos/modules/scanner/barcode_scanner_page.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
 import 'package:ad_shop_pos/modules/settings/license_key_sheet.dart';
 import 'package:flutter/foundation.dart';
+import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
+import 'package:ad_shop_pos/app/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -459,8 +461,12 @@ class DashboardPage extends GetView<DashboardController> {
           .toList();
       final outOfStock = lowStock.where((p) => p.stock <= 0).length;
       final low = lowStock.where((p) => p.stock > 0).length;
+      // Money customers owe on credit (khata).
+      final customersCtl = Get.find<CustomersController>();
+      final owing = customersCtl.balances;
+      final owed = owing.values.fold<double>(0, (a, b) => a + b);
 
-      if (lowStock.isEmpty) return const SizedBox.shrink();
+      if (lowStock.isEmpty && owing.isEmpty) return const SizedBox.shrink();
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -482,6 +488,20 @@ class DashboardPage extends GetView<DashboardController> {
                   label: '$low running low',
                   detail: '≤ ${settings.lowStockThreshold} left',
                   onTap: () => Get.toNamed('/low-stock'),
+                ),
+              if (owing.isNotEmpty)
+                _LinkRow(
+                  icon: Icons.account_balance_wallet_outlined,
+                  iconColor: AppColors.warning,
+                  label: owing.length == 1
+                      ? '1 customer owes you'
+                      : '${owing.length} customers owe you',
+                  detail: Formatters.currency(owed),
+                  onTap: () {
+                    customersCtl.owingOnly.value = true;
+                    customersCtl.searchQuery.value = '';
+                    Get.toNamed(Routes.customers);
+                  },
                 ),
             ],
           ),

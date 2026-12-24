@@ -71,6 +71,7 @@ class ThermalPrinterService {
     required double total,
     required double cash,
     required double change,
+    double credit = 0,
     double totalSavings = 0,
     String customerName = '',
     String cashierName = '',
@@ -111,6 +112,7 @@ class ThermalPrinterService {
         total: total,
         cash: cash,
         change: change,
+        credit: credit,
         totalSavings: totalSavings,
         customerName: customerName,
         cashierName: cashierName,
@@ -163,6 +165,7 @@ class ThermalPrinterService {
     required double total,
     required double cash,
     required double change,
+    required double credit,
     required double totalSavings,
     required String customerName,
     required String cashierName,
@@ -370,8 +373,16 @@ class ThermalPrinterService {
 
     bytes += generator.hr();
 
-    bytes += generator.text('Cash: $cur ${cash.toStringAsFixed(0)}');
-    bytes += generator.text('Change: $cur ${change.toStringAsFixed(0)}');
+    if (credit > 0) {
+      bytes += generator.text('Paid: $cur ${cash.toStringAsFixed(0)}');
+      bytes += generator.text(
+        'On credit: $cur ${credit.toStringAsFixed(0)}',
+        styles: const PosStyles(bold: true),
+      );
+    } else {
+      bytes += generator.text('Cash: $cur ${cash.toStringAsFixed(0)}');
+      bytes += generator.text('Change: $cur ${change.toStringAsFixed(0)}');
+    }
 
     bytes += generator.feed(1);
     // bytes += generator.hr();

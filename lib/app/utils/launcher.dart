@@ -32,6 +32,20 @@ class Launcher {
     return success;
   }
 
+  /// A Pakistani number as WhatsApp wants it: digits only, with the 92
+  /// country code ("0300-1234567" → "923001234567"). Returns '' when the
+  /// number is too short to be real.
+  static String whatsAppNumber(String phone) {
+    var digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('00')) digits = digits.substring(2);
+    if (digits.startsWith('0')) {
+      digits = '92${digits.substring(1)}';
+    } else if (digits.length == 10 && digits.startsWith('3')) {
+      digits = '92$digits';
+    }
+    return digits.length >= 11 ? digits : '';
+  }
+
   /// Make a phone call.
   static Future<bool> makeCall(String phone) async {
     final uri = Uri.parse('tel:+$phone');

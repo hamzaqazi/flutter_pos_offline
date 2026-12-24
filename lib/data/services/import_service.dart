@@ -227,6 +227,14 @@ class ImportService {
         customersBox.put(map['id'], map);
       }
 
+      // Import credit payments (khata). Older backups have none.
+      final payments = (data['creditPayments'] as List?) ?? [];
+      final paymentsBox = HiveService.creditPaymentsBox;
+      for (final p in payments) {
+        final map = Map<String, dynamic>.from(p);
+        paymentsBox.put(map['id'], map);
+      }
+
       // Import staff
       final staff = (data['staff'] as List?) ?? [];
       final staffBox = HiveService.staffBox;
@@ -381,6 +389,7 @@ class ImportService {
     await Hive.box('expenses').clear();
     await HiveService.returnsBox.clear();
     await HiveService.customersBox.clear();
+    await HiveService.creditPaymentsBox.clear();
     await HiveService.staffBox.clear();
     await Hive.box('categories').clear();
     await settingsBox.clear();

@@ -27,6 +27,9 @@ class InvoicePreviewPage extends StatelessWidget {
   final double total;
   final double cash;
   final double change;
+
+  /// What the customer owes on credit for this sale (0 when fully paid).
+  final double credit;
   final double totalSavings;
   final String customerId; // linked customer
   final String cashierId; // staff who processed this sale
@@ -46,6 +49,7 @@ class InvoicePreviewPage extends StatelessWidget {
     required this.total,
     required this.cash,
     required this.change,
+    this.credit = 0,
     this.totalSavings = 0,
     this.customerId = '',
     this.cashierId = '',
@@ -101,6 +105,7 @@ class InvoicePreviewPage extends StatelessWidget {
       total: total,
       cash: cash,
       change: change,
+      credit: credit,
       totalSavings: totalSavings,
       customerName: _customerName,
       cashierName: _cashierName,
@@ -399,9 +404,20 @@ class InvoicePreviewPage extends StatelessWidget {
                       emphasize: true,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    _row(theme, "Cash", Formatters.currency(cash)),
-                    const SizedBox(height: AppSpacing.sm),
-                    _row(theme, "Change", Formatters.currency(change)),
+                    if (credit > 0) ...[
+                      _row(theme, "Paid", Formatters.currency(cash)),
+                      const SizedBox(height: AppSpacing.sm),
+                      _row(
+                        theme,
+                        "On credit",
+                        Formatters.currency(credit),
+                        valueColor: AppColors.warning,
+                      ),
+                    ] else ...[
+                      _row(theme, "Cash", Formatters.currency(cash)),
+                      const SizedBox(height: AppSpacing.sm),
+                      _row(theme, "Change", Formatters.currency(change)),
+                    ],
 
                     const SizedBox(height: AppSpacing.lg),
                     const _DashedDivider(),
@@ -475,6 +491,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   total: total,
                                   cash: cash,
                                   change: change,
+                                  credit: credit,
                                   totalSavings: totalSavings,
                                   customerName: _customerName,
                                   cashierName: _cashierName,
@@ -534,6 +551,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   total: total,
                                   cash: cash,
                                   change: change,
+                                  credit: credit,
                                   totalSavings: totalSavings,
                                   customerName: _customerName,
                                   cashierName: _cashierName,
@@ -558,6 +576,7 @@ class InvoicePreviewPage extends StatelessWidget {
                         Get.find<SalesController>().completeSale(
                           cash: cash,
                           change: change,
+                          credit: credit,
                           checkoutDiscount: checkoutDiscount,
                           customerId: customerId,
                           cashierId: cashierId,
