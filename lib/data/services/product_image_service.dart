@@ -33,6 +33,10 @@ class ProductImageService {
     }
   }
 
+  /// Lets tests point storage at a temporary folder.
+  @visibleForTesting
+  static set docsPathForTest(String? path) => _docsPath = path;
+
   static String? get _dirPath =>
       _docsPath == null ? null : '$_docsPath/$_folder';
 
