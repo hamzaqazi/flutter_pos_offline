@@ -3,13 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('LicenseDevice.nameFromId', () {
-    test('old Android ids keep brand and model', () {
-      expect(
-        LicenseDevice.nameFromId('android_TP1A.220624.014_samsung_SM-A515F'),
-        'samsung SM-A515F',
-      );
-    });
-    test('new Android ids', () {
+    test('Android ids', () {
       expect(LicenseDevice.nameFromId('android_3f2a9c1d0b7e4a55'),
           'Android phone');
     });

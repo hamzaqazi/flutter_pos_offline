@@ -3206,7 +3206,7 @@ class _LicenseUpgradeSheet extends StatelessWidget {
               Expanded(
                 child: _SettingPlanCard(
                   title: 'Monthly',
-                  price: 'Rs 500',
+                  price: 'Rs 499',
                   period: '/month',
                   onTap: () => _openWhatsApp(context, 'Monthly'),
                 ),
@@ -3215,9 +3215,9 @@ class _LicenseUpgradeSheet extends StatelessWidget {
               Expanded(
                 child: _SettingPlanCard(
                   title: 'Yearly',
-                  price: 'Rs 4,000',
+                  price: 'Rs 4,999',
                   period: '/year',
-                  badge: '33% off',
+                  badge: '17% off',
                   onTap: () => _openWhatsApp(context, 'Yearly'),
                 ),
               ),
@@ -3226,7 +3226,7 @@ class _LicenseUpgradeSheet extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           _SettingPlanCard(
             title: 'Lifetime',
-            price: 'Rs 10,000',
+            price: 'Rs 14,999',
             period: ' one-time',
             badge: 'Best value',
             highlighted: true,

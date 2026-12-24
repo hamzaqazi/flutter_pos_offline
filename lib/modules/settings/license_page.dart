@@ -5,6 +5,7 @@ import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
 import 'package:ad_shop_pos/modules/settings/license_devices.dart';
+import 'package:ad_shop_pos/modules/settings/license_key_sheet.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -584,6 +585,15 @@ class _UpgradeSection extends StatelessWidget {
               height: 24,
             ),
             label: const Text('Purchase via WhatsApp'),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: () => showLicenseKeySheet(context),
+            icon: const Icon(Icons.vpn_key_outlined, size: 18),
+            label: const Text('Enter license key'),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),

@@ -113,3 +113,6 @@ coverage/
 !**/ios/**/default.mode2v3
 !**/ios/**/default.pbxuser
 !**/ios/**/default.perspectivev3
+
+# License signing key — never commit
+*.pem

@@ -12,6 +12,8 @@ import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
 
+import 'license_certificate.dart';
+
 /// Service for license key validation via Firebase Firestore.
 ///
 /// Firestore collections:
@@ -154,6 +156,36 @@ class LicenseService {
   /// New sales are paused: the license needs an online check, or the
   /// phone's clock looks wrong (this also covers trials).
   static bool get salesBlocked => needsOnlineCheck || clockLooksWrong;
+
+  // =================== Signed Certificate ===================
+
+  static const _certKey = 'license_cert';
+
+  /// Checks the stored license certificate on start-up and makes the saved
+  /// plan, expiry and shop name match it. A missing or altered certificate
+  /// (for example, storage edited by hand to say "lifetime") turns the
+  /// license off on this phone. Works offline.
+  static Future<void> loadCertificate() async {
+    if (!isActivated) return;
+    final cert = await LicenseCertificate.verify(_box.get(_certKey));
+    if (cert == null || cert.key != licenseKey) {
+      await deactivate(
+        reason: 'Please activate your license again.',
+        unregister: false,
+      );
+      return;
+    }
+    if (storedPlan != cert.plan) await _box.put('license_plan', cert.plan);
+    if (cert.shopName.isNotEmpty && shopName != cert.shopName) {
+      await _box.put('license_shopName', cert.shopName);
+    }
+    final exp = cert.expiresAt;
+    if (exp == null) {
+      await _box.delete('license_expiresAt');
+    } else if (expiresAt != exp) {
+      await _box.put('license_expiresAt', exp.toIso8601String());
+    }
+  }
 
   // =================== Activation Status ===================
 
@@ -419,6 +451,12 @@ class LicenseService {
       // Clear pending flag if it was set
       await _box.delete('trial_registrationPending');
     } catch (e) {
+      if (e is FirebaseException && e.code == 'permission-denied') {
+        // The record already exists (the rules only allow creating it), so
+        // this phone is registered. Nothing left to retry.
+        await _box.delete('trial_registrationPending');
+        return;
+      }
       debugPrint('⚠️ Failed to register trial device in Firestore: $e');
       // Mark for retry on next online connection
       await _box.put('trial_registrationPending', true);
@@ -462,39 +500,6 @@ class LicenseService {
     } catch (e) {
       debugPrint('⚠️ Failed to get device model: $e');
       return 'unknown';
-    }
-  }
-
-  /// A trial started before the Android id change is recorded under the old
-  /// id. Record it under the new one too, so reinstalling the app can't start
-  /// a second trial. Runs once.
-  static Future<void> _migrateTrialRecord() async {
-    if (_box.get('trial_idMigrated', defaultValue: false) as bool) return;
-    final legacy = await _legacyDeviceId();
-    final current = await deviceId;
-    if (legacy == null || legacy == current) {
-      await _box.put('trial_idMigrated', true);
-      return;
-    }
-    try {
-      final col = FirebaseFirestore.instance.collection('trial_devices');
-      final doc = await col.doc(current).get(
-        const GetOptions(source: Source.server),
-      );
-      if (!doc.exists) {
-        await col.doc(current).set({
-          'trialStartedAt': trialStartDate != null
-              ? Timestamp.fromDate(trialStartDate!)
-              : FieldValue.serverTimestamp(),
-          'lastUsedAt': FieldValue.serverTimestamp(),
-          'deviceModel': await deviceLabel,
-          'trialDurationDays': trialDurationDays,
-          if (trialCustomerPhone.isNotEmpty) 'customerPhone': trialCustomerPhone,
-        });
-      }
-      await _box.put('trial_idMigrated', true);
-    } catch (e) {
-      debugPrint('⚠️ Trial record migration failed (will retry): $e');
     }
   }
 
@@ -789,16 +794,13 @@ class LicenseService {
   /// Known bad ANDROID_ID shared by many old (Android 2.2) phones.
   static const _brokenAndroidId = '9774d56d682e549c';
 
-  /// `android_<ANDROID_ID>`: unique per phone and kept across reinstalls.
+  /// `android_<ANDROID_ID>`: unique per phone and kept across reinstalls and
+  /// system updates (only a factory reset changes it).
   ///
-  /// Replaces the old id, which was built from `Build.ID` (the Android
-  /// *system build number*, not a per-phone id) plus brand and model. That
-  /// was the same on every phone of one model and Android version, so a
-  /// second shop with a popular phone was refused a free trial, and it
-  /// changed after a system update, which logged paying customers out.
-  /// Phones registered with the old id are moved over on their next check
-  /// (see [_legacyDeviceId]).
-  static Future<String> _androidDeviceId(DeviceInfoPlugin info) async {
+  /// Not `Build.ID`: despite its name that is the Android *system build
+  /// number*, shared by every phone of one model and Android version, and it
+  /// changes after a system update.
+  static Future<String> _androidDeviceId() async {
     try {
       final raw = await _deviceChannel.invokeMethod<String>('getAndroidId');
       final id = raw?.trim() ?? '';
@@ -813,20 +815,7 @@ class LicenseService {
     // can't make this phone look new.
     final saved = _box.get(_androidIdKey) as String?;
     if (saved != null && saved.isNotEmpty) return 'android_$saved';
-    _deviceIdCacheable = false;
-    return (await _legacyDeviceId(info))!;
-  }
-
-  /// The id this phone used before [_androidDeviceId] (Android only), so a
-  /// license or trial registered with it can be moved to the new id.
-  static Future<String?> _legacyDeviceId([DeviceInfoPlugin? info]) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
-    try {
-      final android = await (info ?? DeviceInfoPlugin()).androidInfo;
-      return 'android_${android.id}_${android.brand}_${android.model}';
-    } catch (_) {
-      return null;
-    }
+    return _fallbackDeviceId();
   }
 
   static Future<String> _computeDeviceId() async {
@@ -848,7 +837,7 @@ class LicenseService {
     final deviceInfo = DeviceInfoPlugin();
     try {
       if (defaultTargetPlatform == TargetPlatform.android) {
-        return _androidDeviceId(deviceInfo);
+        return _androidDeviceId();
       } else if (defaultTargetPlatform == TargetPlatform.iOS) {
         return _iosDeviceId(deviceInfo);
       } else if (defaultTargetPlatform == TargetPlatform.macOS) {
@@ -893,7 +882,6 @@ class LicenseService {
       await noteClock();
       final serverNow = await _syncServerClock();
       final currentDeviceId = await deviceId;
-      final legacyId = await _legacyDeviceId();
       final label = await deviceLabel;
       final ref = FirebaseFirestore.instance
           .collection('licenses')
@@ -921,7 +909,18 @@ class LicenseService {
               );
             }
 
-            final expiresAt = parseExpiry(data['expiresAt']);
+            // The terms come from the seller's signed certificate, never
+            // from the document's plain fields.
+            final cert = await LicenseCertificate.verify(data['cert']);
+            if (cert == null || cert.key != normalized) {
+              return LicenseResult(
+                success: false,
+                message:
+                    "This license key isn't ready yet. Contact support.",
+              );
+            }
+
+            final expiresAt = cert.expiresAt;
             if (expiresAt != null && expiresAt.isBefore(trustedNow)) {
               return LicenseResult(
                 success: false,
@@ -930,29 +929,14 @@ class LicenseService {
               );
             }
 
-            final shopName = data['shopName'] as String? ?? 'My Shop';
-            final plan = data['plan'] as String? ?? 'lifetime';
-            final maxDevices = _maxDevicesOf(data);
+            final shopName = cert.shopName.isEmpty ? 'My Shop' : cert.shopName;
+            final plan = cert.plan;
+            final maxDevices = cert.maxDevices;
             final devices = _readDevices(data);
             final now = serverNow ?? trustedNow;
 
             final existing = _findDevice(devices, currentDeviceId);
-            final legacy =
-                existing == null &&
-                    legacyId != null &&
-                    legacyId != currentDeviceId
-                ? _findDevice(devices, legacyId)
-                : null;
-            if (legacy != null) {
-              // This phone, registered under its old id: move it over
-              // instead of taking another slot.
-              devices[devices.indexOf(legacy)] = _Device(
-                id: currentDeviceId,
-                addedAt: legacy.addedAt,
-                lastUsed: now,
-                label: legacy.label ?? label,
-              );
-            } else if (existing == null) {
+            if (existing == null) {
               if (devices.length >= maxDevices) {
                 return LicenseResult(
                   success: false,
@@ -977,7 +961,6 @@ class LicenseService {
               existing.label ??= label;
             }
 
-            // Writing the clean `devices` shape also migrates a legacy doc.
             tx.update(ref, _devicesUpdateFields(devices));
 
             return LicenseResult(
@@ -986,6 +969,7 @@ class LicenseService {
               shopName: shopName,
               plan: plan,
               expiresAt: expiresAt,
+              certificate: cert.raw,
             );
           });
 
@@ -996,6 +980,7 @@ class LicenseService {
           plan: result.plan ?? 'lifetime',
           expiresAt: result.expiresAt,
           verifiedAt: serverNow,
+          certificate: result.certificate!,
         );
       }
       return result;
@@ -1035,7 +1020,6 @@ class LicenseService {
     if (!doc.exists) throw StateError('License not found');
     final data = doc.data() ?? const <String, dynamic>{};
     final me = await deviceId;
-    final legacy = await _legacyDeviceId();
     final devices = _readDevices(data)
         .map(
           (d) => LicenseDevice(
@@ -1043,7 +1027,7 @@ class LicenseService {
             name: d.label ?? LicenseDevice.nameFromId(d.id),
             addedAt: d.addedAt,
             lastUsed: d.lastUsed,
-            isThisPhone: d.id == me || d.id == legacy,
+            isThisPhone: d.id == me,
           ),
         )
         .toList()
@@ -1079,12 +1063,7 @@ class LicenseService {
   /// devices: re-reads inside a transaction so a phone another device just
   /// added or removed isn't overwritten. Does nothing if this device was
   /// removed in the meantime.
-  static Future<void> _touchDevice(
-    String key,
-    String id,
-    DateTime now, {
-    String? replaceId,
-  }) async {
+  static Future<void> _touchDevice(String key, String id, DateTime now) async {
     final label = await deviceLabel;
     final ref = FirebaseFirestore.instance.collection('licenses').doc(key);
     await FirebaseFirestore.instance.runTransaction<void>((tx) async {
@@ -1093,20 +1072,9 @@ class LicenseService {
       final data = doc.data() ?? const <String, dynamic>{};
       final devices = _readDevices(data);
       final device = _findDevice(devices, id);
-      if (device != null) {
-        device.lastUsed = now;
-        device.label ??= label;
-      } else {
-        // Move this phone from its old id to the new one, keeping its slot.
-        final old = replaceId == null ? null : _findDevice(devices, replaceId);
-        if (old == null) return;
-        devices[devices.indexOf(old)] = _Device(
-          id: id,
-          addedAt: old.addedAt,
-          lastUsed: now,
-          label: old.label ?? label,
-        );
-      }
+      if (device == null) return;
+      device.lastUsed = now;
+      device.label ??= label;
       tx.update(ref, _devicesUpdateFields(devices));
     });
   }
@@ -1115,7 +1083,6 @@ class LicenseService {
   static Future<bool> verifyActiveLicense() async {
     await noteClock();
     final serverNow = await _syncServerClock();
-    if (!isActivated && hasUsedTrial) await _migrateTrialRecord();
     // Check trial status first
     if (isTrialActive && !isActivated) {
       // Check if trial just expired
@@ -1170,8 +1137,19 @@ class LicenseService {
         return false;
       }
 
+      // The terms come from the seller's signed certificate. A missing or
+      // tampered one means the license has to be issued again.
+      final cert = await LicenseCertificate.verify(data['cert']);
+      if (cert == null || cert.key != key) {
+        await deactivate(
+          reason:
+              'This license needs to be issued again. Contact support to fix it.',
+        );
+        return false;
+      }
+
       // Check expiry
-      final serverExpiry = parseExpiry(data['expiresAt']);
+      final serverExpiry = cert.expiresAt;
       if (serverExpiry != null && serverExpiry.isBefore(trustedNow)) {
         await deactivate(
           reason:
@@ -1184,16 +1162,7 @@ class LicenseService {
       final devices = _readDevices(data);
       final currentDeviceId = await deviceId;
       final currentDevice = _findDevice(devices, currentDeviceId);
-      String? migrateFrom;
       if (currentDevice == null) {
-        final legacy = await _legacyDeviceId();
-        if (legacy != null &&
-            legacy != currentDeviceId &&
-            _findDevice(devices, legacy) != null) {
-          migrateFrom = legacy;
-        }
-      }
-      if (currentDevice == null && migrateFrom == null) {
         // Device was removed from Firestore — deactivate
         await deactivate(
           reason:
@@ -1209,15 +1178,17 @@ class LicenseService {
       // renaming the shop, or switching a plan — never reached the app: it
       // kept showing the expiry it was activated with, however often it was
       // restarted.
-      final serverPlan = data['plan'] as String? ?? storedPlan;
+      if (_box.get(_certKey) != cert.raw) {
+        await _box.put(_certKey, cert.raw);
+      }
+
+      final serverPlan = cert.plan;
       if (serverPlan != storedPlan) {
         await _box.put('license_plan', serverPlan);
       }
 
-      final serverShop = data['shopName'] as String?;
-      if (serverShop != null &&
-          serverShop.isNotEmpty &&
-          serverShop != shopName) {
+      final serverShop = cert.shopName;
+      if (serverShop.isNotEmpty && serverShop != shopName) {
         await _box.put('license_shopName', serverShop);
       }
 
@@ -1238,13 +1209,8 @@ class LicenseService {
         (serverNow ?? DateTime.now()).toIso8601String(),
       );
 
-      // Record this device's activity. Also migrates a legacy doc.
-      await _touchDevice(
-        key,
-        currentDeviceId,
-        serverNow ?? trustedNow,
-        replaceId: migrateFrom,
-      );
+      // Record this device's activity.
+      await _touchDevice(key, currentDeviceId, serverNow ?? trustedNow);
 
       // Screens showing the expiry read this inside an Obx, so a renewal
       // appears as soon as verification finishes.
@@ -1271,7 +1237,9 @@ class LicenseService {
     String plan = 'lifetime',
     DateTime? expiresAt,
     DateTime? verifiedAt,
+    required String certificate,
   }) async {
+    await _box.put(_certKey, certificate);
     await _box.put('license_activated', true);
     await _box.put('license_key', key);
     await _box.put('license_shopName', shopName);
@@ -1293,21 +1261,25 @@ class LicenseService {
 
     // Remove this device from trial_devices Firestore
     // (it's now tracked in the license's `devices` list)
-    await _removeTrialDeviceRecord();
+    await _markTrialUpgraded();
 
     _notifyChanged();
   }
 
   /// Deactivate this device (local wipe).
   /// [reason] is saved so the activation screen can show why.
-  static Future<void> deactivate({String reason = ''}) async {
+  static Future<void> deactivate({
+    String reason = '',
+    bool unregister = true,
+  }) async {
     // Save reason BEFORE wiping other fields
     if (reason.isNotEmpty) {
       await _box.put('license_deactivationReason', reason);
     }
 
     // Try to unregister this device from Firestore
-    await _unregisterDevice();
+    if (unregister) await _unregisterDevice();
+    await _box.delete(_certKey);
 
     await _box.delete('license_activated');
     await _box.delete('license_key');
@@ -1333,21 +1305,18 @@ class LicenseService {
     _notifyChanged();
   }
 
-  /// Remove this device from Firestore trial_devices collection.
-  /// Called when a license is activated — the device is now tracked
-  /// in the license's `devices` list, not under trial_devices.
-  static Future<void> _removeTrialDeviceRecord() async {
+  /// Marks this device's trial record as upgraded to a paid license, so the
+  /// admin panel can show which trials bought. (The app may not delete
+  /// trial records: that would let a phone start another trial.)
+  static Future<void> _markTrialUpgraded() async {
     try {
       final currentDeviceId = await deviceId;
       await FirebaseFirestore.instance
           .collection('trial_devices')
           .doc(currentDeviceId)
-          .delete();
-      debugPrint(
-        '✅ Removed device from trial_devices (upgraded to paid license)',
-      );
+          .update({'upgradedAt': FieldValue.serverTimestamp()});
     } catch (e) {
-      debugPrint('⚠️ Failed to remove trial device record: $e');
+      debugPrint('⚠️ Failed to mark trial as upgraded: $e');
     }
   }
 
@@ -1362,50 +1331,25 @@ class LicenseService {
     }
   }
 
-  /// Read a license's registered devices, normalizing both the current shape
-  /// (a `devices` array of objects) and the legacy shape (a `registeredDevices`
-  /// array of strings plus a `deviceLastUsed` map) into a single list.
-  ///
-  /// This is what keeps pre-migration licenses working: the app reads an old
-  /// doc fine, and the next time that doc is written it is stored in the clean
-  /// `devices` shape (see `_devicesUpdateFields`), so legacy data migrates
-  /// itself on use.
+  /// A license's registered devices (the `devices` array).
   static List<_Device> _readDevices(Map<String, dynamic> data) {
     final devices = <_Device>[];
     final seen = <String>{};
-
-    final current = data['devices'];
-    if (current is List) {
-      for (final entry in current) {
-        if (entry is! Map) continue;
-        final id = entry['id'] as String? ?? '';
-        if (id.isEmpty || !seen.add(id)) continue;
-        devices.add(
-          _Device(
-            id: id,
-            addedAt: _asDate(entry['addedAt']),
-            lastUsed: _asDate(entry['lastUsed']),
-            label: entry['label'] as String?,
-          ),
-        );
-      }
-    } else if (data['registeredDevices'] is List) {
-      // Legacy docs that haven't been migrated yet: a `registeredDevices`
-      // array of strings plus a `deviceLastUsed` map.
-      final lastUsed = data['deviceLastUsed'];
-      for (final entry in data['registeredDevices'] as List) {
-        if (entry is! String || entry.isEmpty || !seen.add(entry)) continue;
-        devices.add(
-          _Device(
-            id: entry,
-            lastUsed: (lastUsed is Map && lastUsed[entry] is Timestamp)
-                ? (lastUsed[entry] as Timestamp).toDate()
-                : null,
-          ),
-        );
-      }
+    final list = data['devices'];
+    if (list is! List) return devices;
+    for (final entry in list) {
+      if (entry is! Map) continue;
+      final id = entry['id'] as String? ?? '';
+      if (id.isEmpty || !seen.add(id)) continue;
+      devices.add(
+        _Device(
+          id: id,
+          addedAt: _asDate(entry['addedAt']),
+          lastUsed: _asDate(entry['lastUsed']),
+          label: entry['label'] as String?,
+        ),
+      );
     }
-
     return devices;
   }
 
@@ -1420,17 +1364,10 @@ class LicenseService {
     return null;
   }
 
-  /// Firestore update fields for a license's device list: the clean
-  /// `devices` array, plus deletion of the legacy `registeredDevices` /
-  /// `deviceLastUsed` fields so a doc is fully migrated in a single write.
-  /// Deleting a field that is already absent is a no-op, so this is safe on
-  /// every write and removes a device's data atomically with the device.
+  /// Firestore update for a license's device list. The rules let the app
+  /// change only this field, and never past the license's `maxDevices`.
   static Map<String, dynamic> _devicesUpdateFields(List<_Device> devices) {
-    return {
-      'devices': devices.map((device) => device.toFirestore()).toList(),
-      'registeredDevices': FieldValue.delete(),
-      'deviceLastUsed': FieldValue.delete(),
-    };
+    return {'devices': devices.map((device) => device.toFirestore()).toList()};
   }
 
   // =================== Plan Helpers ===================
@@ -1524,8 +1461,7 @@ class LicenseService {
 
 /// A single registered device on a license, in its stored (Firestore) form.
 ///
-/// Replaces the old pair of a `registeredDevices` string array and a
-/// `deviceLastUsed` map: each device now carries its own `addedAt` /
+/// Each device carries its own `addedAt` /
 /// `lastUsed` / `label`, so removing a device removes all of its data in one
 /// step and the two pieces of information can never drift out of sync.
 class _Device {
@@ -1560,6 +1496,9 @@ class LicenseResult {
   final bool deviceLimitReached;
   final int? maxDevices;
 
+  /// The signed certificate, on success.
+  final String? certificate;
+
   LicenseResult({
     required this.success,
     required this.message,
@@ -1568,6 +1507,7 @@ class LicenseResult {
     this.expiresAt,
     this.deviceLimitReached = false,
     this.maxDevices,
+    this.certificate,
   });
 }
 
@@ -1587,14 +1527,9 @@ class LicenseDevice {
   final DateTime? lastUsed;
   final bool isThisPhone;
 
-  /// Best guess at a name for devices registered before labels were saved.
-  /// Android ids end in `_<brand>_<model>`.
+  /// Fallback name for a device saved without a model name.
   static String nameFromId(String id) {
-    if (id.startsWith('android_')) {
-      final parts = id.split('_');
-      if (parts.length >= 4) return parts.sublist(2).join(' ');
-      return 'Android phone';
-    }
+    if (id.startsWith('android_')) return 'Android phone';
     if (id.startsWith('ios_')) return 'iPhone or iPad';
     if (id.startsWith('web_')) return 'Web browser';
     if (id.startsWith('macos_')) return 'Mac';

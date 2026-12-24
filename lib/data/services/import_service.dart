@@ -347,6 +347,7 @@ class ImportService {
       'license_pinHash',
       'license_pinEnabled',
       'license_deactivationReason',
+      'license_cert',
       'trial_startDate',
       'trial_expired',
       'trial_customerPhone',
@@ -357,6 +358,9 @@ class ImportService {
       'autoBackup_maxBackups',
       'autoBackup_keepLast',
       'web_deviceId', // Preserve web browser fingerprint across imports
+      // A restore must not make this phone look like a new device.
+      'device_androidId',
+      'local_deviceId',
       // Keep the Google Drive connection intact across a restore,
       // otherwise the account tile shows an empty name/photo/email.
       'driveBackup_enabled',

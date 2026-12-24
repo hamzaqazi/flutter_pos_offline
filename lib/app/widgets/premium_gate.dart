@@ -3,6 +3,7 @@ import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
+import 'package:ad_shop_pos/modules/settings/license_key_sheet.dart';
 
 /// A widget that gates premium features behind the license check.
 ///
@@ -304,7 +305,7 @@ class _UpgradeSheetState extends State<_UpgradeSheet> {
       _error = null;
     });
 
-    final result = await LicenseService.validateLicense(key);
+    final result = await activateLicenseKey(context, key);
 
     if (!mounted) return;
 
@@ -375,7 +376,7 @@ class _UpgradeSheetState extends State<_UpgradeSheet> {
               Expanded(
                 child: _PlanCard(
                   title: 'Monthly',
-                  price: 'Rs 500',
+                  price: 'Rs 499',
                   period: '/month',
                   onTap: () => _openWhatsApp('Monthly'),
                 ),
@@ -384,9 +385,9 @@ class _UpgradeSheetState extends State<_UpgradeSheet> {
               Expanded(
                 child: _PlanCard(
                   title: 'Yearly',
-                  price: 'Rs 4,000',
+                  price: 'Rs 4,999',
                   period: '/year',
-                  badge: '33% off',
+                  badge: '17% off',
                   onTap: () => _openWhatsApp('Yearly'),
                 ),
               ),
@@ -395,7 +396,7 @@ class _UpgradeSheetState extends State<_UpgradeSheet> {
           const SizedBox(height: AppSpacing.sm),
           _PlanCard(
             title: 'Lifetime',
-            price: 'Rs 10,000',
+            price: 'Rs 14,999',
             period: ' one-time',
             badge: 'Best value',
             highlighted: true,

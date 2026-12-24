@@ -36,6 +36,8 @@ void main() async {
   await Hive.openBox('settings');
   await LicenseService.migratePinStorage();
   await LicenseService.noteClock();
+  // Check the signed license before anything reads the plan.
+  await LicenseService.loadCertificate();
   // Main color picked in More → App color (before any theme is built).
   AppAccent.loadSaved();
   await Hive.openBox('expenses');

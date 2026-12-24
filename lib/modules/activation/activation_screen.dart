@@ -1,7 +1,7 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
-import 'package:ad_shop_pos/modules/settings/license_devices.dart';
+import 'package:ad_shop_pos/modules/settings/license_key_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -67,26 +67,13 @@ class _ActivationScreenState extends State<ActivationScreen> {
       _error = null;
     });
 
-    final result = await LicenseService.validateLicense(key);
+    // Offers to free a place when the key is on too many phones.
+    final result = await activateLicenseKey(context, key);
     if (!mounted) return;
     setState(() => _loading = false);
 
     if (result.success) {
-      LicenseService.clearDeactivationReason();
       Get.offAllNamed('/pin-setup');
-    } else if (result.deviceLimitReached) {
-      // Let the owner free a place on the spot, then try again.
-      final removed = await showDeviceLimitSheet(
-        context,
-        licenseKey: key,
-        maxDevices: result.maxDevices,
-      );
-      if (!mounted) return;
-      if (removed) {
-        await _activate();
-      } else {
-        setState(() => _error = result.message);
-      }
     } else {
       setState(() => _error = result.message);
     }
@@ -283,7 +270,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                     textCapitalization: TextCapitalization.characters,
                     autocorrect: false,
                     enableSuggestions: false,
-                    inputFormatters: [_LicenseKeyFormatter()],
+                    inputFormatters: [LicenseKeyFormatter()],
                     textInputAction: TextInputAction.done,
                     style: text.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
@@ -478,27 +465,6 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
 /// Upper-cases the key and adds a dash every 4 characters:
 /// "cnpok7zm2xn4" → "CNPO-K7ZM-2XN4". Pasted keys with dashes keep working.
-class _LicenseKeyFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    var raw = newValue.text.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
-    if (raw.length > 24) raw = raw.substring(0, 24);
-    final buf = StringBuffer();
-    for (var i = 0; i < raw.length; i++) {
-      if (i > 0 && i % 4 == 0) buf.write('-');
-      buf.write(raw[i]);
-    }
-    final out = buf.toString();
-    return TextEditingValue(
-      text: out,
-      selection: TextSelection.collapsed(offset: out.length),
-    );
-  }
-}
-
 class _GroupLabel extends StatelessWidget {
   const _GroupLabel(this.text);
 

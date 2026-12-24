@@ -17,6 +17,7 @@ import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/scanner/barcode_scanner_page.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
+import 'package:ad_shop_pos/modules/settings/license_key_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -868,7 +869,7 @@ class _TrialUpgradeSheetState extends State<_TrialUpgradeSheet> {
     if (key.isEmpty) return;
 
     setState(() => _loading = true);
-    final result = await LicenseService.validateLicense(key);
+    final result = await activateLicenseKey(context, key);
 
     if (!mounted) return;
     setState(() => _loading = false);
