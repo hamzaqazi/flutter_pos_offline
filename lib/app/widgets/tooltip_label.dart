@@ -92,7 +92,7 @@ class FinancialTooltips {
       'Number of sales transactions completed today.';
 
   static const String todayRevenue =
-      'Money received from sales completed today, less any refunds recorded today.';
+      'Money from sales completed today, less refunds paid today (including refunds of earlier sales), so it can go below zero.';
 
   static const String todayProfit =
       'Profit from sales completed today, after the margin handed back on refunds and before expenses.';

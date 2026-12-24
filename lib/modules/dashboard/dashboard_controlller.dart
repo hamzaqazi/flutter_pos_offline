@@ -26,7 +26,10 @@ class DashboardController extends GetxController {
 
   // Today's stats
   RxInt todaySales = 0.obs;
-  RxDouble todayRevenue = 0.0.obs;
+  RxDouble todayRevenue = 0.0.obs; // Sales minus refunds paid today
+  RxDouble todayGrossSales = 0.0.obs;
+  RxDouble todayRefunds = 0.0.obs; // Paid back today, for sales of any day
+  RxInt todayReturnCount = 0.obs;
   RxDouble todayGrossProfit = 0.0.obs;
   RxDouble todayProfit = 0.0.obs; // After returns
   RxDouble todayExpenses = 0.0.obs;
@@ -104,14 +107,23 @@ class DashboardController extends GetxController {
       0,
       (sum, s) => sum + s.total,
     );
-    final todayRefundAmount = returnsController.returns
+    final todayReturns = returnsController.returns
         .where(
           (r) =>
               r.date.year == now.year &&
               r.date.month == now.month &&
               r.date.day == now.day,
         )
-        .fold<double>(0, (sum, r) => sum + r.refundAmount);
+        .toList();
+    final todayRefundAmount = todayReturns.fold<double>(
+      0,
+      (sum, r) => sum + r.refundAmount,
+    );
+    todayGrossSales.value = todayGrossRevenue;
+    todayRefunds.value = todayRefundAmount;
+    todayReturnCount.value = todayReturns.length;
+    // Refunds count on the day the money goes back, like the till, so a
+    // day with returns of older sales and few new sales can be negative.
     todayRevenue.value = todayGrossRevenue - todayRefundAmount;
     todayGrossProfit.value = todaySalesList.fold<double>(
       0,

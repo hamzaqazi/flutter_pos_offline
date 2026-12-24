@@ -244,6 +244,7 @@ class DashboardPage extends GetView<DashboardController> {
   Widget _buildToday(ThemeData theme, ColorScheme cs) {
     final sales = controller.todaySales.value;
     final revenue = controller.todayRevenue.value;
+    final refunds = controller.todayRefunds.value;
     final profit = controller.todayProfit.value;
     final expenses = controller.todayExpenses.value;
     final net = profit - expenses;
@@ -306,6 +307,17 @@ class DashboardPage extends GetView<DashboardController> {
                     ),
                   ),
                 ),
+                // With refunds today, show where the figure comes from:
+                // refunds of earlier sales can take it below zero.
+                if (refunds > 0)
+                  Text(
+                    'Sales ${Formatters.currency(controller.todayGrossSales.value)}'
+                    ' · Refunds −${Formatters.currency(refunds)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontFeatures: AppText.tabular,
+                    ),
+                  ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
