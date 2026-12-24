@@ -58,13 +58,13 @@ class DefaultFirebaseOptions {
   );
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyD057Z0e7AjMz37b3RmYxvi-98axJNSiSo',
-    appId: '1:21334425002:ios:4127badf8b70b01f3d7fd3',
+    appId: '1:21334425002:ios:d08069ddc5dca0613d7fd3',
     messagingSenderId: '21334425002',
     projectId: 'my-portfolio-78ae4',
     storageBucket: 'my-portfolio-78ae4.firebasestorage.app',
-    androidClientId: '21334425002-sel00dimb9ck4l1le99v7oh9nok527j0.apps.googleusercontent.com',
-    iosClientId: '21334425002-gqjv2hsv0kabsjaoqctdo1ecdbpbeemk.apps.googleusercontent.com',
-    iosBundleId: 'com.example.adShopPos',
+    androidClientId: '21334425002-46hnjj2vgg34kmadu46725p2frv6gnn2.apps.googleusercontent.com',
+    iosClientId: '21334425002-klreb6ven4hmr3i7r02ptnd8lhmhqj8b.apps.googleusercontent.com',
+    iosBundleId: 'com.codynest.pos',
   );
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyD057Z0e7AjMz37b3RmYxvi-98axJNSiSo',
