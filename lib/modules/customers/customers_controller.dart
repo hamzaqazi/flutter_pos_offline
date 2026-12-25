@@ -51,6 +51,13 @@ class CustomersController extends GetxController {
     }
   }
 
+  /// Notes that [customerId] was just sent their points on WhatsApp.
+  void markPointsMessaged(String customerId) {
+    final c = findById(customerId);
+    if (c == null) return;
+    updateCustomer(c.copyWith(pointsMessagedAt: DateTime.now()));
+  }
+
   /// Deletes a customer. Refused (returns false) while they still owe
   /// money, so a balance can't silently disappear.
   bool deleteCustomer(String id) {

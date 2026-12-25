@@ -7,6 +7,10 @@ class CustomerModel {
   final String address;
   final DateTime createdAt;
 
+  /// When they were last sent their loyalty points on WhatsApp, so the shop
+  /// doesn't message the same person too often.
+  final DateTime? pointsMessagedAt;
+
   CustomerModel({
     required this.id,
     required this.name,
@@ -14,6 +18,7 @@ class CustomerModel {
     this.email = '',
     this.address = '',
     DateTime? createdAt,
+    this.pointsMessagedAt,
   }) : createdAt = createdAt ?? DateTime.now();
 
   bool get hasPhone => phone.isNotEmpty;
@@ -27,6 +32,7 @@ class CustomerModel {
     String? email,
     String? address,
     DateTime? createdAt,
+    DateTime? pointsMessagedAt,
   }) {
     return CustomerModel(
       id: id ?? this.id,
@@ -35,6 +41,7 @@ class CustomerModel {
       email: email ?? this.email,
       address: address ?? this.address,
       createdAt: createdAt ?? this.createdAt,
+      pointsMessagedAt: pointsMessagedAt ?? this.pointsMessagedAt,
     );
   }
 
@@ -46,6 +53,7 @@ class CustomerModel {
       'email': email,
       'address': address,
       'createdAt': createdAt.toIso8601String(),
+      'pointsMessagedAt': pointsMessagedAt?.toIso8601String(),
     };
   }
 
@@ -57,6 +65,7 @@ class CustomerModel {
       email: map['email'] ?? '',
       address: map['address'] ?? '',
       createdAt: DateTime.tryParse(map['createdAt'] ?? '') ?? DateTime.now(),
+      pointsMessagedAt: DateTime.tryParse(map['pointsMessagedAt'] ?? ''),
     );
   }
 }

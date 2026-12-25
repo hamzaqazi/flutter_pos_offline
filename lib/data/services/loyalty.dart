@@ -178,6 +178,59 @@ class Loyalty {
     return PointsBalance(earned: earned, used: used, history: history);
   }
 
+  /// The WhatsApp message inviting [name] back to use their [available]
+  /// points at [shopName]. With enough to use, it says what they are worth;
+  /// short of the minimum, it says how close they are.
+  static String pointsMessage({
+    required String name,
+    required int available,
+    required ShopSettingsModel settings,
+    required String Function(num) money,
+  }) {
+    final shop = settings.shopName.trim().isEmpty
+        ? 'our shop'
+        : settings.shopName.trim();
+    final hello = name.trim().isEmpty
+        ? 'Assalam o Alaikum'
+        : 'Assalam o Alaikum ${name.trim()}';
+    final pts = available == 1 ? '1 point' : '$available points';
+    final contact = settings.phone.trim().isEmpty
+        ? ''
+        : ' Call or WhatsApp us on ${settings.phone.trim()}.';
+    final min = settings.loyaltyMinRedeem;
+
+    if (available >= min) {
+      return '$hello, you have $pts at $shop, worth '
+          '${money(valueOf(available, settings))} off your next purchase. '
+          'Come in and use them anytime.$contact '
+          'Thank you for shopping with us!';
+    }
+    final toGo = min - available;
+    final spend = toGo * settings.loyaltySpendPerPoint;
+    return '$hello, you have $pts at $shop. Just $toGo more and you can '
+        'take ${money(valueOf(min, settings))} off a purchase. Spend '
+        '${money(spend)} more to get there.$contact '
+        'Thank you for shopping with us!';
+  }
+
+  /// "today", "yesterday", "3 days ago" or "on 2 Dec 2026", for when the
+  /// last points message went out.
+  static String sentAgo(
+    DateTime sent,
+    DateTime now,
+    String Function(DateTime) date,
+  ) {
+    final days = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime(sent.year, sent.month, sent.day)).inDays;
+    if (days <= 0) return 'today';
+    if (days == 1) return 'yesterday';
+    if (days < 30) return '$days days ago';
+    return 'on ${date(sent)}';
+  }
+
   /// "1 point for every Rs 100 · 1 point = Rs 1", for settings and help.
   static String describe(ShopSettingsModel s, String Function(num) money) =>
       '1 point for every ${money(s.loyaltySpendPerPoint)} spent · '

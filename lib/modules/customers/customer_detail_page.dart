@@ -155,6 +155,8 @@ class CustomerDetailPage extends StatelessWidget {
             if (showPoints) ...[
               _SectionLabel('Loyalty points'),
               PointsSection(
+                customer: customer,
+                canSend: LicenseService.isPremium,
                 points: points,
                 settings: settings,
                 salesById: {for (final s in sales) s.id: s},

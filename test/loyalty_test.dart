@@ -1,4 +1,5 @@
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
+import 'package:ad_shop_pos/data/models/customer_model.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
@@ -312,6 +313,75 @@ void main() {
       expect(top.first.quantity, 3);
       expect(top.first.times, 2);
       expect(top.first.lastBought, s2.date);
+    });
+  });
+
+  group('points message', () {
+    String money(num v) => 'Rs ${v.toStringAsFixed(0)}';
+    final shop = settings.copyWith(shopName: 'My Shop', phone: '0300-1112223');
+
+    test('enough to use: what they are worth', () {
+      final m = Loyalty.pointsMessage(
+        name: 'Ayesha',
+        available: 340,
+        settings: shop,
+        money: money,
+      );
+      expect(
+        m,
+        'Assalam o Alaikum Ayesha, you have 340 points at My Shop, worth '
+        'Rs 340 off your next purchase. Come in and use them anytime. Call '
+        'or WhatsApp us on 0300-1112223. Thank you for shopping with us!',
+      );
+    });
+
+    test('short of the minimum: how close they are', () {
+      final m = Loyalty.pointsMessage(
+        name: 'Ayesha',
+        available: 60,
+        settings: shop.copyWith(phone: ''),
+        money: money,
+      );
+      expect(
+        m,
+        'Assalam o Alaikum Ayesha, you have 60 points at My Shop. Just 40 '
+        'more and you can take Rs 100 off a purchase. Spend Rs 4000 more to '
+        'get there. Thank you for shopping with us!',
+      );
+    });
+
+    test('no shop name falls back to "our shop"', () {
+      final m = Loyalty.pointsMessage(
+        name: '',
+        available: 1,
+        settings: settings.copyWith(shopName: ' '),
+        money: money,
+      );
+      expect(m, startsWith('Assalam o Alaikum, you have 1 point at our shop.'));
+    });
+
+    test('last sent', () {
+      final now = DateTime(2026, 12, 26, 9);
+      String date(DateTime d) => '${d.day}/${d.month}';
+      expect(Loyalty.sentAgo(DateTime(2026, 12, 26, 1), now, date), 'today');
+      expect(
+        Loyalty.sentAgo(DateTime(2026, 12, 25, 23), now, date),
+        'yesterday',
+      );
+      expect(Loyalty.sentAgo(DateTime(2026, 12, 23), now, date), '3 days ago');
+      expect(Loyalty.sentAgo(DateTime(2026, 11, 2), now, date), 'on 2/11');
+    });
+
+    test('the last-sent date survives save, load and edit', () {
+      final c = CustomerModel(
+        id: 'c',
+        name: 'Ayesha',
+        pointsMessagedAt: DateTime(2026, 12, 20, 10),
+      );
+      final back = CustomerModel.fromMap(c.toMap());
+      expect(back.pointsMessagedAt, DateTime(2026, 12, 20, 10));
+      expect(back.copyWith(name: 'Ayesha K').pointsMessagedAt, isNotNull);
+      expect(CustomerModel.fromMap({'id': 'x'}).pointsMessagedAt, isNull);
     });
   });
 }

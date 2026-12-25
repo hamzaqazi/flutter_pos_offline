@@ -1,5 +1,8 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
+import 'package:ad_shop_pos/app/utils/launcher.dart';
+import 'package:ad_shop_pos/data/models/customer_model.dart';
+import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/models/shop_settings_model.dart';
 import 'package:ad_shop_pos/data/services/customer_history.dart';
@@ -83,11 +86,17 @@ class _MoreButton extends StatelessWidget {
 class PointsSection extends StatefulWidget {
   const PointsSection({
     super.key,
+    required this.customer,
     required this.points,
     required this.settings,
     required this.salesById,
+    this.canSend = true,
   });
 
+  final CustomerModel customer;
+
+  /// Loyalty is on and the plan includes it, so the points can be sent.
+  final bool canSend;
   final PointsBalance points;
   final ShopSettingsModel settings;
   final Map<String, SaleModel> salesById;
@@ -98,6 +107,45 @@ class PointsSection extends StatefulWidget {
 
 class _PointsSectionState extends State<PointsSection> {
   bool _all = false;
+
+  /// Opens WhatsApp with a message inviting the customer back to use their
+  /// points. Asks first when they were messaged in the last few days.
+  Future<void> _send(String number) async {
+    final c = widget.customer;
+    final last = c.pointsMessagedAt;
+    if (last != null && DateTime.now().difference(last).inDays < 3) {
+      final again = await Get.dialog<bool>(
+        AlertDialog(
+          title: const Text('Send again?'),
+          content: Text(
+            '${c.name} was sent their points '
+            '${Loyalty.sentAgo(last, DateTime.now(), Formatters.dateShort)}. '
+            'Too many messages can annoy a customer.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Get.back(result: false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Get.back(result: true),
+              child: const Text('Send'),
+            ),
+          ],
+        ),
+      );
+      if (again != true) return;
+    }
+    final message = Loyalty.pointsMessage(
+      name: c.name,
+      available: widget.points.available,
+      settings: widget.settings,
+      money: Formatters.currency,
+    );
+    if (await Launcher.openWhatsApp(number, message)) {
+      Get.find<CustomersController>().markPointsMessaged(c.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +167,10 @@ class _PointsSectionState extends State<PointsSection> {
       note = 'Can be used at checkout.';
     }
     final history = _all ? p.history : p.history.take(5).toList();
+    // WhatsApp number to send the points to, when there is something to send.
+    final sendTo = widget.canSend && s.loyaltyEnabled && available > 0
+        ? Launcher.whatsAppNumber(widget.customer.phone)
+        : '';
 
     return _Card(
       children: [
@@ -161,6 +213,30 @@ class _PointsSectionState extends State<PointsSection> {
                   color: cs.onSurfaceVariant,
                 ),
               ),
+              if (sendTo.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _send(sendTo),
+                    icon: const Icon(Icons.chat_outlined, size: 18),
+                    label: const Text('Send points on WhatsApp'),
+                  ),
+                ),
+                if (widget.customer.pointsMessagedAt != null)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.only(top: AppSpacing.xs),
+                    child: Text(
+                      'Last sent '
+                      '${Loyalty.sentAgo(widget.customer.pointsMessagedAt!, DateTime.now(), Formatters.dateShort)}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),
