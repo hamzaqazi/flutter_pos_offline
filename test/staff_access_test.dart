@@ -110,26 +110,6 @@ void main() {
     });
 
     test(
-      'unlocking again keeps the sign-in time; a new person resets it',
-      () async {
-        await LicenseService.setPin('1111');
-        staff.addStaff(member('cash', 'Cashier', '2222'));
-        expect(Access.signedInAt, isNull);
-
-        Access.signIn('cash');
-        final first = Access.signedInAt;
-        expect(first, isNotNull);
-
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-        Access.signIn('cash'); // same person unlocks again
-        expect(Access.signedInAt, first);
-
-        Access.signIn(Access.ownerId); // someone else takes over
-        expect(Access.signedInAt!.isAfter(first!), isTrue);
-      },
-    );
-
-    test(
       'managers approve, cashiers cannot, owner settings need the owner',
       () async {
         await LicenseService.setPin('1111');

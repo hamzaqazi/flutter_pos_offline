@@ -12,6 +12,10 @@ class ReturnModel {
   /// instead of being paid back in cash. 0 for a plain cash refund.
   final double creditApplied;
   final String reason; // optional reason for the return
+
+  /// Who gave the refund ('' for the owner), so a shift's drawer count knows
+  /// the cash that went out.
+  final String cashierId;
   final DateTime date;
 
   ReturnModel({
@@ -22,6 +26,7 @@ class ReturnModel {
     required this.refundProfit,
     this.creditApplied = 0,
     this.reason = '',
+    this.cashierId = '',
     required this.date,
   });
 
@@ -37,6 +42,7 @@ class ReturnModel {
       'refundProfit': refundProfit,
       'creditApplied': creditApplied,
       'reason': reason,
+      'cashierId': cashierId,
       'date': date.toIso8601String(),
     };
   }
@@ -51,6 +57,7 @@ class ReturnModel {
       refundProfit: (data['refundProfit'] ?? 0).toDouble(),
       creditApplied: (data['creditApplied'] ?? 0).toDouble(),
       reason: data['reason'] ?? '',
+      cashierId: data['cashierId'] ?? '',
       date: DateTime.tryParse(data['date'] ?? '') ?? DateTime.now(),
     );
   }

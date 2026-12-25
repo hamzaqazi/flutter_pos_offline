@@ -1,7 +1,15 @@
 import 'package:ad_shop_pos/modules/returns/returns_controller.dart';
 import 'package:get/get.dart';
 
+import '../../data/models/credit_payment_model.dart';
 import '../../data/models/product_model.dart';
+import '../../data/models/shift_model.dart';
+import '../../data/services/staff_report.dart';
+import '../staff/shifts_controller.dart';
+import '../staff/staff_controller.dart';
+import '../customers/customers_controller.dart';
+import '../../data/services/day_range.dart';
+import '../../data/services/settings_service.dart';
 import '../../data/models/return_model.dart';
 import '../../data/models/sale_model.dart';
 import '../../data/services/shop_report_pdf_service.dart';
@@ -56,7 +64,8 @@ class ReportsController extends GetxController {
     final now = DateTime.now();
     final lastMonth = DateTime(now.year, now.month - 1);
     startDate.value = DateTime(lastMonth.year, lastMonth.month, 1);
-    endDate.value = DateTime(now.year, now.month, 0, 23, 59, 59);
+    // The last day of last month; the filter takes that whole day.
+    endDate.value = DateTime(now.year, now.month, 0);
     selectedRange.value = ReportsRange.lastMonth;
   }
 
@@ -120,9 +129,7 @@ class ReportsController extends GetxController {
           )
           .toList(),
       expenses: expenseBreakdownList
-          .map(
-            (e) => ShopExpenseLine(category: e.category, amount: e.amount),
-          )
+          .map((e) => ShopExpenseLine(category: e.category, amount: e.amount))
           .toList(),
       inventoryRetailValue: inventoryRetailValue,
       inventoryCostValue: inventoryCostValue,
@@ -156,10 +163,13 @@ class ReportsController extends GetxController {
   /// Sales filtered by date range.
   List<SaleModel> get filteredSales {
     return _salesController.sales.where((sale) {
-      return sale.date.isAfter(startDate.value) &&
-          sale.date.isBefore(endDate.value.add(const Duration(days: 1)));
+      return inDayRange(sale.date, startDate.value, endDate.value);
     }).toList();
   }
+
+  /// Returns recorded in the selected days.
+  List<ReturnModel> get _returnsInRange =>
+      _returnsController.returnsInRange(startDate.value, endDate.value);
 
   // =================== Sales Summary ===================
 
@@ -211,17 +221,22 @@ class ReportsController extends GetxController {
 
   double get totalCOGS {
     final cogs = filteredSales.fold(0.0, (sum, s) {
-      return sum + s.items.fold(0.0, (itemSum, item) {
-        return itemSum + (item.product.purchasePrice * item.quantity);
-      });
+      return sum +
+          s.items.fold(0.0, (itemSum, item) {
+            return itemSum + (item.product.purchasePrice * item.quantity);
+          });
     });
     // Subtract returned item costs
-    final dateReturns = _returnsController.returns.where((r) =>
-        r.date.isAfter(startDate.value) &&
-        r.date.isBefore(endDate.value.add(const Duration(days: 1))));
-    final returnedCOGS = dateReturns.fold(0.0, (sum, r) =>
-        sum + r.items.fold(0.0, (itemSum, item) =>
-            itemSum + (item.purchasePrice * item.returnQty)));
+    final dateReturns = _returnsInRange;
+    final returnedCOGS = dateReturns.fold(
+      0.0,
+      (sum, r) =>
+          sum +
+          r.items.fold(
+            0.0,
+            (itemSum, item) => itemSum + (item.purchasePrice * item.returnQty),
+          ),
+    );
     return cogs - returnedCOGS;
   }
 
@@ -232,27 +247,78 @@ class ReportsController extends GetxController {
       return sum + s.items.fold(0, (itemSum, item) => itemSum + item.quantity);
     });
     // Subtract returned items in the date range
-    final returnedQty = _returnsController.returns
-        .where((r) =>
-            r.date.isAfter(startDate.value) &&
-            r.date.isBefore(endDate.value.add(const Duration(days: 1))))
-        .fold<int>(0, (sum, r) => sum + r.items.fold<int>(0, (itemSum, item) => itemSum + item.returnQty));
+    final returnedQty = _returnsInRange.fold<int>(
+      0,
+      (sum, r) =>
+          sum +
+          r.items.fold<int>(0, (itemSum, item) => itemSum + item.returnQty),
+    );
     return sold - returnedQty;
   }
 
-  double get averageTransaction =>
-      totalTransactions > 0 ? totalRevenue / totalTransactions : 0;
+  /// What a bill came to on average. Refunds are left out: they are counted
+  /// against revenue, not against the size of a typical sale.
+  double get averageTransaction => totalTransactions > 0
+      ? filteredSales.fold(0.0, (sum, s) => sum + s.total) / totalTransactions
+      : 0;
 
   double get margin =>
       totalRevenue > 0 ? (totalProfit / totalRevenue * 100) : 0;
+
+  /// Left on credit (khata) by the sales in the range. Revenue counts these
+  /// sales in full; this is the part not paid at the till.
+  double get totalOnCredit =>
+      filteredSales.fold(0.0, (sum, s) => sum + s.credit);
+
+  /// Khata payments customers made in the range.
+  double get creditPaymentsReceived {
+    final payments = Get.isRegistered<CustomersController>()
+        ? Get.find<CustomersController>().payments
+        : const <CreditPaymentModel>[];
+    return payments
+        .where((p) => inDayRange(p.date, startDate.value, endDate.value))
+        .fold(0.0, (sum, p) => sum + p.amount);
+  }
+
+  // =================== Staff ===================
+
+  /// Sales and hours per person in the range. They add up to [totalRevenue].
+  List<StaffLine> get staffLines {
+    final staff = Get.isRegistered<StaffController>()
+        ? Get.find<StaffController>()
+        : null;
+    final shifts = Get.isRegistered<ShiftsController>()
+        ? Get.find<ShiftsController>().shifts.toList()
+        : const <ShiftModel>[];
+    String nameOf(String id) {
+      if (id == 'owner') return 'Owner';
+      final s = staff?.findById(id);
+      if (s != null) return s.name;
+      // Removed since: the name they clocked in under, if any.
+      for (final sh in shifts.reversed) {
+        if (sh.personId == id && sh.name.isNotEmpty) return sh.name;
+      }
+      return 'Removed staff';
+    }
+
+    return StaffReport.build(
+      sales: filteredSales,
+      returns: _returnsInRange,
+      allSales: _salesController.sales,
+      shifts: shifts,
+      start: startDate.value,
+      end: endDate.value,
+      nameOf: nameOf,
+    );
+  }
 
   // =================== Returns / Refunds ===================
 
   double get totalRefunds =>
       _returnsController.totalRefundsInRange(startDate.value, endDate.value);
 
-  double get totalProfitReversed =>
-      _returnsController.totalProfitReversedInRange(startDate.value, endDate.value);
+  double get totalProfitReversed => _returnsController
+      .totalProfitReversedInRange(startDate.value, endDate.value);
 
   int get totalReturnTransactions =>
       _returnsController.returnCountInRange(startDate.value, endDate.value);
@@ -284,122 +350,105 @@ class ReportsController extends GetxController {
 
   // =================== Top Products ===================
 
-  Map<String, _ProductSalesData> get _productSalesMap {
-    final map = <String, _ProductSalesData>{};
-    for (final sale in filteredSales) {
-      for (final item in sale.items) {
-        final key = '${item.product.name}|${item.product.category}';
-        if (map.containsKey(key)) {
-          map[key]!.quantity += item.quantity;
-          map[key]!.revenue += item.total;
-          map[key]!.profit += item.profit;
-        } else {
-          map[key] = _ProductSalesData(
-            name: item.product.name,
-            category: item.product.category,
-            quantity: item.quantity,
-            revenue: item.total,
-            profit: item.profit,
-          );
-        }
-      }
-    }
-    // Subtract returned items from product data
-    final dateReturns = _returnsController.returns.where((r) =>
-        r.date.isAfter(startDate.value) &&
-        r.date.isBefore(endDate.value.add(const Duration(days: 1))));
-    for (final ret in dateReturns) {
-      for (final retItem in ret.items) {
-        // Find matching product in map by name
-        String? matchKey;
-        for (final k in map.keys) {
-          if (k.startsWith('${retItem.name}|')) {
-            matchKey = k;
-            break;
-          }
-        }
-        if (matchKey != null) {
-          final data = map[matchKey]!;
-          data.quantity -= retItem.returnQty;
-          data.revenue -= retItem.totalRefund;
-          data.profit -= retItem.profitReversed;
-          // Remove if fully returned
-          if (data.quantity <= 0) {
-            map.remove(matchKey);
-          }
-        }
-      }
-    }
-    return map;
-  }
+  /// Per product, keyed by product id (name for very old records).
+  Map<String, BreakdownLine> get _productSalesMap => breakdown(
+    sales: filteredSales,
+    returns: _returnsInRange,
+    allSales: _salesController.sales,
+    groupOf: (id, name, category) =>
+        (key: id.isNotEmpty ? id : name, name: name, category: category),
+  );
 
-  List<_ProductSalesData> get topProductsByQuantity {
-    final list = _productSalesMap.values.toList();
+  List<BreakdownLine> get topProductsByQuantity {
+    final list = _visible(_productSalesMap);
     list.sort((a, b) => b.quantity.compareTo(a.quantity));
     return list;
   }
 
-  List<_ProductSalesData> get topProductsByRevenue {
-    final list = _productSalesMap.values.toList();
+  List<BreakdownLine> get topProductsByRevenue {
+    final list = _visible(_productSalesMap);
     list.sort((a, b) => b.revenue.compareTo(a.revenue));
     return list;
   }
 
   // =================== Category Breakdown ===================
 
-  Map<String, _CategoryData> get categoryBreakdown {
-    final map = <String, _CategoryData>{};
-    for (final sale in filteredSales) {
+  Map<String, BreakdownLine> get categoryBreakdown => breakdown(
+    sales: filteredSales,
+    returns: _returnsInRange,
+    allSales: _salesController.sales,
+    groupOf: (id, name, category) {
+      final cat = category.isEmpty ? 'Other' : category;
+      return (key: cat, name: cat, category: cat);
+    },
+  );
+
+  List<BreakdownLine> get categoryBreakdownList {
+    final list = _visible(categoryBreakdown);
+    list.sort((a, b) => b.revenue.compareTo(a.revenue));
+    return list;
+  }
+
+  /// Lines with something still sold in the range (a fully returned product
+  /// drops off the lists).
+  static List<BreakdownLine> _visible(Map<String, BreakdownLine> map) =>
+      map.values.where((l) => l.quantity > 0).toList();
+
+  /// Units, revenue and profit per group (a product or a category) for
+  /// [sales], less the [returns] recorded in the same days.
+  ///
+  /// Each unit counts what it really brought in: the checkout discount is
+  /// spread across every unit of its sale (as refunds already do), so the
+  /// groups add up to the Summary's revenue and profit instead of running
+  /// higher whenever a bill was discounted. A returned item is put back in
+  /// its own group even when its sale is from before the range (found in
+  /// [allSales]).
+  static Map<String, BreakdownLine> breakdown({
+    required List<SaleModel> sales,
+    required List<ReturnModel> returns,
+    required List<SaleModel> allSales,
+    required ({String key, String name, String category}) Function(
+      String productId,
+      String name,
+      String category,
+    )
+    groupOf,
+  }) {
+    final map = <String, BreakdownLine>{};
+    BreakdownLine line(String id, String name, String category) {
+      final g = groupOf(id, name, category);
+      return map.putIfAbsent(
+        g.key,
+        () => BreakdownLine(name: g.name, category: g.category),
+      );
+    }
+
+    for (final sale in sales) {
       for (final item in sale.items) {
-        final cat = item.product.category.isEmpty ? 'Other' : item.product.category;
-        if (map.containsKey(cat)) {
-          map[cat]!.quantity += item.quantity;
-          map[cat]!.revenue += item.total;
-          map[cat]!.profit += item.profit;
-        } else {
-          map[cat] = _CategoryData(
-            category: cat,
-            quantity: item.quantity,
-            revenue: item.total,
-            profit: item.profit,
-          );
-        }
+        final unit = sale.allocationFor(item);
+        line(item.product.id, item.product.name, item.product.category)
+          ..quantity += item.quantity
+          ..revenue += unit.refundPerUnit * item.quantity
+          ..profit += unit.profitPerUnit * item.quantity;
       }
     }
-    // Subtract returned items from category data
-    final dateReturns = _returnsController.returns.where((r) =>
-        r.date.isAfter(startDate.value) &&
-        r.date.isBefore(endDate.value.add(const Duration(days: 1))));
-    for (final ret in dateReturns) {
-      for (final retItem in ret.items) {
-        // Find original sale to get category
-        final origSale = filteredSales.firstWhereOrNull((s) => s.id == ret.saleId);
-        String cat = 'Other';
-        if (origSale != null) {
-          final origItem = origSale.items
-              .firstWhereOrNull((i) => i.product.id == retItem.productId);
-          if (origItem != null) {
-            cat = origItem.product.category.isEmpty ? 'Other' : origItem.product.category;
-          }
-        }
-        if (map.containsKey(cat)) {
-          final data = map[cat]!;
-          data.quantity -= retItem.returnQty;
-          data.revenue -= retItem.totalRefund;
-          data.profit -= retItem.profitReversed;
-          if (data.quantity <= 0) {
-            map.remove(cat);
-          }
-        }
+
+    final byId = {for (final s in allSales) s.id: s};
+    for (final ret in returns) {
+      final sale = byId[ret.saleId];
+      for (final r in ret.items) {
+        final orig = sale?.items.firstWhereOrNull(
+          (i) => r.productId.isNotEmpty
+              ? i.product.id == r.productId
+              : i.product.name == r.name,
+        );
+        line(r.productId, r.name, orig?.product.category ?? '')
+          ..quantity -= r.returnQty
+          ..revenue -= r.totalRefund
+          ..profit -= r.profitReversed;
       }
     }
     return map;
-  }
-
-  List<_CategoryData> get categoryBreakdownList {
-    final list = categoryBreakdown.values.toList();
-    list.sort((a, b) => b.revenue.compareTo(a.revenue));
-    return list;
   }
 
   // =================== Inventory Valuation ===================
@@ -427,7 +476,10 @@ class ReportsController extends GetxController {
   }
 
   List<ProductModel> get lowStockProducts {
-    final list = _productsController.products.where((p) => p.stock <= 5).toList();
+    final threshold = SettingsService.getSettings().lowStockThreshold;
+    final list = _productsController.products
+        .where((p) => p.stock <= threshold)
+        .toList();
     list.sort((a, b) => a.stock.compareTo(b.stock));
     return list;
   }
@@ -446,9 +498,7 @@ class ReportsController extends GetxController {
       map[key] = (map[key] ?? 0) + sale.total;
     }
     // Subtract refunds from their respective days
-    final dateReturns = _returnsController.returns.where((r) =>
-        r.date.isAfter(startDate.value) &&
-        r.date.isBefore(endDate.value.add(const Duration(days: 1))));
+    final dateReturns = _returnsInRange;
     for (final ret in dateReturns) {
       final key =
           '${ret.date.year}-${ret.date.month.toString().padLeft(2, '0')}-${ret.date.day.toString().padLeft(2, '0')}';
@@ -458,34 +508,15 @@ class ReportsController extends GetxController {
   }
 }
 
-class _ProductSalesData {
+/// Units, revenue and profit for one product or category in a report.
+class BreakdownLine {
+  BreakdownLine({required this.name, required this.category});
+
   final String name;
   final String category;
-  int quantity;
-  double revenue;
-  double profit;
-
-  _ProductSalesData({
-    required this.name,
-    required this.category,
-    required this.quantity,
-    required this.revenue,
-    required this.profit,
-  });
-}
-
-class _CategoryData {
-  final String category;
-  int quantity;
-  double revenue;
-  double profit;
-
-  _CategoryData({
-    required this.category,
-    required this.quantity,
-    required this.revenue,
-    required this.profit,
-  });
+  int quantity = 0;
+  double revenue = 0;
+  double profit = 0;
 }
 
 class ExpenseCategoryData {

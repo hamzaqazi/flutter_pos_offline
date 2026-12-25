@@ -1,4 +1,5 @@
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
+import 'package:ad_shop_pos/data/services/order_totals.dart';
 
 class SaleModel {
   final String id;
@@ -27,6 +28,12 @@ class SaleModel {
   final double credit;
   final double discount;
   final double profit;
+
+  /// True for sales whose [profit] already leaves out tax that was inside
+  /// tax-inclusive prices. Older sales with tax-inclusive pricing counted that
+  /// tax as profit; they keep their figures, read with the meaning they were
+  /// written with.
+  final bool profitExcludesInclusiveTax;
   final String customerId;
   final String cashierId; // staff member who processed this sale
   final DateTime date;
@@ -45,6 +52,7 @@ class SaleModel {
     this.credit = 0,
     this.discount = 0,
     this.profit = 0,
+    this.profitExcludesInclusiveTax = false,
     this.customerId = '',
     this.cashierId = '',
     required this.date,
@@ -63,6 +71,31 @@ class SaleModel {
   /// charged, and a partial one reverse its proportion.
   double taxShareOf(double amount) =>
       total <= 0 ? 0 : amount * taxAmount / total;
+
+  /// Units in the whole sale.
+  int get totalUnits => items.fold<int>(0, (sum, i) => sum + i.quantity);
+
+  /// The part of each unit's price that was tax to leave out of profit: the
+  /// tax share of tax-inclusive prices, for sales recorded that way.
+  double get inclusiveTaxShare => profitExcludesInclusiveTax && subtotal > 0
+      ? taxAmount / subtotal
+      : 0;
+
+  /// What one unit of [item] brought in and earned on this sale, with the
+  /// checkout discount spread across every unit. Summed over the items these
+  /// come back to [total] and [profit], so per-product and per-category
+  /// figures add up to the sale.
+  ({double refundPerUnit, double profitPerUnit}) allocationFor(
+    CartItemModel item,
+  ) => OrderTotals.returnAllocation(
+    discountedPrice: item.product.discountedPrice,
+    purchasePrice: item.product.purchasePrice,
+    saleSubtotal: subtotal,
+    saleTotal: total,
+    saleCheckoutDiscountAmount: checkoutDiscountAmount,
+    saleTotalUnits: totalUnits,
+    inclusiveTaxShare: inclusiveTaxShare,
+  );
 
   bool get hasCustomer => customerId.isNotEmpty;
   bool get isCredit => credit > 0;
@@ -106,6 +139,7 @@ class SaleModel {
       'credit': credit,
       'discount': discount,
       'profit': profit,
+      'profitExcludesInclusiveTax': profitExcludesInclusiveTax,
       'customerId': customerId,
       'cashierId': cashierId,
       'date': date.toIso8601String(),
@@ -129,6 +163,7 @@ class SaleModel {
       credit: (data['credit'] ?? 0).toDouble(),
       discount: (data['discount'] ?? 0).toDouble(),
       profit: (data['profit'] ?? 0).toDouble(),
+      profitExcludesInclusiveTax: data['profitExcludesInclusiveTax'] == true,
       customerId: data['customerId'] ?? '',
       cashierId: data['cashierId'] ?? '',
       date: DateTime.parse(data['date']),

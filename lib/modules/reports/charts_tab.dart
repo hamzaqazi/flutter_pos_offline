@@ -2,7 +2,6 @@ import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/modules/reports/reports_controller.dart';
-import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -37,15 +36,6 @@ class ChartsTab extends GetView<ReportsController> {
               icon: Icons.pie_chart_outline,
               color: AppColors.accent,
               child: _CategoryPieChart(controller: controller),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Staff performance
-            _ChartCard(
-              title: "Staff Performance",
-              icon: Icons.people_outline,
-              color: AppColors.violet,
-              child: _StaffPerformance(controller: controller),
             ),
           ],
         ),
@@ -231,145 +221,7 @@ class _CategoryPieChart extends StatelessWidget {
   }
 }
 
-// =================== Staff Performance ===================
-
-class _StaffPerformance extends StatelessWidget {
-  final ReportsController controller;
-  const _StaffPerformance({required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final staffController = Get.find<StaffController>();
-    final sales = controller.filteredSales;
-
-    if (staffController.staff.isEmpty || sales.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Text(
-          "No staff sales data for this period",
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
-        ),
-      );
-    }
-
-    // Group sales by cashier
-    final cashierStats = <String, _CashierStat>{};
-    for (final sale in sales) {
-      if (!sale.hasCashier) continue;
-      final stat = cashierStats.putIfAbsent(
-        sale.cashierId,
-        () => _CashierStat(name: _getName(sale.cashierId, staffController)),
-      );
-      stat.salesCount++;
-      stat.revenue += sale.total;
-      stat.profit += sale.profit;
-    }
-
-    if (cashierStats.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Text(
-          "No cashier data linked to sales in this period",
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
-        ),
-      );
-    }
-
-    final sorted = cashierStats.values.toList()
-      ..sort((a, b) => b.revenue.compareTo(a.revenue));
-
-    return Column(
-      children: sorted.map((stat) {
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppColors.seed.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      stat.name.isNotEmpty ? stat.name[0].toUpperCase() : '?',
-                      style: TextStyle(
-                        color: AppColors.seed,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        stat.name,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        "${stat.salesCount} sale${stat.salesCount == 1 ? '' : 's'}",
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      Formatters.currency(stat.revenue),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      "+${Formatters.currency(stat.profit)}",
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.success,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  String _getName(String id, StaffController ctrl) {
-    final s = ctrl.findById(id);
-    return s?.name ?? 'Unknown';
-  }
-}
-
 // =================== Helper Classes ===================
-
-class _CashierStat {
-  final String name;
-  int salesCount = 0;
-  double revenue = 0;
-  double profit = 0;
-
-  _CashierStat({required this.name});
-}
 
 class _ChartCard extends StatelessWidget {
   final String title;

@@ -98,7 +98,9 @@ class OrderTotals {
       taxAmount: tax,
       total: total,
       savings: productSavings + discount,
-      profit: grossProfit - discount,
+      // With tax-inclusive prices the tax sits inside each item's price, so
+      // it comes out of profit too: it is the government's, not the shop's.
+      profit: grossProfit - discount - (settings.taxInclusive ? tax : 0),
     );
   }
 
@@ -151,6 +153,7 @@ class OrderTotals {
     required double saleTotal,
     required double saleCheckoutDiscountAmount,
     required int saleTotalUnits,
+    double inclusiveTaxShare = 0,
   }) {
     final paidRatio = saleSubtotal <= 0 ? 1.0 : saleTotal / saleSubtotal;
     final refundPerUnit = discountedPrice * paidRatio;
@@ -158,7 +161,10 @@ class OrderTotals {
     final discountPerUnit = saleTotalUnits > 0
         ? saleCheckoutDiscountAmount / saleTotalUnits
         : 0.0;
-    final profitPerUnit = (discountedPrice - purchasePrice) - discountPerUnit;
+    final profitPerUnit =
+        (discountedPrice - purchasePrice) -
+        discountPerUnit -
+        discountedPrice * inclusiveTaxShare;
 
     return (refundPerUnit: refundPerUnit, profitPerUnit: profitPerUnit);
   }

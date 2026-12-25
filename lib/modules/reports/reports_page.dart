@@ -11,6 +11,8 @@ import 'package:ad_shop_pos/modules/reports/charts_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/data/services/shifts.dart';
+import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:printing/printing.dart';
 import 'package:ad_shop_pos/app/utils/share_helper.dart';
 
@@ -132,7 +134,7 @@ class ReportsPage extends GetView<ReportsController> {
             // ---------- Report tabs ----------
             Expanded(
               child: DefaultTabController(
-                length: 6,
+                length: 7,
                 child: Column(
                   children: [
                     TabBar(
@@ -146,6 +148,7 @@ class ReportsPage extends GetView<ReportsController> {
                         Tab(text: "Charts"),
                         Tab(text: "Top Products"),
                         Tab(text: "Categories"),
+                        Tab(text: "Staff"),
                         Tab(text: "Expenses"),
                         Tab(text: "Inventory"),
                       ],
@@ -157,6 +160,7 @@ class ReportsPage extends GetView<ReportsController> {
                           ChartsTab(),
                           _TopProductsTab(),
                           _CategoriesTab(),
+                          _StaffTab(),
                           _ExpensesTab(),
                           _InventoryTab(),
                         ],
@@ -344,6 +348,10 @@ class _SummaryTab extends GetView<ReportsController> {
                     Formatters.currency(controller.totalCOGS),
                   ),
                   _ValueRow(
+                    "Profit before expenses",
+                    Formatters.currency(controller.totalProfit),
+                  ),
+                  _ValueRow(
                     "Tax collected",
                     Formatters.currency(controller.totalTax),
                     tooltip: FinancialTooltips.taxCollected,
@@ -361,6 +369,14 @@ class _SummaryTab extends GetView<ReportsController> {
                   _ValueRow(
                     "Return transactions",
                     controller.totalReturnTransactions.toString(),
+                  ),
+                  _ValueRow(
+                    "Sold on credit",
+                    Formatters.currency(controller.totalOnCredit),
+                  ),
+                  _ValueRow(
+                    "Khata payments received",
+                    Formatters.currency(controller.creditPaymentsReceived),
                     last: true,
                   ),
                 ],
@@ -370,6 +386,99 @@ class _SummaryTab extends GetView<ReportsController> {
         ),
       ),
     );
+  }
+}
+
+// =================== Staff Tab ===================
+
+/// Sales per person: what they sold, refunds against it, credit, profit and
+/// hours clocked. The people add up to the Summary's revenue.
+class _StaffTab extends GetView<ReportsController> {
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Obx(() {
+      // Rebuild when shifts change too.
+      if (Get.isRegistered<ShiftsController>()) {
+        Get.find<ShiftsController>().shifts.length;
+      }
+      final lines = controller.staffLines;
+      if (lines.isEmpty) {
+        return _EmptyReport(message: "No sales or shifts for this period");
+      }
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          for (final l in lines) ...[
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l.name,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        Text(
+                          Formatters.currency(l.netSales),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontFeatures: AppText.tabular,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, indent: AppSpacing.lg),
+                  _ValueRow(
+                    "Sales",
+                    "${l.sales} · ${Formatters.currency(l.sold)}",
+                  ),
+                  if (l.refunds > 0)
+                    _ValueRow("Refunds", "−${Formatters.currency(l.refunds)}"),
+                  _ValueRow("Items sold", "${l.itemsSold}"),
+                  _ValueRow("Average sale", Formatters.currency(l.averageSale)),
+                  if (l.onCredit > 0)
+                    _ValueRow("On credit", Formatters.currency(l.onCredit)),
+                  _ValueRow("Profit", Formatters.currency(l.profit)),
+                  _ValueRow(
+                    "Hours on shift",
+                    l.worked == Duration.zero
+                        ? "Not clocked"
+                        : Shifts.hours(l.worked),
+                    last: l.perHour == null,
+                  ),
+                  if (l.perHour != null)
+                    _ValueRow(
+                      "Sales per hour",
+                      Formatters.currency(l.perHour!),
+                      last: true,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          Text(
+            "Net sales are after refunds. A refund counts against whoever "
+            "made the sale. Hours are from clock-in times.",
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+        ],
+      );
+    });
   }
 }
 
@@ -452,11 +561,15 @@ class _TopProductsTab extends GetView<ReportsController> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (p.profit > 0)
+                      if (p.profit.abs() >= 0.01)
                         Text(
-                          "+${Formatters.currency(p.profit)}",
+                          p.profit > 0
+                              ? "+${Formatters.currency(p.profit)}"
+                              : "−${Formatters.currency(-p.profit)}",
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.success,
+                            color: p.profit > 0
+                                ? AppColors.success
+                                : AppColors.danger,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

@@ -7,6 +7,8 @@ import 'package:ad_shop_pos/modules/products/products_controller.dart';
 import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:ad_shop_pos/data/services/khata.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
+import 'package:ad_shop_pos/data/services/day_range.dart';
 import 'package:hive/hive.dart';
 
 class ReturnsController extends GetxController {
@@ -64,6 +66,9 @@ class ReturnsController extends GetxController {
       refundProfit: totalProfitReversed,
       creditApplied: creditApplied,
       reason: reason,
+      cashierId: Get.isRegistered<StaffController>()
+          ? Get.find<StaffController>().activeCashierId.value ?? ''
+          : '',
       date: DateTime.now(),
     );
 
@@ -126,10 +131,7 @@ class ReturnsController extends GetxController {
 
   /// Returns recorded between [start] and the end of the [end] day.
   List<ReturnModel> returnsInRange(DateTime start, DateTime end) {
-    final endOfRange = end.add(const Duration(days: 1));
-    return returns
-        .where((r) => r.date.isAfter(start) && r.date.isBefore(endOfRange))
-        .toList();
+    return returns.where((r) => inDayRange(r.date, start, end)).toList();
   }
 
   /// Total refunds in a date range.

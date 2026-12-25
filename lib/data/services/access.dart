@@ -2,7 +2,6 @@ import 'package:ad_shop_pos/data/models/staff_model.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:get/get.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 
 /// Things a cashier can't do on their own.
 enum Perm {
@@ -141,28 +140,12 @@ class Access {
   /// Makes [who] (from [identify]) the person using the app. Sales are
   /// then recorded under them.
   static void signIn(String who) {
-    // Unlocking again keeps the start time; a different person starts anew.
-    final current = _staff.activeCashierId.value ?? ownerId;
-    if (current != who || signedInAt == null) {
-      Hive.box(
-        'settings',
-      ).put(_signedInAtKey, DateTime.now().toIso8601String());
-    }
     if (who == ownerId) {
       _staff.clearActiveCashier();
     } else {
       _staff.setActiveCashier(who);
     }
   }
-
-  /// When whoever is using the app now signed in (null before the first
-  /// staff sign-in).
-  static DateTime? get signedInAt {
-    final raw = Hive.box('settings').get(_signedInAtKey);
-    return raw is String ? DateTime.tryParse(raw) : null;
-  }
-
-  static const _signedInAtKey = 'signed_in_at';
 
   /// Stands for the owner in [identify] and [signIn].
   static const ownerId = 'owner';

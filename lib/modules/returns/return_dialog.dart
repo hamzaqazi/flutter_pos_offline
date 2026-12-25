@@ -7,7 +7,6 @@ import 'package:get/get.dart';
 
 import '../../data/models/cart_item_model.dart';
 import '../../data/models/sale_model.dart';
-import '../../data/services/order_totals.dart';
 
 /// Shows a dialog to process a return/refund for a completed sale.
 void showReturnDialog(SaleModel sale) {
@@ -21,12 +20,6 @@ void showReturnDialog(SaleModel sale) {
 
   final reasonController = TextEditingController();
 
-  // Units in the whole sale, used to spread any checkout discount across the
-  // lines so each unit's share of it can be reversed on a return.
-  final saleTotalUnits = sale.items.fold<int>(
-    0,
-    (sum, item) => sum + item.quantity,
-  );
 
   /// What this line's units are actually worth to refund.
   ///
@@ -36,16 +29,7 @@ void showReturnDialog(SaleModel sale) {
   ({double refundPerUnit, double profitPerUnit}) allocationFor(
     CartItemModel item,
   ) {
-    return OrderTotals.returnAllocation(
-      discountedPrice: item.product.discountedPrice,
-      purchasePrice: item.product.purchasePrice,
-      saleSubtotal: sale.subtotal,
-      saleTotal: sale.total,
-      // Resolved through the model so sales recorded when the discount was a
-      // percentage still allocate correctly.
-      saleCheckoutDiscountAmount: sale.checkoutDiscountAmount,
-      saleTotalUnits: saleTotalUnits,
-    );
+    return sale.allocationFor(item);
   }
 
   Get.dialog(

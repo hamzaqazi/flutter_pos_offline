@@ -35,7 +35,7 @@ class ShiftsController extends GetxController {
         ..sort((a, b) => a.clockIn.compareTo(b.clockIn));
 
   /// Starts a shift for [personId]. Does nothing if one is already running.
-  ShiftModel clockIn(String personId, String name) {
+  ShiftModel clockIn(String personId, String name, {double? openingCash}) {
     final open = openShiftOf(personId);
     if (open != null) return open;
     final now = DateTime.now();
@@ -44,16 +44,20 @@ class ShiftsController extends GetxController {
       personId: personId,
       name: name,
       clockIn: now,
+      openingCash: openingCash,
     );
     _save(shift);
     return shift;
   }
 
   /// Ends [personId]'s running shift now. Null when they were not on shift.
-  ShiftModel? clockOut(String personId) {
+  ShiftModel? clockOut(String personId, {double? countedCash}) {
     final open = openShiftOf(personId);
     if (open == null) return null;
-    final closed = open.copyWith(clockOut: DateTime.now());
+    final closed = open.copyWith(
+      clockOut: DateTime.now(),
+      countedCash: countedCash,
+    );
     _save(closed);
     return closed;
   }

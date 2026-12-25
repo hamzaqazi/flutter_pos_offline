@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/data/services/day_range.dart';
 import 'package:hive/hive.dart';
 
 import '../../data/models/expense_model.dart';
@@ -41,8 +42,7 @@ class ExpensesController extends GetxController {
   /// Expenses filtered by date range.
   List<ExpenseModel> filteredExpenses(DateTime start, DateTime end) {
     return expenses.where((e) {
-      return e.date.isAfter(start) &&
-          e.date.isBefore(end.add(const Duration(days: 1)));
+      return inDayRange(e.date, start, end);
     }).toList();
   }
 

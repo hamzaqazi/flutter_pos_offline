@@ -3,8 +3,6 @@ import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/models/shift_model.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/data/services/shifts.dart';
-import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
-import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:ad_shop_pos/modules/staff/shift_sheet.dart';
 import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
@@ -292,6 +290,12 @@ class _ShiftRow extends StatelessWidget {
         : Shifts.time(shift.clockIn);
     final end = shift.clockOut == null ? 'now' : Shifts.time(shift.clockOut!);
     final forgot = shift.isOpen && shift.length(now) > Shifts.forgotAfter;
+    // Drawer result when it was counted at clock-out.
+    final diff = shift.countedCash == null
+        ? null
+        : shift.countedCash! -
+              summaryFor(shift, now: now).expectedInDrawer(shift.openingCash);
+    final short = diff != null && diff <= -1;
 
     return InkWell(
       onTap: () => _showEditShift(context, shift),
@@ -317,6 +321,17 @@ class _ShiftRow extends StatelessWidget {
                       color: forgot ? AppColors.warning : null,
                     ),
                   ),
+                  if (diff != null)
+                    Text(
+                      'Drawer: ${Shifts.drawerLabel(diff, Formatters.currency)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: short
+                            ? AppColors.danger
+                            : diff.abs() < 1
+                            ? null
+                            : AppColors.warning,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -416,12 +431,8 @@ class _EditShiftSheetState extends State<_EditShiftSheet> {
       clockOut: _out,
       clearClockOut: _out == null,
     );
-    final sum = Shifts.summary(
-      draft,
-      sales: Get.find<SalesController>().sales,
-      payments: Get.find<CustomersController>().payments,
-      now: now,
-    );
+    final sum = summaryFor(draft, now: now);
+    final expected = sum.expectedInDrawer(draft.openingCash);
 
     Widget timeRow(String label, String value, VoidCallback onTap) => InkWell(
       onTap: onTap,
@@ -506,6 +517,19 @@ class _EditShiftSheetState extends State<_EditShiftSheet> {
               ('Time on shift', Shifts.hours(draft.length(now))),
               ('Sales', '${sum.sales} · ${Formatters.currency(sum.sold)}'),
               ('Money taken', Formatters.currency(sum.moneyIn)),
+              if (draft.openingCash != null)
+                ('Starting cash', Formatters.currency(draft.openingCash!)),
+              ('Expected in drawer', Formatters.currency(expected)),
+              if (draft.countedCash != null) ...[
+                ('Counted', Formatters.currency(draft.countedCash!)),
+                (
+                  'Drawer',
+                  Shifts.drawerLabel(
+                    draft.countedCash! - expected,
+                    Formatters.currency,
+                  ),
+                ),
+              ],
             ],
           ),
           if (future)

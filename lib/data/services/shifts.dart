@@ -1,4 +1,5 @@
 import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
+import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/models/shift_model.dart';
 
@@ -10,6 +11,7 @@ class ShiftSummary {
     required this.cashTaken,
     required this.onCredit,
     required this.paymentsReceived,
+    this.cashRefunds = 0,
   });
 
   /// Number of sales they made.
@@ -27,8 +29,15 @@ class ShiftSummary {
   /// Khata payments they received from customers.
   final double paymentsReceived;
 
-  /// Money that should have come in: sales paid now plus khata payments.
-  double get moneyIn => cashTaken + paymentsReceived;
+  /// Refunds they handed back in cash.
+  final double cashRefunds;
+
+  /// Money that came in: sales paid now plus khata payments, less cash
+  /// refunds given.
+  double get moneyIn => cashTaken + paymentsReceived - cashRefunds;
+
+  /// What the drawer should hold: [opening] cash plus [moneyIn].
+  double expectedInDrawer(double? opening) => (opening ?? 0) + moneyIn;
 }
 
 /// Hours and takings worked out from shifts. Pure: no storage.
@@ -46,6 +55,7 @@ class Shifts {
     ShiftModel shift, {
     required List<SaleModel> sales,
     List<CreditPaymentModel> payments = const [],
+    List<ReturnModel> returns = const [],
     DateTime? now,
   }) {
     final at = now ?? DateTime.now();
@@ -64,7 +74,13 @@ class Shifts {
           (p) => _by(p.cashierId, shift.personId) && _within(p.date, shift, at),
         )
         .fold<double>(0, (a, p) => a + p.amount);
+    final refunded = returns
+        .where(
+          (r) => _by(r.cashierId, shift.personId) && _within(r.date, shift, at),
+        )
+        .fold<double>(0, (a, r) => a + r.cashRefund);
     return ShiftSummary(
+      cashRefunds: refunded,
       sales: count,
       sold: sold,
       cashTaken: sold - credit,
@@ -130,6 +146,15 @@ class Shifts {
     if (h == 0) h = 12;
     final m = t.minute.toString().padLeft(2, '0');
     return '$h:$m ${t.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
+  /// "Matches", "Rs 200 short" or "Rs 50 over" for a drawer [difference]
+  /// (counted less expected). Within a rupee counts as matching.
+  static String drawerLabel(double difference, String Function(num) money) {
+    if (difference.abs() < 1) return 'Matches';
+    return difference < 0
+        ? '${money(-difference)} short'
+        : '${money(difference)} over';
   }
 
   /// A shift left open this long was most likely never clocked out.

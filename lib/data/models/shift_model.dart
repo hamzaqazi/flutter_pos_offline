@@ -16,6 +16,12 @@ class ShiftModel {
   /// A manager or the owner changed the times by hand.
   final bool edited;
 
+  /// Cash in the drawer at clock-in, if it was entered.
+  final double? openingCash;
+
+  /// Cash counted in the drawer at clock-out, if it was counted.
+  final double? countedCash;
+
   const ShiftModel({
     required this.id,
     required this.personId,
@@ -23,6 +29,8 @@ class ShiftModel {
     required this.clockIn,
     this.clockOut,
     this.edited = false,
+    this.openingCash,
+    this.countedCash,
   });
 
   bool get isOpen => clockOut == null;
@@ -40,6 +48,7 @@ class ShiftModel {
     DateTime? clockOut,
     bool clearClockOut = false,
     bool? edited,
+    double? countedCash,
   }) => ShiftModel(
     id: id,
     personId: personId,
@@ -47,6 +56,8 @@ class ShiftModel {
     clockIn: clockIn ?? this.clockIn,
     clockOut: clearClockOut ? null : (clockOut ?? this.clockOut),
     edited: edited ?? this.edited,
+    openingCash: openingCash,
+    countedCash: countedCash ?? this.countedCash,
   );
 
   Map<String, dynamic> toMap() => {
@@ -56,6 +67,8 @@ class ShiftModel {
     'clockIn': clockIn.toIso8601String(),
     'clockOut': clockOut?.toIso8601String(),
     'edited': edited,
+    'openingCash': openingCash,
+    'countedCash': countedCash,
   };
 
   factory ShiftModel.fromMap(Map<dynamic, dynamic> map) => ShiftModel(
@@ -67,5 +80,7 @@ class ShiftModel {
         ? null
         : DateTime.tryParse(map['clockOut']),
     edited: map['edited'] == true,
+    openingCash: (map['openingCash'] as num?)?.toDouble(),
+    countedCash: (map['countedCash'] as num?)?.toDouble(),
   );
 }
