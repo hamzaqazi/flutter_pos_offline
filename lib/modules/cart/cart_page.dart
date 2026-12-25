@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/loyalty.dart';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
 
@@ -586,6 +587,8 @@ class CartPage extends GetView<CartController> {
     final cashController = TextEditingController();
     final checkoutDiscountController = TextEditingController();
     String? selectedCustomerId;
+    // Use the customer's loyalty points on this bill.
+    var usePoints = false;
 
     Get.dialog(
       Dialog(
@@ -620,11 +623,40 @@ class CartPage extends GetView<CartController> {
               // SalesController.completeSale runs the very same helper — so
               // the total shown and collected here is the total that gets
               // stored against the sale.
+              // ── Loyalty points ──
+              // A named customer can use their points as money off the bill,
+              // after the cashier's own discount. Their value joins the
+              // checkout discount, so totals, profit and returns treat it
+              // like any other discount.
+              final customersCtl = Get.find<CustomersController>();
+              final hasCustomer = selectedCustomerId != null;
+              final loyaltyOn =
+                  settings.loyaltyEnabled && LicenseService.isPremium;
+              final pointsAvailable = loyaltyOn && hasCustomer
+                  ? customersCtl.pointsOf(selectedCustomerId!).available
+                  : 0;
+              final pointsUsable = Loyalty.usableOn(
+                OrderTotals.calculate(
+                  items: cart.cartItems,
+                  settings: settings,
+                  checkoutDiscountAmount: checkoutDiscountAmount,
+                ).total,
+                pointsAvailable,
+                settings,
+              );
+              final pointsUsed = usePoints && !discountInvalid
+                  ? pointsUsable
+                  : 0;
+              final pointsValue = Loyalty.valueOf(pointsUsed, settings);
+
               final totals = OrderTotals.calculate(
                 items: cart.cartItems,
                 settings: settings,
-                checkoutDiscountAmount: checkoutDiscountAmount,
+                checkoutDiscountAmount: checkoutDiscountAmount + pointsValue,
               );
+              final pointsEarned = loyaltyOn && hasCustomer
+                  ? Loyalty.earnedFor(totals.total, settings)
+                  : 0;
 
               // Compare with a half-unit tolerance: a total like 1,744.20
               // arrives from the "Exact" chip as 1744.2, which floating-point
@@ -642,8 +674,6 @@ class CartPage extends GetView<CartController> {
               // the rest. The cashier has to enter what was paid (0 included,
               // via "All on credit"), so an empty field never turns into a
               // credit sale by accident.
-              final customersCtl = Get.find<CustomersController>();
-              final hasCustomer = selectedCustomerId != null;
               // Selling on credit is a Premium feature.
               final creditAllowed = LicenseService.isPremium;
               final creditAmount =
@@ -744,8 +774,9 @@ class CartPage extends GetView<CartController> {
                               ],
                             ),
                           ],
-                          // Checkout discount
-                          if (totals.checkoutDiscountAmount > 0) ...[
+                          // Checkout discount (the cashier's own part)
+                          if (checkoutDiscountAmount > 0 &&
+                              !discountInvalid) ...[
                             const SizedBox(height: AppSpacing.sm),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -755,7 +786,26 @@ class CartPage extends GetView<CartController> {
                                   style: theme.textTheme.bodyMedium,
                                 ),
                                 Text(
-                                  "−${Formatters.currency(totals.checkoutDiscountAmount)}",
+                                  "−${Formatters.currency(checkoutDiscountAmount)}",
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontFeatures: AppText.tabular,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          // Loyalty points used
+                          if (pointsValue > 0) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  "Points used ($pointsUsed)",
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                                Text(
+                                  "−${Formatters.currency(pointsValue)}",
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontFeatures: AppText.tabular,
                                   ),
@@ -878,8 +928,10 @@ class CartPage extends GetView<CartController> {
                           onTap: () async =>
                               (await _quickAddCustomerDialog(context))?.id,
                         ),
-                        onChanged: (value) =>
-                            setState(() => selectedCustomerId = value),
+                        onChanged: (value) => setState(() {
+                          selectedCustomerId = value;
+                          usePoints = false;
+                        }),
                       );
                     }),
                     if (owedBefore > 0)
@@ -897,6 +949,18 @@ class CartPage extends GetView<CartController> {
                         ),
                       ),
 
+                    // The customer's points: use them, or see what this sale
+                    // earns.
+                    if (loyaltyOn && hasCustomer)
+                      _PointsRow(
+                        available: pointsAvailable,
+                        usable: pointsUsable,
+                        minimum: settings.loyaltyMinRedeem,
+                        value: Loyalty.valueOf(pointsUsable, settings),
+                        using: usePoints && pointsUsed > 0,
+                        earns: pointsEarned,
+                        onChanged: (v) => setState(() => usePoints = v),
+                      ),
                     const SizedBox(height: AppSpacing.lg),
 
                     // ---------- Cash field ----------
@@ -1053,7 +1117,9 @@ class CartPage extends GetView<CartController> {
                                 ? () async {
                                     // A cashier's extra discount needs a
                                     // manager to approve it.
-                                    if (totals.checkoutDiscountAmount > 0 &&
+                                    // Points are the customer's own: no
+                                    // approval needed for those.
+                                    if (checkoutDiscountAmount > 0 &&
                                         !await ensureAccess(
                                           context,
                                           Perm.discount,
@@ -1072,6 +1138,9 @@ class CartPage extends GetView<CartController> {
                                         // gets stored.
                                         checkoutDiscount:
                                             totals.checkoutDiscountAmount,
+                                        pointsRedeemed: pointsUsed,
+                                        pointsValue: pointsValue,
+                                        pointsEarned: pointsEarned,
                                         taxRate: settings.taxRate,
                                         taxInclusive: settings.taxInclusive,
                                         taxAmount: totals.taxAmount,
@@ -1163,6 +1232,90 @@ class CartPage extends GetView<CartController> {
         controller.text = value;
         setState(() {});
       },
+    );
+  }
+}
+
+/// A customer's loyalty points at checkout: a switch to use them, or how
+/// many more they need, and what this sale earns.
+class _PointsRow extends StatelessWidget {
+  const _PointsRow({
+    required this.available,
+    required this.usable,
+    required this.minimum,
+    required this.value,
+    required this.using,
+    required this.earns,
+    required this.onChanged,
+  });
+
+  final int available;
+  final int usable;
+  final int minimum;
+  final double value;
+  final bool using;
+  final int earns;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: cs.onSurfaceVariant,
+    );
+    final String detail;
+    if (available == 0) {
+      detail = 'No points yet';
+    } else if (available < minimum) {
+      detail = '$available points · usable from $minimum';
+    } else {
+      detail = '$available points';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.muted,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        ),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.xs,
+          AppSpacing.xs,
+          AppSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.loyalty_outlined, size: 18, color: cs.onSurfaceVariant),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    usable > 0
+                        ? 'Use $usable points (−${Formatters.currency(value)})'
+                        : detail,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  Text(
+                    [
+                      if (usable > 0 && usable < available) detail,
+                      if (earns > 0) 'This sale earns $earns',
+                    ].join(' · '),
+                    style: small,
+                  ),
+                ],
+              ),
+            ),
+            if (usable > 0)
+              Switch.adaptive(value: using, onChanged: onChanged)
+            else
+              const SizedBox(height: 40),
+          ],
+        ),
+      ),
     );
   }
 }

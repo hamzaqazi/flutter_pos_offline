@@ -35,6 +35,15 @@ class SaleModel {
   /// written with.
   final bool profitExcludesInclusiveTax;
   final String customerId;
+
+  /// Loyalty points the customer earned on this sale.
+  final int pointsEarned;
+
+  /// Loyalty points the customer used on this sale, and the money they took
+  /// off it. That money is part of [checkoutDiscount], so totals, profit and
+  /// returns treat it like any other discount.
+  final int pointsRedeemed;
+  final double pointsValue;
   final String cashierId; // staff member who processed this sale
   final DateTime date;
 
@@ -54,9 +63,16 @@ class SaleModel {
     this.profit = 0,
     this.profitExcludesInclusiveTax = false,
     this.customerId = '',
+    this.pointsEarned = 0,
+    this.pointsRedeemed = 0,
+    this.pointsValue = 0,
     this.cashierId = '',
     required this.date,
   });
+
+  /// The checkout discount the cashier gave, without the points used.
+  double get manualDiscountAmount =>
+      (checkoutDiscountAmount - pointsValue).clamp(0, double.infinity);
 
   /// The checkout discount as money, whichever way the record stored it.
   double get checkoutDiscountAmount => checkoutDiscountIsPercent
@@ -77,9 +93,8 @@ class SaleModel {
 
   /// The part of each unit's price that was tax to leave out of profit: the
   /// tax share of tax-inclusive prices, for sales recorded that way.
-  double get inclusiveTaxShare => profitExcludesInclusiveTax && subtotal > 0
-      ? taxAmount / subtotal
-      : 0;
+  double get inclusiveTaxShare =>
+      profitExcludesInclusiveTax && subtotal > 0 ? taxAmount / subtotal : 0;
 
   /// What one unit of [item] brought in and earned on this sale, with the
   /// checkout discount spread across every unit. Summed over the items these
@@ -141,6 +156,9 @@ class SaleModel {
       'profit': profit,
       'profitExcludesInclusiveTax': profitExcludesInclusiveTax,
       'customerId': customerId,
+      'pointsEarned': pointsEarned,
+      'pointsRedeemed': pointsRedeemed,
+      'pointsValue': pointsValue,
       'cashierId': cashierId,
       'date': date.toIso8601String(),
     };
@@ -165,6 +183,9 @@ class SaleModel {
       profit: (data['profit'] ?? 0).toDouble(),
       profitExcludesInclusiveTax: data['profitExcludesInclusiveTax'] == true,
       customerId: data['customerId'] ?? '',
+      pointsEarned: (data['pointsEarned'] as num?)?.toInt() ?? 0,
+      pointsRedeemed: (data['pointsRedeemed'] as num?)?.toInt() ?? 0,
+      pointsValue: (data['pointsValue'] as num?)?.toDouble() ?? 0,
       cashierId: data['cashierId'] ?? '',
       date: DateTime.parse(data['date']),
     );

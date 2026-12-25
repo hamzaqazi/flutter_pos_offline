@@ -76,6 +76,10 @@ class ThermalPrinterService {
     String customerName = '',
     String cashierName = '',
     String invoiceNumber = '',
+    int pointsRedeemed = 0,
+    double pointsValue = 0,
+    int pointsEarned = 0,
+    DateTime? date,
   }) async {
     try {
       final receiptSettings = SettingsService.getReceiptSettings();
@@ -117,6 +121,10 @@ class ThermalPrinterService {
         customerName: customerName,
         cashierName: cashierName,
         invoiceNumber: invoiceNumber,
+        pointsRedeemed: pointsRedeemed,
+        pointsValue: pointsValue,
+        pointsEarned: pointsEarned,
+        date: date,
         receiptSettings: receiptSettings,
         shopSettings: shopSettings,
       );
@@ -170,6 +178,10 @@ class ThermalPrinterService {
     required String customerName,
     required String cashierName,
     required String invoiceNumber,
+    int pointsRedeemed = 0,
+    double pointsValue = 0,
+    int pointsEarned = 0,
+    DateTime? date,
     required ReceiptSettingsModel receiptSettings,
     required shopSettings,
   }) async {
@@ -257,7 +269,7 @@ class ThermalPrinterService {
 
     // --- Date ---
     if (receiptSettings.showDate) {
-      final now = DateTime.now();
+      final now = date ?? DateTime.now();
       bytes += generator.text(
         '${now.day}/${now.month}/${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
         styles: const PosStyles(align: PosAlign.center),
@@ -343,11 +355,17 @@ class ThermalPrinterService {
           'Product disc: -$cur ${productDiscountAmount.toStringAsFixed(0)}',
         );
       }
-      if (checkoutDiscountAmount > 0) {
+      final manualDiscount = checkoutDiscountAmount - pointsValue;
+      if (manualDiscount > 0.005) {
         bytes += generator.text(
-          'Checkout disc: -$cur ${checkoutDiscountAmount.toStringAsFixed(0)}',
+          'Checkout disc: -$cur ${manualDiscount.toStringAsFixed(0)}',
         );
       }
+    }
+    if (pointsValue > 0) {
+      bytes += generator.text(
+        'Points used ($pointsRedeemed): -$cur ${pointsValue.toStringAsFixed(0)}',
+      );
     }
 
     if (receiptSettings.showTaxDetails && taxAmount > 0) {
@@ -382,6 +400,9 @@ class ThermalPrinterService {
     } else {
       bytes += generator.text('Cash: $cur ${cash.toStringAsFixed(0)}');
       bytes += generator.text('Change: $cur ${change.toStringAsFixed(0)}');
+    }
+    if (pointsEarned > 0) {
+      bytes += generator.text('Points earned: +$pointsEarned');
     }
 
     bytes += generator.feed(1);

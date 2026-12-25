@@ -8,6 +8,8 @@ import 'package:hive/hive.dart';
 import '../../data/models/sale_model.dart';
 import '../../app/utils/formatters.dart';
 import '../../data/services/hive_service.dart';
+import '../../data/models/shop_settings_model.dart';
+import '../../data/services/loyalty.dart';
 import '../../data/services/order_totals.dart';
 import '../../data/services/settings_service.dart';
 import '../cart/cart_controller.dart';
@@ -86,10 +88,54 @@ class SalesController extends GetxController {
           profit: (e['profit'] ?? 0).toDouble(),
           profitExcludesInclusiveTax: e['profitExcludesInclusiveTax'] == true,
           customerId: e['customerId'] ?? '',
+          pointsEarned: (e['pointsEarned'] as num?)?.toInt() ?? 0,
+          pointsRedeemed: (e['pointsRedeemed'] as num?)?.toInt() ?? 0,
+          pointsValue: (e['pointsValue'] as num?)?.toDouble() ?? 0,
           cashierId: e['cashierId'] ?? '',
           date: DateTime.tryParse(e['date'] ?? '') ?? DateTime.now(),
         );
       }).toList(),
+    );
+  }
+
+  /// The points a sale may use, and the checkout discount with their value.
+  ///
+  /// [checkoutDiscount] arrives with the points' value already in it. The
+  /// cashier's own part is taken out, the points are checked against what
+  /// the customer has and against the bill after that part, and the discount
+  /// is put back together from what is allowed.
+  static ({bool enabled, int redeemed, double value, double checkoutDiscount})
+  pointsFor({
+    required ShopSettingsModel settings,
+    required bool premium,
+    required String customerId,
+    required int redeemRequested,
+    required int available,
+    required double checkoutDiscount,
+    required double Function(double discount) totalsFor,
+  }) {
+    final enabled = settings.loyaltyEnabled && premium;
+    final requestedValue = Loyalty.valueOf(redeemRequested, settings);
+    final manual = (checkoutDiscount - requestedValue).clamp(
+      0.0,
+      double.infinity,
+    );
+    if (!enabled || customerId.isEmpty || redeemRequested <= 0) {
+      return (
+        enabled: enabled,
+        redeemed: 0,
+        value: 0.0,
+        checkoutDiscount: manual,
+      );
+    }
+    final usable = Loyalty.usableOn(totalsFor(manual), available, settings);
+    final redeemed = redeemRequested < usable ? redeemRequested : usable;
+    final value = Loyalty.valueOf(redeemed, settings);
+    return (
+      enabled: enabled,
+      redeemed: redeemed,
+      value: value,
+      checkoutDiscount: manual + value,
     );
   }
 
@@ -138,6 +184,7 @@ class SalesController extends GetxController {
     required double change,
     double credit = 0,
     double checkoutDiscount = 0,
+    int pointsRedeemed = 0,
     String customerId = '',
     String cashierId = '',
     String invoiceNumber = '',
@@ -156,10 +203,29 @@ class SalesController extends GetxController {
     // saw and collected. (Previously this recomputed the total from
     // `cart.totalAmount`, which taxed the *undiscounted* subtotal and so
     // recorded more than the customer paid.)
+    // Loyalty points used: only by a named customer, only as many as they
+    // have, and never more than the bill. Their value is part of the
+    // checkout discount the checkout passed in.
+    final settings = SettingsService.getSettings();
+    final points = pointsFor(
+      settings: settings,
+      premium: LicenseService.isPremium,
+      customerId: customerId,
+      redeemRequested: pointsRedeemed,
+      available: customerId.isEmpty
+          ? 0
+          : Get.find<CustomersController>().pointsOf(customerId).available,
+      checkoutDiscount: checkoutDiscount,
+      totalsFor: (discount) => OrderTotals.calculate(
+        items: cart.cartItems,
+        settings: settings,
+        checkoutDiscountAmount: discount,
+      ).total,
+    );
     final totals = OrderTotals.calculate(
       items: cart.cartItems,
-      settings: SettingsService.getSettings(),
-      checkoutDiscountAmount: checkoutDiscount,
+      settings: settings,
+      checkoutDiscountAmount: points.checkoutDiscount,
     );
 
     // Generate invoice number — always increment the counter
@@ -193,6 +259,11 @@ class SalesController extends GetxController {
       profit: totals.profit,
       profitExcludesInclusiveTax: SettingsService.getSettings().taxInclusive,
       customerId: customerId,
+      pointsEarned: points.enabled && customerId.isNotEmpty
+          ? Loyalty.earnedFor(totals.total, settings)
+          : 0,
+      pointsRedeemed: points.redeemed,
+      pointsValue: points.value,
       cashierId: cashierId,
       date: DateTime.now(),
     );
@@ -240,6 +311,9 @@ class SalesController extends GetxController {
       'profit': sale.profit,
       'profitExcludesInclusiveTax': sale.profitExcludesInclusiveTax,
       'customerId': sale.customerId,
+      'pointsEarned': sale.pointsEarned,
+      'pointsRedeemed': sale.pointsRedeemed,
+      'pointsValue': sale.pointsValue,
       'cashierId': sale.cashierId,
       'date': sale.date.toIso8601String(),
     });
@@ -249,9 +323,11 @@ class SalesController extends GetxController {
 
     Get.snackbar(
       "Success",
-      sale.isCredit
-          ? "Sale completed — $invNum · ${Formatters.currency(sale.credit)} on credit"
-          : "Sale completed — $invNum",
+      [
+        "Sale completed — $invNum",
+        if (sale.isCredit) "${Formatters.currency(sale.credit)} on credit",
+        if (sale.pointsEarned > 0) "+${sale.pointsEarned} points",
+      ].join(' · '),
     );
   }
 

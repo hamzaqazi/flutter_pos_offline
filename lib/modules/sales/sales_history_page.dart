@@ -441,6 +441,10 @@ class _SaleRow extends StatelessWidget {
         customerId: sale.customerId,
         cashierId: sale.cashierId,
         invoiceNumber: sale.invoiceNumber,
+        pointsRedeemed: sale.pointsRedeemed,
+        pointsValue: sale.pointsValue,
+        pointsEarned: sale.pointsEarned,
+        date: sale.date,
         readOnly: true,
       ),
     );

@@ -44,11 +44,17 @@ class InvoicePdfService {
     String customerName = '',
     String cashierName = '',
     String invoiceNumber = '',
+    int pointsRedeemed = 0,
+    double pointsValue = 0,
+    int pointsEarned = 0,
+    DateTime? date,
   }) async {
     final pdf = pw.Document();
     // Passed in as money off the bill, not a percentage.
     final checkoutDiscountAmount = checkoutDiscount;
     final productDiscountAmount = totalSavings - checkoutDiscountAmount;
+    // The cashier's own discount; loyalty points get their own line.
+    final manualDiscount = checkoutDiscountAmount - pointsValue;
 
     final settings = SettingsService.getSettings();
     final receiptSettings = SettingsService.getReceiptSettings();
@@ -149,7 +155,7 @@ class InvoicePdfService {
                   padding: const pw.EdgeInsets.only(top: 4),
                   child: pw.Center(
                     child: pw.Text(
-                      Formatters.dateTime(DateTime.now()),
+                      Formatters.dateTime(date ?? DateTime.now()),
                       style: const pw.TextStyle(fontSize: 7.5, color: _grey),
                     ),
                   ),
@@ -277,11 +283,16 @@ class InvoicePdfService {
                   '-${Formatters.currency(productDiscountAmount)}',
                   valueColor: _emerald,
                 ),
-              if (checkoutDiscountAmount > 0)
+              if (manualDiscount > 0.005)
                 _totalRow(
                   'Checkout discount',
-                  '-${Formatters.currency(checkoutDiscountAmount)}',
+                  '-${Formatters.currency(manualDiscount)}',
                   valueColor: _red,
+                ),
+              if (pointsValue > 0)
+                _totalRow(
+                  'Points used ($pointsRedeemed)',
+                  '-${Formatters.currency(pointsValue)}',
                 ),
               if (receiptSettings.showTaxDetails && taxAmount > 0)
                 _totalRow(
@@ -323,6 +334,8 @@ class InvoicePdfService {
                   ],
                 ),
               ),
+              if (pointsEarned > 0)
+                _totalRow('Points earned', '+$pointsEarned'),
               // A credit sale shows what was paid and what is still owed.
               if (credit > 0) ...[
                 _totalRow('Paid', Formatters.currency(cash)),

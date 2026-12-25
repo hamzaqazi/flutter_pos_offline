@@ -2,6 +2,7 @@ import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
 import 'package:ad_shop_pos/data/services/khata.dart';
+import 'package:ad_shop_pos/data/services/loyalty.dart';
 import 'package:ad_shop_pos/modules/returns/returns_controller.dart';
 import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:get/get.dart';
@@ -86,6 +87,15 @@ class CustomersController extends GetxController {
     sales: Get.find<SalesController>().sales,
     returns: Get.find<ReturnsController>().returns,
     payments: payments,
+  );
+
+  /// [customerId]'s loyalty points and their history.
+  PointsBalance pointsOf(String customerId) => Loyalty.balanceFor(
+    customerId,
+    sales: Get.find<SalesController>().sales,
+    returns: Get.isRegistered<ReturnsController>()
+        ? Get.find<ReturnsController>().returns
+        : const [],
   );
 
   /// [customerId]'s khata, newest first.

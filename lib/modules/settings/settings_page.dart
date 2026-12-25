@@ -21,6 +21,8 @@ import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/google_drive_service.dart';
 import 'package:ad_shop_pos/data/services/import_service.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
+import 'package:ad_shop_pos/data/services/loyalty.dart';
+import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
@@ -201,6 +203,15 @@ class SettingsPage extends GetView<SettingsController> {
             color: AppColors.accent,
             children: [
               Obx(() => _TaxForm(settings: controller.settings.value)),
+            ],
+          ),
+          _SectionTile(
+            icon: Icons.loyalty_outlined,
+            title: "Loyalty points",
+            subtitle: "Customers earn points and use them as discount",
+            color: AppColors.seed,
+            children: [
+              Obx(() => _LoyaltyForm(settings: controller.settings.value)),
             ],
           ),
           _SectionTile(
@@ -1522,7 +1533,7 @@ class _ShopInfoFormState extends State<_ShopInfoForm> {
           child: FilledButton.icon(
             onPressed: () {
               controller.updateSettings(
-                ShopSettingsModel(
+                controller.settings.value.copyWith(
                   shopName: _shopNameController.text.trim().isEmpty
                       ? 'My Shop'
                       : _shopNameController.text.trim(),
@@ -1534,8 +1545,6 @@ class _ShopInfoFormState extends State<_ShopInfoForm> {
                   currencySymbol: _currencyController.text.trim().isEmpty
                       ? 'Rs'
                       : _currencyController.text.trim(),
-                  taxRate: controller.settings.value.taxRate,
-                  taxInclusive: controller.settings.value.taxInclusive,
                 ),
               );
               Get.snackbar(
@@ -1548,6 +1557,173 @@ class _ShopInfoFormState extends State<_ShopInfoForm> {
             },
             icon: const Icon(Icons.save_outlined, size: 18),
             label: const Text("Save Shop Info"),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.seed),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// =================== Loyalty points ===================
+
+class _LoyaltyForm extends StatefulWidget {
+  final ShopSettingsModel settings;
+  const _LoyaltyForm({required this.settings});
+
+  @override
+  State<_LoyaltyForm> createState() => _LoyaltyFormState();
+}
+
+class _LoyaltyFormState extends State<_LoyaltyForm> {
+  static String _plain(num v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+
+  late bool _on = widget.settings.loyaltyEnabled;
+  late final _spend = TextEditingController(
+    text: _plain(widget.settings.loyaltySpendPerPoint),
+  );
+  late final _value = TextEditingController(
+    text: _plain(widget.settings.loyaltyPointValue),
+  );
+  late final _min = TextEditingController(
+    text: '${widget.settings.loyaltyMinRedeem}',
+  );
+
+  @override
+  void dispose() {
+    _spend.dispose();
+    _value.dispose();
+    _min.dispose();
+    super.dispose();
+  }
+
+  ShopSettingsModel get _draft => widget.settings.copyWith(
+    loyaltyEnabled: _on,
+    loyaltySpendPerPoint: double.tryParse(_spend.text.trim()) ?? 0,
+    loyaltyPointValue: double.tryParse(_value.text.trim()) ?? 0,
+    loyaltyMinRedeem: int.tryParse(_min.text.trim()) ?? 0,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = Get.find<SettingsController>();
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final d = _draft;
+    final valid = d.loyaltySpendPerPoint > 0 && d.loyaltyPointValue > 0;
+    final cur = d.currencySymbol;
+    final example = Loyalty.earnedFor(1000, d);
+
+    if (!LicenseService.isPremium) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Customers earn points on what they spend and use them as '
+              'money off a later bill. Loyalty points come with Premium.',
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextButton(
+              onPressed: () => showUpgradeSheet(context),
+              child: const Text('See plans'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: _on,
+          onChanged: (v) => setState(() => _on = v),
+          title: const Text('Give loyalty points'),
+          subtitle: const Text(
+            'Customers you pick at checkout earn points and can use them',
+          ),
+        ),
+        if (_on) ...[
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            controller: _spend,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Spend for 1 point',
+              prefixText: '$cur ',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _value,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: '1 point is worth',
+              prefixText: '$cur ',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _min,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Points needed before they can be used',
+              suffixText: 'points',
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            valid
+                ? 'A customer who spends ${Formatters.currency(1000)} earns '
+                      '$example points, worth '
+                      '${Formatters.currency(Loyalty.valueOf(example, d))} off '
+                      'a later bill. That is '
+                      '${Loyalty.rewardPercent(d).toStringAsFixed(Loyalty.rewardPercent(d) < 1 ? 1 : 0)}% '
+                      'back on what they spend.'
+                : 'Enter amounts above zero.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: valid ? cs.onSurfaceVariant : AppColors.danger,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: !_on || valid
+                ? () {
+                    controller.updateSettings(
+                      controller.settings.value.copyWith(
+                        loyaltyEnabled: d.loyaltyEnabled,
+                        loyaltySpendPerPoint: d.loyaltySpendPerPoint > 0
+                            ? d.loyaltySpendPerPoint
+                            : null,
+                        loyaltyPointValue: d.loyaltyPointValue > 0
+                            ? d.loyaltyPointValue
+                            : null,
+                        loyaltyMinRedeem: d.loyaltyMinRedeem < 0
+                            ? 0
+                            : d.loyaltyMinRedeem,
+                      ),
+                    );
+                    FocusScope.of(context).unfocus();
+                    Get.snackbar(
+                      'Saved',
+                      _on ? 'Loyalty points are on' : 'Loyalty points are off',
+                      snackPosition: SnackPosition.BOTTOM,
+                    );
+                  }
+                : null,
+            icon: const Icon(Icons.save_outlined, size: 18),
+            label: const Text('Save loyalty points'),
             style: FilledButton.styleFrom(backgroundColor: AppColors.seed),
           ),
         ),

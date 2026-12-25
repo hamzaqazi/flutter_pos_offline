@@ -1,3 +1,8 @@
+import 'package:ad_shop_pos/data/models/return_model.dart';
+import 'package:ad_shop_pos/data/services/customer_history.dart';
+import 'package:ad_shop_pos/data/services/license_service.dart';
+import 'package:ad_shop_pos/modules/customers/customer_history_sections.dart';
+import 'package:ad_shop_pos/modules/returns/returns_controller.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
@@ -35,10 +40,20 @@ class CustomerDetailPage extends StatelessWidget {
       }
       final balance = controller.balanceOf(customerId);
       final ledger = controller.ledgerFor(customerId);
-      final sales = Get.find<SalesController>().sales
-          .where((s) => s.customerId == customerId)
-          .toList();
+      final sales = CustomerHistory.purchases(
+        customerId,
+        Get.find<SalesController>().sales,
+      );
       final spent = sales.fold<double>(0, (a, s) => a + s.total);
+      final returns = Get.isRegistered<ReturnsController>()
+          ? Get.find<ReturnsController>().returns
+          : const <ReturnModel>[];
+      final topItems = CustomerHistory.topItems(sales, returns: returns);
+      final settings = SettingsService.getSettings();
+      final points = controller.pointsOf(customerId);
+      final showPoints =
+          (settings.loyaltyEnabled && LicenseService.isPremium) ||
+          points.history.isNotEmpty;
 
       return Scaffold(
         appBar: AppBar(
@@ -107,10 +122,8 @@ class CustomerDetailPage extends StatelessWidget {
                           Expanded(
                             flex: 3,
                             child: FilledButton(
-                              onPressed: () => showReceivePaymentSheet(
-                                context,
-                                customer,
-                              ),
+                              onPressed: () =>
+                                  showReceivePaymentSheet(context, customer),
                               child: const Text(
                                 'Receive payment',
                                 maxLines: 1,
@@ -125,8 +138,7 @@ class CustomerDetailPage extends StatelessWidget {
                             Expanded(
                               flex: 2,
                               child: OutlinedButton(
-                                onPressed: () =>
-                                    _remind(customer, balance),
+                                onPressed: () => _remind(customer, balance),
                                 child: const Text('Remind'),
                               ),
                             ),
@@ -138,6 +150,16 @@ class CustomerDetailPage extends StatelessWidget {
                 ),
               ),
             ),
+
+            // ── Loyalty points ──
+            if (showPoints) ...[
+              _SectionLabel('Loyalty points'),
+              PointsSection(
+                points: points,
+                settings: settings,
+                salesById: {for (final s in sales) s.id: s},
+              ),
+            ],
 
             // ── Khata ──
             _SectionLabel('Khata'),
@@ -180,6 +202,18 @@ class CustomerDetailPage extends StatelessWidget {
                 ),
               ),
 
+            // ── Purchases ──
+            _SectionLabel(
+              sales.isEmpty ? 'Purchases' : 'Purchases (${sales.length})',
+            ),
+            PurchasesSection(purchases: sales),
+
+            // ── Most bought ──
+            if (topItems.isNotEmpty) ...[
+              _SectionLabel('Most bought'),
+              MostBoughtSection(items: topItems),
+            ],
+
             // ── Details ──
             _SectionLabel('Details'),
             Card(
@@ -187,9 +221,19 @@ class CustomerDetailPage extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  _InfoTile('Purchases', '${sales.length}'),
-                  const Divider(height: 1, indent: AppSpacing.lg),
                   _InfoTile('Total spent', Formatters.currency(spent)),
+                  if (sales.isNotEmpty) ...[
+                    const Divider(height: 1, indent: AppSpacing.lg),
+                    _InfoTile(
+                      'Average purchase',
+                      Formatters.currency(spent / sales.length),
+                    ),
+                    const Divider(height: 1, indent: AppSpacing.lg),
+                    _InfoTile(
+                      'Last purchase',
+                      Formatters.dateShort(sales.first.date),
+                    ),
+                  ],
                   if (customer.hasPhone) ...[
                     const Divider(height: 1, indent: AppSpacing.lg),
                     _InfoTile('Phone', customer.phone),

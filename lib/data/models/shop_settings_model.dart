@@ -8,6 +8,19 @@ class ShopSettingsModel {
   final bool taxInclusive;        // true = price includes tax, false = tax added on top
   final int lowStockThreshold;    // Alert when stock <= this value (default 5)
 
+  /// Loyalty points: named customers earn points on what they spend and use
+  /// them as money off a later bill.
+  final bool loyaltyEnabled;
+
+  /// Spend this much to earn one point (Rs 100 by default).
+  final double loyaltySpendPerPoint;
+
+  /// What one point is worth off a bill (Rs 1 by default).
+  final double loyaltyPointValue;
+
+  /// Points a customer must have before they can use them.
+  final int loyaltyMinRedeem;
+
   ShopSettingsModel({
     this.shopName = 'My Shop',
     this.address = '',
@@ -17,6 +30,10 @@ class ShopSettingsModel {
     this.taxRate = 0,
     this.taxInclusive = false,
     this.lowStockThreshold = 5,
+    this.loyaltyEnabled = false,
+    this.loyaltySpendPerPoint = 100,
+    this.loyaltyPointValue = 1,
+    this.loyaltyMinRedeem = 100,
   });
 
   Map<String, dynamic> toMap() => {
@@ -28,6 +45,10 @@ class ShopSettingsModel {
         'taxRate': taxRate,
         'taxInclusive': taxInclusive,
         'lowStockThreshold': lowStockThreshold,
+        'loyaltyEnabled': loyaltyEnabled,
+        'loyaltySpendPerPoint': loyaltySpendPerPoint,
+        'loyaltyPointValue': loyaltyPointValue,
+        'loyaltyMinRedeem': loyaltyMinRedeem,
       };
 
   factory ShopSettingsModel.fromMap(Map<dynamic, dynamic> map) {
@@ -40,6 +61,11 @@ class ShopSettingsModel {
       taxRate: (map['taxRate'] ?? 0).toDouble(),
       taxInclusive: map['taxInclusive'] ?? false,
       lowStockThreshold: map['lowStockThreshold'] ?? 5,
+      loyaltyEnabled: map['loyaltyEnabled'] == true,
+      loyaltySpendPerPoint:
+          (map['loyaltySpendPerPoint'] as num?)?.toDouble() ?? 100,
+      loyaltyPointValue: (map['loyaltyPointValue'] as num?)?.toDouble() ?? 1,
+      loyaltyMinRedeem: (map['loyaltyMinRedeem'] as num?)?.toInt() ?? 100,
     );
   }
 
@@ -52,6 +78,10 @@ class ShopSettingsModel {
     double? taxRate,
     bool? taxInclusive,
     int? lowStockThreshold,
+    bool? loyaltyEnabled,
+    double? loyaltySpendPerPoint,
+    double? loyaltyPointValue,
+    int? loyaltyMinRedeem,
   }) {
     return ShopSettingsModel(
       shopName: shopName ?? this.shopName,
@@ -62,6 +92,10 @@ class ShopSettingsModel {
       taxRate: taxRate ?? this.taxRate,
       taxInclusive: taxInclusive ?? this.taxInclusive,
       lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
+      loyaltyEnabled: loyaltyEnabled ?? this.loyaltyEnabled,
+      loyaltySpendPerPoint: loyaltySpendPerPoint ?? this.loyaltySpendPerPoint,
+      loyaltyPointValue: loyaltyPointValue ?? this.loyaltyPointValue,
+      loyaltyMinRedeem: loyaltyMinRedeem ?? this.loyaltyMinRedeem,
     );
   }
 }

@@ -35,6 +35,16 @@ class InvoicePreviewPage extends StatelessWidget {
   final String cashierId; // staff who processed this sale
   final String invoiceNumber; // e.g. "INV-0001"
 
+  /// Loyalty points used on this sale and their value (included in
+  /// [checkoutDiscount]), and the points it earned.
+  final int pointsRedeemed;
+  final double pointsValue;
+  final int pointsEarned;
+
+  /// When the sale was made, for a past receipt. Null for a sale being made
+  /// now.
+  final DateTime? date;
+
   /// When true, this is a past receipt being viewed (no sale completion).
   final bool readOnly;
 
@@ -54,11 +64,19 @@ class InvoicePreviewPage extends StatelessWidget {
     this.customerId = '',
     this.cashierId = '',
     this.invoiceNumber = '',
+    this.pointsRedeemed = 0,
+    this.pointsValue = 0,
+    this.pointsEarned = 0,
+    this.date,
     this.readOnly = false,
   });
 
   /// The checkout discount is passed in as money, not a percentage.
   double get _checkoutDiscountAmount => checkoutDiscount;
+
+  /// The cashier's own discount, without the points used.
+  double get _manualDiscount =>
+      (checkoutDiscount - pointsValue).clamp(0, double.infinity);
 
   String get _customerName {
     if (customerId.isEmpty) return '';
@@ -99,6 +117,10 @@ class InvoicePreviewPage extends StatelessWidget {
       items: items,
       subtotal: subtotal,
       checkoutDiscount: checkoutDiscount,
+      pointsRedeemed: pointsRedeemed,
+      pointsValue: pointsValue,
+      pointsEarned: pointsEarned,
+      date: date,
       taxRate: taxRate,
       taxInclusive: taxInclusive,
       taxAmount: taxAmount,
@@ -208,7 +230,7 @@ class InvoicePreviewPage extends StatelessWidget {
                               ),
                             ),
                           Text(
-                            Formatters.dateTime(DateTime.now()),
+                            Formatters.dateTime(date ?? DateTime.now()),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: cs.onSurfaceVariant,
                             ),
@@ -374,12 +396,20 @@ class InvoicePreviewPage extends StatelessWidget {
                       const SizedBox(height: AppSpacing.sm),
                     ],
                     // Checkout discount
-                    if (_checkoutDiscountAmount > 0) ...[
+                    if (_manualDiscount > 0.005) ...[
                       _row(
                         theme,
                         "Checkout discount",
-                        "-${Formatters.currency(_checkoutDiscountAmount)}",
+                        "-${Formatters.currency(_manualDiscount)}",
                         valueColor: AppColors.danger,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    if (pointsValue > 0) ...[
+                      _row(
+                        theme,
+                        "Points used ($pointsRedeemed)",
+                        "-${Formatters.currency(pointsValue)}",
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
@@ -417,6 +447,10 @@ class InvoicePreviewPage extends StatelessWidget {
                       _row(theme, "Cash", Formatters.currency(cash)),
                       const SizedBox(height: AppSpacing.sm),
                       _row(theme, "Change", Formatters.currency(change)),
+                    ],
+                    if (pointsEarned > 0) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      _row(theme, "Points earned", "+$pointsEarned"),
                     ],
 
                     const SizedBox(height: AppSpacing.lg),
@@ -485,6 +519,10 @@ class InvoicePreviewPage extends StatelessWidget {
                                   items: items,
                                   subtotal: subtotal,
                                   checkoutDiscount: checkoutDiscount,
+                                  pointsRedeemed: pointsRedeemed,
+                                  pointsValue: pointsValue,
+                                  pointsEarned: pointsEarned,
+                                  date: date,
                                   taxRate: taxRate,
                                   taxInclusive: taxInclusive,
                                   taxAmount: taxAmount,
@@ -545,6 +583,10 @@ class InvoicePreviewPage extends StatelessWidget {
                                   items: items,
                                   subtotal: subtotal,
                                   checkoutDiscount: checkoutDiscount,
+                                  pointsRedeemed: pointsRedeemed,
+                                  pointsValue: pointsValue,
+                                  pointsEarned: pointsEarned,
+                                  date: date,
                                   taxRate: taxRate,
                                   taxInclusive: taxInclusive,
                                   taxAmount: taxAmount,
@@ -578,6 +620,7 @@ class InvoicePreviewPage extends StatelessWidget {
                           change: change,
                           credit: credit,
                           checkoutDiscount: checkoutDiscount,
+                          pointsRedeemed: pointsRedeemed,
                           customerId: customerId,
                           cashierId: cashierId,
                           invoiceNumber: invoiceNumber,
