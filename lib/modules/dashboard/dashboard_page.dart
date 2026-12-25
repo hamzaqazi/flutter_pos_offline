@@ -181,7 +181,7 @@ class DashboardPage extends GetView<DashboardController> {
         banner(
           status: 'FREE PLAN',
           title: 'Unlock your full potential',
-          subtitle: 'Get Returns, Reports, and more with Premium.',
+          subtitle: 'Get credit sales, returns, reports and more with Premium.',
           icon: Icons.workspace_premium_outlined,
           accent: AppColors.seed,
           showUpgrade: true,

@@ -253,6 +253,9 @@ class _TrialBanner extends StatelessWidget {
   }
 }
 
+/// Show the upgrade/pricing bottom sheet from anywhere in the app.
+void showUpgradeSheet(BuildContext context) => _showUpgradeSheet(context);
+
 /// Show the upgrade/pricing bottom sheet.
 void _showUpgradeSheet(BuildContext context, {bool showKeyEntry = false}) {
   showModalBottomSheet(

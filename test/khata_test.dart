@@ -3,6 +3,7 @@ import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/services/khata.dart';
+import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 SaleModel sale(
@@ -58,10 +59,10 @@ void main() {
       Khata.balanceOf('c1', sales: sales, returns: returns, payments: payments),
       closeTo(650, 1e-9),
     );
-    expect(
-      Khata.balances(sales: sales, returns: returns, payments: payments),
-      {'c1': closeTo(650, 1e-9), 'c2': closeTo(900, 1e-9)},
-    );
+    expect(Khata.balances(sales: sales, returns: returns, payments: payments), {
+      'c1': closeTo(650, 1e-9),
+      'c2': closeTo(900, 1e-9),
+    });
 
     final ledger = Khata.ledger(
       'c1',
@@ -87,7 +88,12 @@ void main() {
       isEmpty,
     );
     expect(
-      Khata.balanceOf('c1', sales: sales, returns: const [], payments: payments),
+      Khata.balanceOf(
+        'c1',
+        sales: sales,
+        returns: const [],
+        payments: payments,
+      ),
       0,
     );
   });
@@ -146,5 +152,21 @@ void main() {
     expect(Launcher.whatsAppNumber('0092 300 1234567'), '923001234567');
     expect(Launcher.whatsAppNumber('12345'), '');
     expect(Launcher.whatsAppNumber(''), '');
+  });
+
+  test('credit sales need Premium and a named customer', () {
+    double allowed(double c, {String who = 'c1', bool premium = true}) =>
+        SalesController.allowedCredit(
+          c,
+          total: 1000,
+          customerId: who,
+          premium: premium,
+        );
+
+    expect(allowed(400), 400);
+    expect(allowed(400, premium: false), 0); // free plan: no new credit
+    expect(allowed(400, who: ''), 0); // walk-in customer
+    expect(allowed(1500), 1000); // never more than the bill
+    expect(allowed(-50), 0);
   });
 }

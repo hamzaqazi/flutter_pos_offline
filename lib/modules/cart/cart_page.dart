@@ -21,6 +21,8 @@ import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:ad_shop_pos/modules/customers/customer_form_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/data/services/license_service.dart';
+import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 
 import 'cart_controller.dart';
 
@@ -642,8 +644,11 @@ class CartPage extends GetView<CartController> {
               // credit sale by accident.
               final customersCtl = Get.find<CustomersController>();
               final hasCustomer = selectedCustomerId != null;
+              // Selling on credit is a Premium feature.
+              final creditAllowed = LicenseService.isPremium;
               final creditAmount =
                   !enough &&
+                      creditAllowed &&
                       hasCustomer &&
                       !discountInvalid &&
                       cashController.text.trim().isNotEmpty &&
@@ -926,7 +931,7 @@ class CartPage extends GetView<CartController> {
                           cashController,
                           setState,
                         ),
-                        if (hasCustomer)
+                        if (hasCustomer && creditAllowed)
                           _quickChip(
                             "All on credit",
                             0,
@@ -966,6 +971,7 @@ class CartPage extends GetView<CartController> {
                     // sell on credit instead of only "Insufficient".
                     if (cashController.text.isNotEmpty &&
                         !enough &&
+                        creditAllowed &&
                         !hasCustomer &&
                         !discountInvalid)
                       Padding(
@@ -974,6 +980,48 @@ class CartPage extends GetView<CartController> {
                           "To sell on credit, choose a customer above.",
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    // Free plan, cash short: say credit sales come with
+                    // Premium, and open the plans on tap.
+                    if (cashController.text.isNotEmpty &&
+                        !enough &&
+                        !creditAllowed &&
+                        !discountInvalid)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: InkWell(
+                          onTap: () => showUpgradeSheet(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.xs,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 14,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                                Expanded(
+                                  child: Text(
+                                    "Selling on credit comes with Premium.",
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  "See plans",
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppColors.seed,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

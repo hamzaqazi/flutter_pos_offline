@@ -2,6 +2,7 @@ import 'package:ad_shop_pos/data/models/cart_item_model.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:hive/hive.dart';
 
 import '../../data/models/sale_model.dart';
@@ -118,6 +119,19 @@ class SalesController extends GetxController {
     return 'INV-${nextNum.toString().padLeft(4, '0')}';
   }
 
+  /// What a sale may leave on credit. Only a named customer can owe money,
+  /// never more than the bill, and only on Premium (money already owed can
+  /// still be collected on any plan).
+  static double allowedCredit(
+    double credit, {
+    required double total,
+    required String customerId,
+    required bool premium,
+  }) {
+    if (customerId.isEmpty || !premium) return 0;
+    return credit.clamp(0, total).toDouble();
+  }
+
   void completeSale({
     required double cash,
     required double change,
@@ -168,10 +182,12 @@ class SalesController extends GetxController {
       total: totals.total,
       cash: cash,
       change: change,
-      // Only a named customer can owe money, and never more than the bill.
-      credit: customerId.isEmpty
-          ? 0
-          : credit.clamp(0, totals.total).toDouble(),
+      credit: allowedCredit(
+        credit,
+        total: totals.total,
+        customerId: customerId,
+        premium: LicenseService.isPremium,
+      ),
       discount: totals.savings,
       profit: totals.profit,
       customerId: customerId,
