@@ -11,6 +11,8 @@ abstract class Routes {
   static const customers = '/customers';
   static const staff = '/staff';
   static const timeSheet = '/staff/time-sheet';
+  static const dayClosing = '/day-closing';
+  static const dayClosings = '/day-closing/history';
 
   static const activation = '/activation';
   static const onboarding = '/onboarding';

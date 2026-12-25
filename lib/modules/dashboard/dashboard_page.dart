@@ -1,3 +1,6 @@
+import 'package:ad_shop_pos/data/services/day_closing.dart';
+import 'package:ad_shop_pos/modules/day_closing/day_closing_page.dart';
+import 'package:ad_shop_pos/modules/day_closing/day_closings_controller.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'dart:io';
 
@@ -461,6 +464,12 @@ class DashboardPage extends GetView<DashboardController> {
               label: 'Returns',
               onTap: () => Get.toNamed('/returns'),
             ),
+            _LinkRow(
+              icon: Icons.point_of_sale_outlined,
+              label: 'Close the day',
+              locked: !Access.can(Perm.closeDay),
+              onTap: () => Get.toNamed(Routes.dayClosing),
+            ),
           ],
         ),
       ],
@@ -482,7 +491,28 @@ class DashboardPage extends GetView<DashboardController> {
       final owing = customersCtl.balances;
       final owed = owing.values.fold<double>(0, (a, b) => a + b);
 
-      if (lowStock.isEmpty && owing.isEmpty) return const SizedBox.shrink();
+      // A day with takings that hasn't been closed: today in the evening,
+      // or yesterday for a shop that closes its days.
+      final now = DateTime.now();
+      final closings = Get.find<DayClosingsController>();
+      final yesterday = DateTime(now.year, now.month, now.day - 1);
+      DateTime? unclosed;
+      for (final d in [now, yesterday]) {
+        if (DayClosing.needsClosing(
+          d,
+          now,
+          closed: closings.dayIsClosed(d),
+          figures: figuresFor(d),
+          closedBefore: closings.closings.isNotEmpty,
+        )) {
+          unclosed = DateUtils.dateOnly(d);
+          break;
+        }
+      }
+
+      if (lowStock.isEmpty && owing.isEmpty && unclosed == null) {
+        return const SizedBox.shrink();
+      }
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -490,6 +520,17 @@ class DashboardPage extends GetView<DashboardController> {
           const _GroupHeader('Needs attention'),
           _Group(
             children: [
+              if (unclosed != null)
+                _LinkRow(
+                  icon: Icons.point_of_sale_outlined,
+                  iconColor: AppColors.warning,
+                  label: DateUtils.isSameDay(unclosed, now)
+                      ? 'Today isn\'t closed yet'
+                      : 'Yesterday wasn\'t closed',
+                  locked: !Access.can(Perm.closeDay),
+                  onTap: () =>
+                      Get.toNamed(Routes.dayClosing, arguments: unclosed),
+                ),
               if (outOfStock > 0)
                 _LinkRow(
                   icon: Icons.error_outline_rounded,

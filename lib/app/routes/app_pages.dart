@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/modules/day_closing/day_closing_page.dart';
+import 'package:ad_shop_pos/modules/day_closing/day_closings_page.dart';
 import 'package:ad_shop_pos/app/shell/app_shell.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/modules/activation/activation_screen.dart';
@@ -66,6 +68,20 @@ class AppPages {
       name: Routes.timeSheet,
       page: () =>
           const AccessGuard(perm: Perm.timesheet, child: TimeSheetPage()),
+      transition: Transition.fadeIn,
+      transitionDuration: AppDuration.page,
+    ),
+    GetPage(
+      name: Routes.dayClosing,
+      page: () =>
+          const AccessGuard(perm: Perm.closeDay, child: DayClosingPage()),
+      transition: Transition.fadeIn,
+      transitionDuration: AppDuration.page,
+    ),
+    GetPage(
+      name: Routes.dayClosings,
+      page: () =>
+          const AccessGuard(perm: Perm.closeDay, child: DayClosingsPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),

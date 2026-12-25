@@ -17,6 +17,7 @@ import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/modules/day_closing/day_closings_controller.dart';
 import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
@@ -155,6 +156,11 @@ class ExportService {
       // Shifts (time sheet)
       backup['shifts'] = Get.find<ShiftsController>().shifts
           .map((s) => s.toMap())
+          .toList();
+
+      // End-of-day closes
+      backup['dayClosings'] = Get.find<DayClosingsController>().closings
+          .map((c) => c.toMap())
           .toList();
 
       // Staff

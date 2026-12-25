@@ -144,6 +144,14 @@ class SettingsPage extends GetView<SettingsController> {
             onTap: () => Get.toNamed('/staff/time-sheet'),
             trailing: _lockedTrailing(Perm.timesheet),
           ),
+          AppActionTile(
+            icon: Icons.point_of_sale_outlined,
+            title: "Close the day",
+            subtitle: "Count the drawer and see the day's takings",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/day-closing'),
+            trailing: _lockedTrailing(Perm.closeDay),
+          ),
         ],
       ),
       (

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
 import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
+import 'package:ad_shop_pos/data/models/day_close_model.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
@@ -16,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 /// A backup taken on one phone and restored on another brings back the
-/// khata, staff, shifts and drawer counts exactly.
+/// khata, staff, shifts, drawer counts and day closes exactly.
 ///
 /// Builds the backup in memory and restores it into local test storage: no
 /// file is written to the backups folder and nothing is uploaded.
@@ -31,6 +32,7 @@ void main() {
     'customers',
     'credit_payments',
     'shifts',
+    'day_closings',
     'staff',
     'categories',
   ];
@@ -157,11 +159,31 @@ void main() {
     );
     await Hive.box('shifts').put(closed.id, closed.toMap());
     await Hive.box('shifts').put(open.id, open.toMap());
+    final dayClose = DayCloseModel(
+      id: DayCloseModel.idFor(day),
+      openingCash: 2000,
+      expensesFromDrawer: true,
+      sales: 1,
+      sold: 950,
+      onCredit: 500,
+      paymentsReceived: 100,
+      cashRefunds: 175,
+      expenses: 0,
+      expected: 2375,
+      counted: 2350,
+      floatLeft: 1500,
+      note: 'short 25',
+      closedById: 'bilal',
+      closedBy: 'Bilal',
+      closedAt: day.add(const Duration(hours: 22)),
+    );
+    await Hive.box('day_closings').put(dayClose.id, dayClose.toMap());
 
     final backup = await AutoBackupService.collectForTest();
     // As written to and read back from a file.
     final restored = jsonDecode(jsonEncode(backup)) as Map<String, dynamic>;
     expect(restored['shifts'], hasLength(2));
+    expect(restored['dayClosings'], hasLength(1));
     expect(restored['creditPayments'], hasLength(1));
 
     // ── Phone B: something else on it, which the restore replaces ──
@@ -170,6 +192,7 @@ void main() {
     }
     await settings.put('lastInvoiceNumber', 3);
     await Hive.box('shifts').put('stray', open.toMap());
+    await Hive.box('day_closings').put('2026-01-01', dayClose.toMap());
 
     expect(await ImportService.importBackup(restored), isTrue);
 
@@ -213,6 +236,16 @@ void main() {
     final o = ShiftModel.fromMap(shifts.get('sh2'));
     expect(o.isOpen, isTrue);
     expect(o.openingCash, isNull);
+
+    // The day's close, with its count and what was left in the drawer.
+    final closings = Hive.box('day_closings');
+    expect(closings.keys, ['2026-12-20']);
+    final dc = DayCloseModel.fromMap(closings.get('2026-12-20'));
+    expect(dc.counted, 2350);
+    expect(dc.difference, -25);
+    expect(dc.floatLeft, 1500);
+    expect(dc.closedBy, 'Bilal');
+    expect(dc.note, 'short 25');
 
     // Staff keep their PIN and role; the owner's PIN and the invoice
     // counter carry over, so numbering continues after INV-0042.

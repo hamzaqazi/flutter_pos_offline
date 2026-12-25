@@ -14,6 +14,7 @@ import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/modules/day_closing/day_closings_controller.dart';
 import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
@@ -245,6 +246,14 @@ class ImportService {
         shiftsBox.put(map['id'], map);
       }
 
+      // Import end-of-day closes. Older backups have none.
+      final closings = (data['dayClosings'] as List?) ?? [];
+      final closingsBox = HiveService.dayClosingsBox;
+      for (final c in closings) {
+        final map = Map<String, dynamic>.from(c);
+        closingsBox.put(map['id'], map);
+      }
+
       // Import staff
       final staff = (data['staff'] as List?) ?? [];
       final staffBox = HiveService.staffBox;
@@ -399,6 +408,7 @@ class ImportService {
     await HiveService.customersBox.clear();
     await HiveService.creditPaymentsBox.clear();
     await HiveService.shiftsBox.clear();
+    await HiveService.dayClosingsBox.clear();
     await HiveService.staffBox.clear();
     await Hive.box('categories').clear();
     await settingsBox.clear();
@@ -431,6 +441,9 @@ class ImportService {
     } catch (_) {}
     try {
       Get.find<ShiftsController>().load();
+    } catch (_) {}
+    try {
+      Get.find<DayClosingsController>().load();
     } catch (_) {}
     try {
       Get.find<SettingsController>().loadSettings();
