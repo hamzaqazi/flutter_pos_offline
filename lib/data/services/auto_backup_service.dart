@@ -338,6 +338,11 @@ class AutoBackupService {
   }
 
   /// Collect all data needed for a full backup.
+  /// The backup contents, built without writing or uploading anything.
+  /// For tests only.
+  @visibleForTesting
+  static Future<Map<String, dynamic>> collectForTest() => _collectBackupData();
+
   static Future<Map<String, dynamic>> _collectBackupData() async {
     final backup = <String, dynamic>{
       'version': 1,
