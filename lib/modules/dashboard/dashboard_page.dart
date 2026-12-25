@@ -24,6 +24,8 @@ import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/app/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 
 class DashboardPage extends GetView<DashboardController> {
   const DashboardPage({super.key});
@@ -52,6 +54,7 @@ class DashboardPage extends GetView<DashboardController> {
               final gutter = width >= 600 ? AppSpacing.xxl : AppSpacing.lg;
 
               final primary = <Widget>[
+                const _WorkingNow(),
                 Obx(() => _buildToday(theme, cs)),
                 Obx(() {
                   LicenseService.revision.value;
@@ -60,7 +63,11 @@ class DashboardPage extends GetView<DashboardController> {
                 _buildNotifications(theme, cs),
               ];
               final secondary = <Widget>[
-                _buildShortcuts(),
+                // Rebuilds on a user switch so the locks follow who is working.
+                Obx(() {
+                  Get.find<StaffController>().activeCashierId.value;
+                  return _buildShortcuts();
+                }),
                 Obx(() => _buildAllTime(theme)),
               ];
 
@@ -434,6 +441,7 @@ class DashboardPage extends GetView<DashboardController> {
             _LinkRow(
               icon: Icons.bar_chart_rounded,
               label: 'Reports',
+              locked: !Access.can(Perm.viewReports),
               onTap: () => Get.toNamed('/reports'),
             ),
             _LinkRow(
@@ -444,6 +452,7 @@ class DashboardPage extends GetView<DashboardController> {
             _LinkRow(
               icon: Icons.account_balance_wallet_outlined,
               label: 'Expenses',
+              locked: !Access.can(Perm.expenses),
               onTap: () => Get.toNamed('/expenses'),
             ),
             _LinkRow(
@@ -776,11 +785,15 @@ class _LinkRow extends StatelessWidget {
     required this.onTap,
     this.iconColor,
     this.detail,
+    this.locked = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
+  /// The signed-in person needs approval to open it: a small lock shows.
+  final bool locked;
   final Color? iconColor;
   final String? detail;
 
@@ -809,6 +822,15 @@ class _LinkRow extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (locked)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  child: Icon(
+                    Icons.lock_outline_rounded,
+                    size: 16,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
               Icon(
                 Icons.chevron_right_rounded,
                 size: 20,
@@ -819,6 +841,100 @@ class _LinkRow extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Who is working, shown at the top of Home while staff sign in with their
+/// own PINs. Tap to hand the till to someone else.
+class _WorkingNow extends StatelessWidget {
+  const _WorkingNow();
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      Get.find<StaffController>().activeCashierId.value;
+      if (!Access.staffMode) return const SizedBox.shrink();
+      final theme = Theme.of(context);
+      final cs = theme.colorScheme;
+      final name = Access.currentStaff?.name ?? 'Owner';
+      final since = Access.signedInAt;
+      final now = DateTime.now();
+      final sinceText = since == null
+          ? null
+          : DateUtils.isSameDay(since, now)
+          ? 'since ${TimeOfDay.fromDateTime(since).format(context)}'
+          : 'since ${since.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][since.month - 1]}';
+      final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Material(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: switchUser,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.muted,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      initial,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          [Access.role.label, ?sinceText].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    'Switch',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    });
   }
 }
 

@@ -109,18 +109,40 @@ void main() {
       expect(staff.activeCashierId.value, isNull);
     });
 
-    test('managers approve, cashiers cannot, owner settings need the owner',
-        () async {
-      await LicenseService.setPin('1111');
-      staff.addStaff(member('cash', 'Cashier', '2222'));
-      staff.addStaff(member('mgr', 'Manager', '3333'));
+    test(
+      'unlocking again keeps the sign-in time; a new person resets it',
+      () async {
+        await LicenseService.setPin('1111');
+        staff.addStaff(member('cash', 'Cashier', '2222'));
+        expect(Access.signedInAt, isNull);
 
-      expect(Access.canApprove('3333', Perm.discount), isTrue);
-      expect(Access.canApprove('2222', Perm.discount), isFalse);
-      expect(Access.canApprove('3333', Perm.ownerSettings), isFalse);
-      expect(Access.canApprove('1111', Perm.ownerSettings), isTrue);
-      expect(Access.canApprove('0000', Perm.discount), isFalse);
-    });
+        Access.signIn('cash');
+        final first = Access.signedInAt;
+        expect(first, isNotNull);
+
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        Access.signIn('cash'); // same person unlocks again
+        expect(Access.signedInAt, first);
+
+        Access.signIn(Access.ownerId); // someone else takes over
+        expect(Access.signedInAt!.isAfter(first!), isTrue);
+      },
+    );
+
+    test(
+      'managers approve, cashiers cannot, owner settings need the owner',
+      () async {
+        await LicenseService.setPin('1111');
+        staff.addStaff(member('cash', 'Cashier', '2222'));
+        staff.addStaff(member('mgr', 'Manager', '3333'));
+
+        expect(Access.canApprove('3333', Perm.discount), isTrue);
+        expect(Access.canApprove('2222', Perm.discount), isFalse);
+        expect(Access.canApprove('3333', Perm.ownerSettings), isFalse);
+        expect(Access.canApprove('1111', Perm.ownerSettings), isTrue);
+        expect(Access.canApprove('0000', Perm.discount), isFalse);
+      },
+    );
 
     test('PINs must be unique', () async {
       await LicenseService.setPin('1111');
