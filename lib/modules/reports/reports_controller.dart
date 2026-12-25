@@ -106,6 +106,10 @@ class ReportsController extends GetxController {
       refunds: totalRefunds,
       returnTransactions: totalReturnTransactions,
       profitReversed: totalProfitReversed,
+      profitBeforeExpenses: totalProfit,
+      onCredit: totalOnCredit,
+      creditPaymentsReceived: creditPaymentsReceived,
+      staff: _staffForReport(),
       categories: categoryBreakdownList
           .map(
             (c) => ShopCategory(
@@ -138,6 +142,25 @@ class ReportsController extends GetxController {
       lowStockCount: lowStockProducts.length,
       outOfStockCount: outOfStockProducts.length,
     );
+  }
+
+  /// The "Sales by staff" table: left out when only the owner sold.
+  List<ShopStaffLine> _staffForReport() {
+    final lines = staffLines;
+    if (lines.isEmpty ||
+        (lines.length == 1 && lines.first.personId == 'owner')) {
+      return const [];
+    }
+    return [
+      for (final l in lines)
+        ShopStaffLine(
+          name: l.name,
+          sales: l.sales,
+          netSales: l.netSales,
+          profit: l.profit,
+          worked: l.worked == Duration.zero ? null : l.worked,
+        ),
+    ];
   }
 
   /// Human name of the active range, e.g. "This month" or "Custom range".

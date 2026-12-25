@@ -152,9 +152,29 @@ void main() {
       final profit = cats.values.fold(0.0, (a, l) => a + l.profit);
       expect(revenue, closeTo(sale.total, 1e-6));
       expect(profit, closeTo(sale.profit, 1e-6));
-      // 120 over 6 units = 20 a unit: Tea carries 40, Cups 80.
-      expect(cats['Tea']!.profit, closeTo(400 - 40, 1e-6));
-      expect(cats['Cups']!.profit, closeTo(600 - 80, 1e-6));
+      // The 120 is shared by price: Tea and Cups each sold 1,000, so 60 each.
+      expect(cats['Tea']!.profit, closeTo(400 - 60, 1e-6));
+      expect(cats['Cups']!.profit, closeTo(600 - 60, 1e-6));
+      expect(cats['Tea']!.revenue, closeTo(940, 1e-6));
+    });
+
+    test('a partial refund takes back money and profit that agree', () {
+      // Mixed prices, a discount and tax on top: the refund less its tax and
+      // the cost of the goods is exactly the profit it reverses.
+      final settings = ShopSettingsModel(taxRate: 10);
+      final dear = line('d', 1000, 600, 1);
+      final cheap = line('c', 100, 40, 5);
+      final sale = sell('1', [dear, cheap], discount: 150, settings: settings);
+      for (final item in [dear, cheap]) {
+        final ret = giveBack(sale, item, 1);
+        final tax = sale.taxShareOf(ret.refundAmount);
+        final cost = item.product.purchasePrice;
+        expect(
+          ret.refundAmount - tax - cost,
+          closeTo(ret.refundProfit, 1e-6),
+          reason: item.product.name,
+        );
+      }
     });
 
     test('tax added on top is in revenue, as in the Summary', () {

@@ -295,7 +295,7 @@ class DashboardPage extends GetView<DashboardController> {
       children: [
         _GroupHeader(
           'Today',
-          trailing: formatDate(DateTime.now()),
+          trailing: formatDate(controller.day.value),
           first: true,
         ),
         Card(

@@ -158,7 +158,12 @@ class OrderTotals {
     final paidRatio = saleSubtotal <= 0 ? 1.0 : saleTotal / saleSubtotal;
     final refundPerUnit = discountedPrice * paidRatio;
 
-    final discountPerUnit = saleTotalUnits > 0
+    // The checkout discount comes off each unit in proportion to its price,
+    // the same share the refund above takes, so what a return takes back in
+    // money and in profit always agree.
+    final discountPerUnit = saleSubtotal > 0
+        ? discountedPrice * saleCheckoutDiscountAmount / saleSubtotal
+        : saleTotalUnits > 0
         ? saleCheckoutDiscountAmount / saleTotalUnits
         : 0.0;
     final profitPerUnit =

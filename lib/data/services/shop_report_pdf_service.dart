@@ -49,6 +49,25 @@ class ShopExpenseLine {
 }
 
 /// Everything the report PDF needs, gathered by [ReportsController].
+/// One person's line in the "Sales by staff" table.
+class ShopStaffLine {
+  final String name;
+  final int sales;
+  final double netSales;
+  final double profit;
+
+  /// Hours on shift; null when they never clocked in.
+  final Duration? worked;
+
+  const ShopStaffLine({
+    required this.name,
+    required this.sales,
+    required this.netSales,
+    required this.profit,
+    this.worked,
+  });
+}
+
 class ShopReportData {
   final DateTime start;
   final DateTime end;
@@ -74,6 +93,17 @@ class ShopReportData {
   final double refunds;
   final int returnTransactions;
   final double profitReversed;
+
+  /// Profit after refunds, before expenses (the app's "Profit before
+  /// expenses").
+  final double profitBeforeExpenses;
+
+  /// Left on credit by the period's sales, and khata payments received.
+  final double onCredit;
+  final double creditPaymentsReceived;
+
+  /// Sales per person; empty when only the owner sells.
+  final List<ShopStaffLine> staff;
 
   // Breakdowns.
   final List<ShopCategory> categories;
@@ -107,6 +137,10 @@ class ShopReportData {
     required this.refunds,
     required this.returnTransactions,
     required this.profitReversed,
+    required this.profitBeforeExpenses,
+    this.onCredit = 0,
+    this.creditPaymentsReceived = 0,
+    this.staff = const [],
     required this.categories,
     required this.topProducts,
     required this.expenses,
@@ -165,10 +199,14 @@ class ShopReportPdfService {
           _section('Sales by category', _categoryTable(d.categories)),
           pw.SizedBox(height: 22),
           _section('Top products', _topProductsTable(d.topProducts)),
+          if (d.staff.isNotEmpty) ...[
+            pw.SizedBox(height: 22),
+            _section('Sales by staff', _staffTable(d.staff)),
+          ],
           pw.SizedBox(height: 22),
           _section('Expenses by category', _expenses(d)),
           pw.SizedBox(height: 22),
-          _section('Returns & refunds', _returns(d)),
+          _section('Refunds, discounts & credit', _returns(d)),
           pw.SizedBox(height: 22),
           _section('Inventory snapshot', _inventory(d)),
         ],
@@ -421,7 +459,7 @@ class ShopReportPdfService {
         ),
         pw.SizedBox(height: 10),
         _kpiRow(
-          _kpi('Gross profit', _money(d.grossProfit)),
+          _kpi('Profit before expenses', _money(d.profitBeforeExpenses)),
           _kpi('Expenses', _money(d.totalExpenses), color: _red),
         ),
         pw.SizedBox(height: 10),
@@ -605,12 +643,16 @@ class ShopReportPdfService {
     final neg = d.netProfit < 0;
     return pw.Column(
       children: [
-        _kv('Gross revenue', _money(d.revenue)),
-        _kv('Discounts', '-${_money(d.discounts)}', color: _red),
-        _kv('Tax (net of refunds)', _money(d.tax)),
-        _kv('Cost of goods sold', _money(d.cogs)),
-        _kv('Gross profit', _money(d.grossProfit)),
-        _kv('Refunds & returns', '-${_money(d.refunds)}', color: _red),
+        // Reads top to bottom: sales, less refunds, is revenue; revenue less
+        // the tax in it and the cost of the goods is the profit; less
+        // expenses is net profit.
+        _kv('Sales', _money(d.revenue + d.refunds)),
+        _kv('Refunds', '-${_money(d.refunds)}', color: _red),
+        _kv('Revenue', _money(d.revenue)),
+        if (d.tax.abs() >= 0.01)
+          _kv('Tax in revenue (net of refunds)', '-${_money(d.tax)}'),
+        _kv('Cost of goods sold (net of returns)', '-${_money(d.cogs)}'),
+        _kv('Profit before expenses', _money(d.profitBeforeExpenses)),
         _kv('Expenses', '-${_money(d.totalExpenses)}', color: _red),
         pw.SizedBox(height: 12),
         pw.Container(
@@ -653,6 +695,43 @@ class ShopReportPdfService {
         _kv('Total refunds', _money(d.refunds), color: _red),
         _kv('Return transactions', '${d.returnTransactions}'),
         _kv('Profit reversed', _money(d.profitReversed), color: _red),
+        _kv('Discounts given (already off the bills)', _money(d.discounts)),
+        if (d.onCredit > 0 || d.creditPaymentsReceived > 0) ...[
+          _kv('Sold on credit (not yet paid)', _money(d.onCredit)),
+          _kv('Khata payments received', _money(d.creditPaymentsReceived)),
+        ],
+      ],
+    );
+  }
+
+  static String _hours(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    return '${h}h ${m}m';
+  }
+
+  static pw.Widget _staffTable(List<ShopStaffLine> staff) {
+    const widths = [40.0, 78.0, 74.0, 52.0];
+    return pw.Column(
+      children: [
+        _trow(
+          label: 'Person',
+          values: ['Sales', 'Net sales', 'Profit', 'Hours'],
+          widths: widths,
+          header: true,
+        ),
+        for (var i = 0; i < staff.length; i++)
+          _trow(
+            label: staff[i].name,
+            values: [
+              '${staff[i].sales}',
+              _money(staff[i].netSales),
+              _money(staff[i].profit),
+              staff[i].worked == null ? '-' : _hours(staff[i].worked!),
+            ],
+            widths: widths,
+            zebra: i.isOdd,
+          ),
       ],
     );
   }

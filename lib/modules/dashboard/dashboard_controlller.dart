@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
+import 'package:ad_shop_pos/data/services/day_range.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/expenses/expenses_controller.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
@@ -34,6 +37,9 @@ class DashboardController extends GetxController {
   RxDouble todayProfit = 0.0.obs; // After returns
   RxDouble todayExpenses = 0.0.obs;
 
+  /// The day the "Today" figures are for; changes at midnight.
+  final day = DateTime.now().obs;
+
   @override
   void onInit() {
     super.onInit();
@@ -45,6 +51,26 @@ class DashboardController extends GetxController {
 
     _recalcProducts();
     _recalcSales();
+    _scheduleMidnight();
+  }
+
+  /// Recounts "Today" when the day changes while the app stays open, so the
+  /// Home screen never shows yesterday's takings as today's.
+  Timer? _midnight;
+  void _scheduleMidnight() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      _recalcSales();
+      _scheduleMidnight();
+    });
+  }
+
+  @override
+  void onClose() {
+    _midnight?.cancel();
+    super.onClose();
   }
 
   Future<void> refreshData() async {
@@ -93,13 +119,9 @@ class DashboardController extends GetxController {
 
     // Today's stats
     final now = DateTime.now();
+    day.value = DateTime(now.year, now.month, now.day);
     final todaySalesList = salesController.sales
-        .where(
-          (s) =>
-              s.date.year == now.year &&
-              s.date.month == now.month &&
-              s.date.day == now.day,
-        )
+        .where((s) => inDayRange(s.date, now, now))
         .toList();
     todaySales.value = todaySalesList.length;
     // Today's net revenue = gross sales - refunds
@@ -108,12 +130,7 @@ class DashboardController extends GetxController {
       (sum, s) => sum + s.total,
     );
     final todayReturns = returnsController.returns
-        .where(
-          (r) =>
-              r.date.year == now.year &&
-              r.date.month == now.month &&
-              r.date.day == now.day,
-        )
+        .where((r) => inDayRange(r.date, now, now))
         .toList();
     final todayRefundAmount = todayReturns.fold<double>(
       0,
@@ -132,23 +149,13 @@ class DashboardController extends GetxController {
 
     // Today's returns
     final todayReturnsProfitReversed = returnsController.returns
-        .where(
-          (r) =>
-              r.date.year == now.year &&
-              r.date.month == now.month &&
-              r.date.day == now.day,
-        )
+        .where((r) => inDayRange(r.date, now, now))
         .fold<double>(0, (sum, r) => sum + r.refundProfit);
     todayProfit.value = todayGrossProfit.value - todayReturnsProfitReversed;
 
     // Today's expenses
     todayExpenses.value = expensesController.expenses
-        .where(
-          (e) =>
-              e.date.year == now.year &&
-              e.date.month == now.month &&
-              e.date.day == now.day,
-        )
+        .where((e) => inDayRange(e.date, now, now))
         .fold<double>(0, (sum, e) => sum + e.amount);
   }
 }
