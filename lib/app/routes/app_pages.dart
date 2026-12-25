@@ -18,6 +18,7 @@ import 'package:ad_shop_pos/modules/settings/backup_history_page.dart';
 import 'package:ad_shop_pos/modules/settings/drive_backup_page.dart';
 import 'package:ad_shop_pos/modules/settings/license_page.dart';
 import 'package:ad_shop_pos/modules/staff/staff_page.dart';
+import 'package:ad_shop_pos/modules/staff/time_sheet_page.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:get/get.dart';
@@ -38,8 +39,7 @@ class AppPages {
     ),
     GetPage(
       name: Routes.expenses,
-      page: () =>
-          const AccessGuard(perm: Perm.expenses, child: ExpensesPage()),
+      page: () => const AccessGuard(perm: Perm.expenses, child: ExpensesPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
@@ -59,6 +59,13 @@ class AppPages {
       name: Routes.staff,
       page: () =>
           const AccessGuard(perm: Perm.ownerSettings, child: StaffPage()),
+      transition: Transition.fadeIn,
+      transitionDuration: AppDuration.page,
+    ),
+    GetPage(
+      name: Routes.timeSheet,
+      page: () =>
+          const AccessGuard(perm: Perm.timesheet, child: TimeSheetPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
@@ -110,8 +117,10 @@ class AppPages {
     ),
     GetPage(
       name: Routes.backupHistory,
-      page: () =>
-          const AccessGuard(perm: Perm.ownerSettings, child: BackupHistoryPage()),
+      page: () => const AccessGuard(
+        perm: Perm.ownerSettings,
+        child: BackupHistoryPage(),
+      ),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),

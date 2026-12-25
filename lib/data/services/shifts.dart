@@ -1,0 +1,137 @@
+import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
+import 'package:ad_shop_pos/data/models/sale_model.dart';
+import 'package:ad_shop_pos/data/models/shift_model.dart';
+
+/// What someone took during one shift.
+class ShiftSummary {
+  const ShiftSummary({
+    required this.sales,
+    required this.sold,
+    required this.cashTaken,
+    required this.onCredit,
+    required this.paymentsReceived,
+  });
+
+  /// Number of sales they made.
+  final int sales;
+
+  /// What those sales came to.
+  final double sold;
+
+  /// Paid at the till for those sales (the bill less what went on credit).
+  final double cashTaken;
+
+  /// Left on credit (khata) by those sales.
+  final double onCredit;
+
+  /// Khata payments they received from customers.
+  final double paymentsReceived;
+
+  /// Money that should have come in: sales paid now plus khata payments.
+  double get moneyIn => cashTaken + paymentsReceived;
+}
+
+/// Hours and takings worked out from shifts. Pure: no storage.
+class Shifts {
+  /// Who recorded a sale or payment, as a shift's person: sales by the owner
+  /// carry no cashier id.
+  static bool _by(String cashierId, String personId) =>
+      personId == 'owner' ? cashierId.isEmpty : cashierId == personId;
+
+  static bool _within(DateTime t, ShiftModel s, DateTime now) =>
+      !t.isBefore(s.clockIn) && !t.isAfter(s.clockOut ?? now);
+
+  /// What [shift]'s person took while on it.
+  static ShiftSummary summary(
+    ShiftModel shift, {
+    required List<SaleModel> sales,
+    List<CreditPaymentModel> payments = const [],
+    DateTime? now,
+  }) {
+    final at = now ?? DateTime.now();
+    final mine = sales.where(
+      (s) => _by(s.cashierId, shift.personId) && _within(s.date, shift, at),
+    );
+    var sold = 0.0, credit = 0.0;
+    var count = 0;
+    for (final s in mine) {
+      count++;
+      sold += s.total;
+      credit += s.credit;
+    }
+    final received = payments
+        .where(
+          (p) => _by(p.cashierId, shift.personId) && _within(p.date, shift, at),
+        )
+        .fold<double>(0, (a, p) => a + p.amount);
+    return ShiftSummary(
+      sales: count,
+      sold: sold,
+      cashTaken: sold - credit,
+      onCredit: credit,
+      paymentsReceived: received,
+    );
+  }
+
+  /// Monday 00:00 of the week [day] falls in.
+  static DateTime weekStart(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return d.subtract(Duration(days: d.weekday - DateTime.monday));
+  }
+
+  /// Shifts that started in [from, to), newest first.
+  static List<ShiftModel> between(
+    List<ShiftModel> shifts,
+    DateTime from,
+    DateTime to,
+  ) =>
+      shifts
+          .where((s) => !s.clockIn.isBefore(from) && s.clockIn.isBefore(to))
+          .toList()
+        ..sort((a, b) => b.clockIn.compareTo(a.clockIn));
+
+  /// Time worked per person over [shifts], most hours first. Open shifts
+  /// count up to [now].
+  static List<({String personId, String name, Duration worked, int shifts})>
+  totals(List<ShiftModel> shifts, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    final byPerson = <String, ({String name, Duration worked, int shifts})>{};
+    for (final s in shifts) {
+      final prev = byPerson[s.personId];
+      byPerson[s.personId] = (
+        name: s.name,
+        worked: (prev?.worked ?? Duration.zero) + s.length(at),
+        shifts: (prev?.shifts ?? 0) + 1,
+      );
+    }
+    final list = [
+      for (final e in byPerson.entries)
+        (
+          personId: e.key,
+          name: e.value.name,
+          worked: e.value.worked,
+          shifts: e.value.shifts,
+        ),
+    ]..sort((a, b) => b.worked.compareTo(a.worked));
+    return list;
+  }
+
+  /// "3h 05m", or "45m" under an hour.
+  static String hours(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60);
+    if (h == 0) return '${m}m';
+    return '${h}h ${m.toString().padLeft(2, '0')}m';
+  }
+
+  /// "9:05 AM".
+  static String time(DateTime t) {
+    var h = t.hour % 12;
+    if (h == 0) h = 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    return '$h:$m ${t.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
+  /// A shift left open this long was most likely never clocked out.
+  static const forgotAfter = Duration(hours: 14);
+}

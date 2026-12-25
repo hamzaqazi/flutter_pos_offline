@@ -24,7 +24,8 @@ import 'package:ad_shop_pos/modules/customers/customers_controller.dart';
 import 'package:ad_shop_pos/app/routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:ad_shop_pos/app/widgets/access_guard.dart';
+import 'package:ad_shop_pos/modules/staff/shift_sheet.dart';
+import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 
 class DashboardPage extends GetView<DashboardController> {
@@ -844,8 +845,9 @@ class _LinkRow extends StatelessWidget {
   }
 }
 
-/// Who is working, shown at the top of Home while staff sign in with their
-/// own PINs. Tap to hand the till to someone else.
+/// Who is working and whether they are clocked in, shown at the top of Home
+/// while staff sign in with their own PINs. Tap to clock in or out, or to
+/// hand the till to someone else.
 class _WorkingNow extends StatelessWidget {
   const _WorkingNow();
 
@@ -857,13 +859,11 @@ class _WorkingNow extends StatelessWidget {
       final theme = Theme.of(context);
       final cs = theme.colorScheme;
       final name = Access.currentStaff?.name ?? 'Owner';
-      final since = Access.signedInAt;
-      final now = DateTime.now();
-      final sinceText = since == null
-          ? null
-          : DateUtils.isSameDay(since, now)
-          ? 'since ${TimeOfDay.fromDateTime(since).format(context)}'
-          : 'since ${since.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][since.month - 1]}';
+      // Clock-in state of whoever is signed in.
+      final open = Get.find<ShiftsController>().openShiftOf(currentPersonId());
+      final status = open == null
+          ? 'Not clocked in'
+          : 'On shift since ${shiftTimeLabel(open.clockIn)}';
       final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
 
       return Padding(
@@ -873,7 +873,7 @@ class _WorkingNow extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: switchUser,
+            onTap: () => showShiftSheet(context),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg,
@@ -911,7 +911,7 @@ class _WorkingNow extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          [Access.role.label, ?sinceText].join(' · '),
+                          '${Access.role.label} · $status',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -921,13 +921,20 @@ class _WorkingNow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Text(
-                    'Switch',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w600,
+                  if (open == null)
+                    Text(
+                      'Clock in',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: cs.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: AppColors.textTertiary,
                     ),
-                  ),
                 ],
               ),
             ),

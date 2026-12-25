@@ -14,6 +14,7 @@ import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 
@@ -67,7 +68,8 @@ class ImportService {
       );
 
       // if not a json file, show error and return null
-      if (result != null && result.files.single.extension?.toLowerCase() != 'json') {
+      if (result != null &&
+          result.files.single.extension?.toLowerCase() != 'json') {
         Get.snackbar(
           "Invalid file",
           backgroundColor: AppColors.snackBar,
@@ -235,6 +237,14 @@ class ImportService {
         paymentsBox.put(map['id'], map);
       }
 
+      // Import shifts (time sheet). Older backups have none.
+      final shifts = (data['shifts'] as List?) ?? [];
+      final shiftsBox = HiveService.shiftsBox;
+      for (final s in shifts) {
+        final map = Map<String, dynamic>.from(s);
+        shiftsBox.put(map['id'], map);
+      }
+
       // Import staff
       final staff = (data['staff'] as List?) ?? [];
       final staffBox = HiveService.staffBox;
@@ -276,9 +286,7 @@ class ImportService {
       } else {
         await catBox.put(
           'items',
-          categories
-              .map((c) => Map<String, dynamic>.from(c as Map))
-              .toList(),
+          categories.map((c) => Map<String, dynamic>.from(c as Map)).toList(),
         );
       }
 
@@ -390,6 +398,7 @@ class ImportService {
     await HiveService.returnsBox.clear();
     await HiveService.customersBox.clear();
     await HiveService.creditPaymentsBox.clear();
+    await HiveService.shiftsBox.clear();
     await HiveService.staffBox.clear();
     await Hive.box('categories').clear();
     await settingsBox.clear();
@@ -419,6 +428,9 @@ class ImportService {
     } catch (_) {}
     try {
       Get.find<StaffController>().loadStaff();
+    } catch (_) {}
+    try {
+      Get.find<ShiftsController>().load();
     } catch (_) {}
     try {
       Get.find<SettingsController>().loadSettings();

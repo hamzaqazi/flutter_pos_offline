@@ -24,6 +24,9 @@ enum Perm {
   /// Deleting records: returns, payments, customers.
   deleteRecords('delete records'),
 
+  /// Seeing everyone's hours and correcting clock-in times.
+  timesheet('see and correct the time sheet'),
+
   /// Shop settings, backups and restore, staff, license and PIN.
   /// Owner only: a manager can't approve these.
   ownerSettings('change shop settings');
@@ -54,7 +57,7 @@ enum StaffRole {
   String get summary => switch (this) {
     StaffRole.owner => 'Everything, including settings and backups.',
     StaffRole.manager =>
-      'Discounts, refunds, products, reports and expenses. Not settings.',
+      'Discounts, refunds, products, reports, expenses and the time sheet. Not settings.',
     StaffRole.cashier =>
       'Sales, customers and credit. A manager approves the rest.',
   };

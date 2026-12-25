@@ -13,6 +13,7 @@ import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:workmanager/workmanager.dart';
@@ -322,9 +323,11 @@ class AutoBackupService {
       if (GoogleDriveService.isEnabled && GoogleDriveService.isSignedIn) {
         final uploaded = await GoogleDriveService.uploadBackup(jsonStr);
         lastBackupUploaded = uploaded;
-        debugPrint(uploaded
-            ? '☁️ Auto-backup uploaded to Drive'
-            : '⚠️ Auto-backup Drive upload failed');
+        debugPrint(
+          uploaded
+              ? '☁️ Auto-backup uploaded to Drive'
+              : '⚠️ Auto-backup Drive upload failed',
+        );
       }
 
       return true;
@@ -406,6 +409,14 @@ class AutoBackupService {
       backup['creditPayments'] = cc.payments.map((p) => p.toMap()).toList();
     } catch (_) {
       backup['creditPayments'] = HiveService.creditPaymentsBox.values.toList();
+    }
+
+    // Shifts (time sheet)
+    try {
+      final shc = Get.find<ShiftsController>();
+      backup['shifts'] = shc.shifts.map((s) => s.toMap()).toList();
+    } catch (_) {
+      backup['shifts'] = HiveService.shiftsBox.values.toList();
     }
 
     // Staff

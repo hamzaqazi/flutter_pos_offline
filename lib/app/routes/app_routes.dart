@@ -10,6 +10,7 @@ abstract class Routes {
   static const returns = '/returns';
   static const customers = '/customers';
   static const staff = '/staff';
+  static const timeSheet = '/staff/time-sheet';
 
   static const activation = '/activation';
   static const onboarding = '/onboarding';

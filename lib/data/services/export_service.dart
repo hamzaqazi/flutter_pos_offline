@@ -17,6 +17,7 @@ import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart' show XFile;
@@ -149,6 +150,11 @@ class ExportService {
       // Credit payments (khata)
       backup['creditPayments'] = customersController.payments
           .map((p) => p.toMap())
+          .toList();
+
+      // Shifts (time sheet)
+      backup['shifts'] = Get.find<ShiftsController>().shifts
+          .map((s) => s.toMap())
           .toList();
 
       // Staff

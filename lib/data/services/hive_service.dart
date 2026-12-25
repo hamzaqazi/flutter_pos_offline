@@ -9,4 +9,7 @@ class HiveService {
 
   /// Payments customers made towards what they owe on credit.
   static final creditPaymentsBox = Hive.box('credit_payments');
+
+  /// Staff clock-in and clock-out records (the time sheet).
+  static final shiftsBox = Hive.box('shifts');
 }

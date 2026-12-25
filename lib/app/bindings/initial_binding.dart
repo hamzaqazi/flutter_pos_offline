@@ -11,6 +11,7 @@ import 'package:ad_shop_pos/modules/reports/reports_controller.dart';
 import 'package:ad_shop_pos/modules/returns/returns_controller.dart';
 import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
+import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:get/get.dart';
 
@@ -25,9 +26,13 @@ class InitialBinding extends Bindings {
     Get.put(ReturnsController(), permanent: true);
     Get.put(CustomersController(), permanent: true);
     Get.put(StaffController(), permanent: true);
+    Get.put(ShiftsController(), permanent: true);
     Get.lazyPut(() => DashboardController(), fenix: true);
     Get.lazyPut(() => ProductsController(), fenix: true);
-    Get.put(CartController(), permanent: true); // Shared across tabs (Products + Cart)
+    Get.put(
+      CartController(),
+      permanent: true,
+    ); // Shared across tabs (Products + Cart)
     // Manual hub state (search text, category filter, recently viewed).
     // Permanent so search results survive navigating in and out of guides.
     Get.put(ManualController(), permanent: true);
