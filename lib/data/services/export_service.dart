@@ -23,6 +23,7 @@ import 'package:hive/hive.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart' show XFile;
 import 'package:ad_shop_pos/app/utils/share_helper.dart';
+import 'package:ad_shop_pos/data/services/hive_service.dart';
 
 /// Service for exporting data as CSV files and sharing them.
 class ExportService {
@@ -56,7 +57,7 @@ class ExportService {
       // "Checkout Discount" carries money, not a percentage, since the
       // checkout discount became a fixed amount.
       'Invoice No,Sale ID,Date,Subtotal,Checkout Discount,Tax Amount,Total,'
-      'Cash,Change,Discount Amount,Profit,Customer ID,Items',
+      'Cash,Change,Discount Amount,Profit,Customer ID,Items,Status',
     );
 
     for (final s in sales) {
@@ -67,7 +68,8 @@ class ExportService {
         '"${s.invoiceNumber}","${s.id}","${Formatters.dateTime(s.date)}",${s.subtotal},'
         '${s.checkoutDiscountAmount},${s.taxAmount},${s.total},'
         '${s.cash},${s.change},${s.discount},${s.profit},'
-        '"${s.customerId}","$itemsSummary"',
+        '"${s.customerId}","$itemsSummary",'
+        '"${s.isVoided ? 'Voided: ${s.voidReason.replaceAll('"', "'")}' : 'Completed'}"',
       );
     }
 
@@ -162,6 +164,9 @@ class ExportService {
       backup['dayClosings'] = Get.find<DayClosingsController>().closings
           .map((c) => c.toMap())
           .toList();
+
+      // Activity log
+      backup['auditLog'] = HiveService.auditLogBox.values.toList();
 
       // Staff
       backup['staff'] = staffController.staff.map((s) => s.toMap()).toList();

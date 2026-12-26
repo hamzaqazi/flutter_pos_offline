@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/app/widgets/app_badge.dart';
 import 'dart:typed_data';
 
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
@@ -45,6 +46,9 @@ class InvoicePreviewPage extends StatelessWidget {
   /// now.
   final DateTime? date;
 
+  /// The sale was voided: the receipt says so.
+  final bool voided;
+
   /// When true, this is a past receipt being viewed (no sale completion).
   final bool readOnly;
 
@@ -68,6 +72,7 @@ class InvoicePreviewPage extends StatelessWidget {
     this.pointsValue = 0,
     this.pointsEarned = 0,
     this.date,
+    this.voided = false,
     this.readOnly = false,
   });
 
@@ -121,6 +126,7 @@ class InvoicePreviewPage extends StatelessWidget {
       pointsValue: pointsValue,
       pointsEarned: pointsEarned,
       date: date,
+      voided: voided,
       taxRate: taxRate,
       taxInclusive: taxInclusive,
       taxAmount: taxAmount,
@@ -235,6 +241,15 @@ class InvoicePreviewPage extends StatelessWidget {
                               color: cs.onSurfaceVariant,
                             ),
                           ),
+                          if (voided)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.sm,
+                              ),
+                              child: AppBadge.danger(
+                                label: 'VOIDED · this sale was cancelled',
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -523,6 +538,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   pointsValue: pointsValue,
                                   pointsEarned: pointsEarned,
                                   date: date,
+                                  voided: voided,
                                   taxRate: taxRate,
                                   taxInclusive: taxInclusive,
                                   taxAmount: taxAmount,
@@ -587,6 +603,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   pointsValue: pointsValue,
                                   pointsEarned: pointsEarned,
                                   date: date,
+                                  voided: voided,
                                   taxRate: taxRate,
                                   taxInclusive: taxInclusive,
                                   taxAmount: taxAmount,

@@ -66,7 +66,8 @@ class Khata {
     final owed = <String, double>{};
     final saleCustomer = <String, String>{};
     for (final s in sales) {
-      if (s.customerId.isEmpty) continue;
+      // A voided sale is owed by nobody.
+      if (s.customerId.isEmpty || s.isVoided) continue;
       saleCustomer[s.id] = s.customerId;
       if (s.credit > 0) {
         owed[s.customerId] = (owed[s.customerId] ?? 0) + s.credit;
@@ -115,7 +116,7 @@ class Khata {
         String id, String note})>[];
     final theirSales = <String, SaleModel>{};
     for (final s in sales) {
-      if (s.customerId != customerId) continue;
+      if (s.customerId != customerId || s.isVoided) continue;
       theirSales[s.id] = s;
       if (s.credit > 0) {
         raw.add((

@@ -29,6 +29,12 @@ enum Perm {
   /// Counting the drawer and closing the day.
   closeDay('close the day'),
 
+  /// Voiding a finished sale or changing its customer or note.
+  voidSale('void or change a sale'),
+
+  /// The activity log of voids, refunds, discounts and deletions.
+  activityLog('see the activity log'),
+
   /// Shop settings, backups and restore, staff, license and PIN.
   /// Owner only: a manager can't approve these.
   ownerSettings('change shop settings');
@@ -59,7 +65,7 @@ enum StaffRole {
   String get summary => switch (this) {
     StaffRole.owner => 'Everything, including settings and backups.',
     StaffRole.manager =>
-      'Discounts, refunds, products, reports, expenses, the time sheet and closing the day. Not settings.',
+      'Discounts, refunds, voids, products, reports, expenses, the time sheet and closing the day. Not settings.',
     StaffRole.cashier =>
       'Sales, customers and credit. A manager approves the rest.',
   };

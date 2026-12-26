@@ -21,12 +21,12 @@ class BoughtItem {
 
 /// What a customer buys, worked out from their sales. Pure: no storage.
 class CustomerHistory {
-  /// [customerId]'s sales, newest first.
+  /// [customerId]'s sales, newest first. Voided sales are left out.
   static List<SaleModel> purchases(
     String customerId,
     Iterable<SaleModel> sales,
   ) =>
-      sales.where((s) => s.customerId == customerId).toList()
+      sales.where((s) => s.customerId == customerId && !s.isVoided).toList()
         ..sort((a, b) => b.date.compareTo(a.date));
 
   /// "Basmati Rice ×2, Cooking Oil, +3 more" for a sale's items.

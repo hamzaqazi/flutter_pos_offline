@@ -65,7 +65,7 @@ class StaffReport {
     StaffLine line(String id) =>
         lines.putIfAbsent(id, () => StaffLine(personId: id, name: nameOf(id)));
 
-    for (final s in sales) {
+    for (final s in sales.where((s) => !s.isVoided)) {
       final l = line(personOf(s.cashierId))
         ..sales += 1
         ..sold += s.total

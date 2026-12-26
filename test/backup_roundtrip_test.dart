@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
 import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 import 'package:ad_shop_pos/data/models/day_close_model.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/data/models/return_model.dart';
@@ -33,6 +34,7 @@ void main() {
     'credit_payments',
     'shifts',
     'day_closings',
+    'audit_log',
     'staff',
     'categories',
   ];
@@ -178,12 +180,24 @@ void main() {
       closedAt: day.add(const Duration(hours: 22)),
     );
     await Hive.box('day_closings').put(dayClose.id, dayClose.toMap());
+    await Hive.box('audit_log').put('a1', {
+      'id': 'a1',
+      'at': day.add(const Duration(hours: 15)).toIso8601String(),
+      'action': 'saleVoided',
+      'personId': 'bilal',
+      'personName': 'Bilal',
+      'approvedBy': 'Owner',
+      'summary': 'INV-0041 · Rs 950 · Rung up twice',
+      'refId': 's0',
+      'amount': 950.0,
+    });
 
     final backup = await AutoBackupService.collectForTest();
     // As written to and read back from a file.
     final restored = jsonDecode(jsonEncode(backup)) as Map<String, dynamic>;
     expect(restored['shifts'], hasLength(2));
     expect(restored['dayClosings'], hasLength(1));
+    expect(restored['auditLog'], hasLength(1));
     expect(restored['creditPayments'], hasLength(1));
 
     // ── Phone B: something else on it, which the restore replaces ──
@@ -193,6 +207,14 @@ void main() {
     await settings.put('lastInvoiceNumber', 3);
     await Hive.box('shifts').put('stray', open.toMap());
     await Hive.box('day_closings').put('2026-01-01', dayClose.toMap());
+    await Hive.box('audit_log').put('b1', {
+      'id': 'b1',
+      'at': day.toIso8601String(),
+      'action': 'refund',
+      'personId': 'owner',
+      'personName': 'Owner',
+      'summary': 'on phone B',
+    });
 
     expect(await ImportService.importBackup(restored), isTrue);
 
@@ -246,6 +268,19 @@ void main() {
     expect(dc.floatLeft, 1500);
     expect(dc.closedBy, 'Bilal');
     expect(dc.note, 'short 25');
+
+    // The activity log is merged: phone B keeps its own entries, gains the
+    // backup's, and the restore itself is logged.
+    final log = Hive.box('audit_log');
+    expect(log.containsKey('a1'), isTrue);
+    expect(log.containsKey('b1'), isTrue);
+    final a1 = AuditEntryModel.fromMap(log.get('a1'))!;
+    expect(a1.action, AuditAction.saleVoided);
+    expect(a1.approvedBy, 'Owner');
+    expect(
+      log.values.where((e) => e['action'] == 'backupRestored'),
+      hasLength(1),
+    );
 
     // Staff keep their PIN and role; the owner's PIN and the invoice
     // counter carry over, so numbering continues after INV-0042.

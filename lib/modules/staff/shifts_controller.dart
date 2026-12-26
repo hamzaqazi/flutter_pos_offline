@@ -2,6 +2,10 @@ import 'package:ad_shop_pos/data/models/shift_model.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
 import 'package:get/get.dart';
+import 'package:ad_shop_pos/data/services/shifts.dart';
+import 'package:ad_shop_pos/app/utils/formatters.dart';
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 
 /// Clock-in and clock-out records (the time sheet).
 class ShiftsController extends GetxController {
@@ -63,10 +67,33 @@ class ShiftsController extends GetxController {
   }
 
   /// Saves times a manager corrected by hand.
-  void updateShift(ShiftModel shift) => _save(shift.copyWith(edited: true));
+  void updateShift(ShiftModel shift) {
+    final before = shifts.firstWhereOrNull((s) => s.id == shift.id);
+    _save(shift.copyWith(edited: true));
+    String t(DateTime? d) => d == null ? 'still on' : Shifts.time(d);
+    AuditLogController.record(
+      AuditAction.shiftEdited,
+      [
+        '${shift.name}, ${Formatters.dateShort(shift.clockIn)}',
+        if (before != null)
+          '${t(before.clockIn)}–${t(before.clockOut)} → '
+              '${t(shift.clockIn)}–${t(shift.clockOut)}',
+      ].join(' · '),
+      refId: shift.id,
+    );
+  }
 
   void deleteShift(String id) {
     AutoBackupService.markDataChanged();
+    final s = shifts.firstWhereOrNull((x) => x.id == id);
+    if (s != null) {
+      AuditLogController.record(
+        AuditAction.shiftDeleted,
+        '${s.name}, ${Formatters.dateShort(s.clockIn)} · '
+        '${Shifts.time(s.clockIn)}–${s.clockOut == null ? 'still on' : Shifts.time(s.clockOut!)}',
+        refId: id,
+      );
+    }
     shifts.removeWhere((s) => s.id == id);
     HiveService.shiftsBox.delete(id);
   }

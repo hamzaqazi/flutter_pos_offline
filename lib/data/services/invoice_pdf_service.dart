@@ -48,6 +48,7 @@ class InvoicePdfService {
     double pointsValue = 0,
     int pointsEarned = 0,
     DateTime? date,
+    bool voided = false,
   }) async {
     final pdf = pw.Document();
     // Passed in as money off the bill, not a percentage.
@@ -274,6 +275,20 @@ class InvoicePdfService {
 
               _dashedDivider(),
 
+              if (voided)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(vertical: 4),
+                  child: pw.Center(
+                    child: pw.Text(
+                      'VOIDED - this sale was cancelled',
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                        color: _red,
+                      ),
+                    ),
+                  ),
+                ),
               // ═══════════ Totals ═══════════
               _totalRow('Subtotal', Formatters.currency(subtotal)),
               if (receiptSettings.showDiscountDetails &&

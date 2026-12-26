@@ -13,4 +13,5 @@ class HiveService {
   /// Staff clock-in and clock-out records (the time sheet).
   static final shiftsBox = Hive.box('shifts');
   static final dayClosingsBox = Hive.box('day_closings');
+  static final auditLogBox = Hive.box('audit_log');
 }

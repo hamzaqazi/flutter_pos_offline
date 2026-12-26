@@ -103,7 +103,10 @@ class Loyalty {
   }) {
     final mine = {
       for (final s in sales)
-        if (s.customerId == customerId && s.customerId.isNotEmpty) s.id: s,
+        if (s.customerId == customerId &&
+            s.customerId.isNotEmpty &&
+            !s.isVoided)
+          s.id: s,
     };
     var earned = 0, used = 0;
     final history = <PointsEntry>[];

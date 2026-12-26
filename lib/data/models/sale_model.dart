@@ -47,6 +47,21 @@ class SaleModel {
   final String cashierId; // staff member who processed this sale
   final DateTime date;
 
+  /// Set when the sale was cancelled (voided). A voided sale stays in the
+  /// history, marked, so invoice numbers have no gaps, but it no longer
+  /// counts anywhere: its stock went back and it is left out of reports,
+  /// the day close, the khata and loyalty points.
+  final DateTime? voidedAt;
+  final String voidedBy;
+  final String voidReason;
+
+  /// Who approved the void when the person doing it needed approval.
+  final String voidApprovedBy;
+
+  /// A note added after the sale, and when it was last changed.
+  final String note;
+  final DateTime? editedAt;
+
   SaleModel({
     required this.id,
     this.invoiceNumber = '',
@@ -68,7 +83,54 @@ class SaleModel {
     this.pointsValue = 0,
     this.cashierId = '',
     required this.date,
+    this.voidedAt,
+    this.voidedBy = '',
+    this.voidReason = '',
+    this.voidApprovedBy = '',
+    this.note = '',
+    this.editedAt,
   });
+
+  bool get isVoided => voidedAt != null;
+
+  /// This sale with [changes] applied: every field kept unless given.
+  SaleModel copyWith({
+    String? customerId,
+    int? pointsEarned,
+    String? note,
+    DateTime? editedAt,
+    DateTime? voidedAt,
+    String? voidedBy,
+    String? voidReason,
+    String? voidApprovedBy,
+  }) => SaleModel(
+    id: id,
+    invoiceNumber: invoiceNumber,
+    items: items,
+    subtotal: subtotal,
+    checkoutDiscount: checkoutDiscount,
+    checkoutDiscountIsPercent: checkoutDiscountIsPercent,
+    taxAmount: taxAmount,
+    total: total,
+    cash: cash,
+    change: change,
+    credit: credit,
+    discount: discount,
+    profit: profit,
+    profitExcludesInclusiveTax: profitExcludesInclusiveTax,
+    customerId: customerId ?? this.customerId,
+    pointsEarned: pointsEarned ?? this.pointsEarned,
+    pointsRedeemed: pointsRedeemed,
+    pointsValue: pointsValue,
+    cashierId: cashierId,
+    date: date,
+    voidedAt: voidedAt ?? this.voidedAt,
+    voidedBy: voidedBy ?? this.voidedBy,
+    voidReason: voidReason ?? this.voidReason,
+    voidApprovedBy: voidApprovedBy ?? this.voidApprovedBy,
+    note: note ?? this.note,
+    editedAt: editedAt ?? this.editedAt,
+  );
 
   /// The checkout discount the cashier gave, without the points used.
   double get manualDiscountAmount =>
@@ -161,6 +223,12 @@ class SaleModel {
       'pointsValue': pointsValue,
       'cashierId': cashierId,
       'date': date.toIso8601String(),
+      'voidedAt': voidedAt?.toIso8601String(),
+      'voidedBy': voidedBy,
+      'voidReason': voidReason,
+      'voidApprovedBy': voidApprovedBy,
+      'note': note,
+      'editedAt': editedAt?.toIso8601String(),
     };
   }
 
@@ -188,6 +256,12 @@ class SaleModel {
       pointsValue: (data['pointsValue'] as num?)?.toDouble() ?? 0,
       cashierId: data['cashierId'] ?? '',
       date: DateTime.parse(data['date']),
+      voidedAt: DateTime.tryParse(data['voidedAt'] ?? ''),
+      voidedBy: data['voidedBy'] ?? '',
+      voidReason: data['voidReason'] ?? '',
+      voidApprovedBy: data['voidApprovedBy'] ?? '',
+      note: data['note'] ?? '',
+      editedAt: DateTime.tryParse(data['editedAt'] ?? ''),
     );
   }
 }

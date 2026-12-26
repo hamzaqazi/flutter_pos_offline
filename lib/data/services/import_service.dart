@@ -18,6 +18,8 @@ import 'package:ad_shop_pos/modules/day_closing/day_closings_controller.dart';
 import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 
 /// Service for importing data from a JSON backup file.
 class ImportService {
@@ -254,6 +256,14 @@ class ImportService {
         closingsBox.put(map['id'], map);
       }
 
+      // The activity log is merged, not replaced: the backup's entries are
+      // added to this phone's, so a restore can't wipe out the record.
+      final log = (data['auditLog'] as List?) ?? [];
+      for (final e in log) {
+        final map = Map<String, dynamic>.from(e);
+        HiveService.auditLogBox.put(map['id'], map);
+      }
+
       // Import staff
       final staff = (data['staff'] as List?) ?? [];
       final staffBox = HiveService.staffBox;
@@ -341,6 +351,15 @@ class ImportService {
 
       // Reload all controllers
       await _reloadAllControllers();
+
+      AuditLogController.record(
+        AuditAction.backupRestored,
+        [
+          '${(data['sales'] as List?)?.length ?? 0} sales',
+          '${(data['products'] as List?)?.length ?? 0} products',
+          '${(data['customers'] as List?)?.length ?? 0} customers',
+        ].join(' · '),
+      );
 
       return true;
     } catch (e) {
@@ -444,6 +463,9 @@ class ImportService {
     } catch (_) {}
     try {
       Get.find<DayClosingsController>().load();
+    } catch (_) {}
+    try {
+      Get.find<AuditLogController>().load();
     } catch (_) {}
     try {
       Get.find<SettingsController>().loadSettings();

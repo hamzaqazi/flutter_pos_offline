@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/sales/sale_actions.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/app/shell/app_shell_app_bar.dart';
@@ -130,10 +131,9 @@ class SalesHistoryPage extends GetView<SalesController> {
                                   x.date.month == day.month &&
                                   x.date.day == day.day,
                             );
-                            final dayTotal = daySales.fold<double>(
-                              0,
-                              (sum, x) => sum + x.total,
-                            );
+                            final dayTotal = daySales
+                                .where((x) => !x.isVoided)
+                                .fold<double>(0, (sum, x) => sum + x.total);
                             children.add(
                               _DayHeader(
                                 label: _dayLabel(day),
@@ -154,6 +154,7 @@ class SalesHistoryPage extends GetView<SalesController> {
                               sale: sale,
                               returnsCtrl: returnsCtrl,
                               onReturn: () async {
+                                if (sale.isVoided) return;
                                 if (!LicenseService.isPremium) {
                                   _showUpgradeDialog(context);
                                   return;
@@ -289,6 +290,8 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Voided sales don't count.
+    final sales = this.sales.where((s) => !s.isVoided).toList();
 
     final saleIds = sales.map((s) => s.id).toSet();
     final filteredReturns = returnsCtrl.returns
@@ -445,6 +448,7 @@ class _SaleRow extends StatelessWidget {
         pointsValue: sale.pointsValue,
         pointsEarned: sale.pointsEarned,
         date: sale.date,
+        voided: sale.isVoided,
         readOnly: true,
       ),
     );
@@ -484,14 +488,23 @@ class _SaleRow extends StatelessWidget {
         '${t.hour % 12 == 0 ? 12 : t.hour % 12}:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
     final meta = [
       time,
-      '$itemCount item${itemCount == 1 ? '' : 's'}',
-      if (customerName != null) customerName,
-      if (sale.isCredit) '${Formatters.currency(sale.credit)} on credit',
+      if (sale.isVoided)
+        sale.voidReason.isEmpty
+            ? 'Voided by ${sale.voidedBy}'
+            : 'Voided: ${sale.voidReason}'
+      else ...[
+        '$itemCount item${itemCount == 1 ? '' : 's'}',
+        if (customerName != null) customerName,
+        if (sale.isCredit) '${Formatters.currency(sale.credit)} on credit',
+        if (sale.note.isNotEmpty) sale.note,
+      ],
     ].join(' · ');
 
     // Status line under the amount: return state wins, then loss, then profit.
     Widget status;
-    if (fullyReturned) {
+    if (sale.isVoided) {
+      status = AppBadge.danger(label: 'Voided');
+    } else if (fullyReturned) {
       status = AppBadge.danger(label: 'Returned');
     } else if (partiallyReturned) {
       status = Text(
@@ -560,10 +573,12 @@ class _SaleRow extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     fontFeatures: AppText.tabular,
                     // A fully refunded sale is no longer money taken.
-                    decoration: fullyReturned
+                    decoration: fullyReturned || sale.isVoided
                         ? TextDecoration.lineThrough
                         : null,
-                    color: fullyReturned ? cs.onSurfaceVariant : null,
+                    color: fullyReturned || sale.isVoided
+                        ? cs.onSurfaceVariant
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -576,6 +591,8 @@ class _SaleRow extends StatelessWidget {
               onSelected: (v) {
                 if (v == 'receipt') _openReceipt();
                 if (v == 'return') onReturn();
+                if (v == 'edit') showEditSaleSheet(context, sale);
+                if (v == 'void') showVoidSaleSheet(context, sale);
               },
               itemBuilder: (_) => [
                 const PopupMenuItem(
@@ -586,8 +603,23 @@ class _SaleRow extends StatelessWidget {
                   value: 'return',
                   // Nothing left to give back once the whole sale has been
                   // returned.
-                  enabled: !fullyReturned,
+                  enabled: !fullyReturned && !sale.isVoided,
                   child: const Text('Process return'),
+                ),
+                PopupMenuItem(
+                  value: 'edit',
+                  enabled: !sale.isVoided,
+                  child: const Text('Change customer or note'),
+                ),
+                PopupMenuItem(
+                  value: 'void',
+                  enabled: !sale.isVoided,
+                  child: Text(
+                    'Void sale',
+                    style: TextStyle(
+                      color: sale.isVoided ? null : AppColors.danger,
+                    ),
+                  ),
                 ),
               ],
             ),

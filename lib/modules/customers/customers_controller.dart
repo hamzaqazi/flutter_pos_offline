@@ -7,6 +7,9 @@ import 'package:ad_shop_pos/modules/returns/returns_controller.dart';
 import 'package:ad_shop_pos/modules/sales/sales_controller.dart';
 import 'package:get/get.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
+import 'package:ad_shop_pos/app/utils/formatters.dart';
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 
 class CustomersController extends GetxController {
   final customers = <CustomerModel>[].obs;
@@ -63,6 +66,14 @@ class CustomersController extends GetxController {
   bool deleteCustomer(String id) {
     if (balanceOf(id) > 0) return false;
     AutoBackupService.markDataChanged();
+    final c = findById(id);
+    AuditLogController.record(
+      AuditAction.customerDeleted,
+      c == null
+          ? 'A customer'
+          : (c.phone.isEmpty ? c.name : '${c.name} · ${c.phone}'),
+      refId: id,
+    );
     customers.removeWhere((c) => c.id == id);
     HiveService.customersBox.delete(id);
     return true;
@@ -144,6 +155,16 @@ class CustomersController extends GetxController {
   /// Removes a payment recorded by mistake; the balance goes back up.
   void deletePayment(String id) {
     AutoBackupService.markDataChanged();
+    final p = payments.firstWhereOrNull((x) => x.id == id);
+    if (p != null) {
+      AuditLogController.record(
+        AuditAction.paymentDeleted,
+        '${findById(p.customerId)?.name ?? 'A customer'} · '
+        '${Formatters.currency(p.amount)} from ${Formatters.dateShort(p.date)}',
+        refId: id,
+        amount: p.amount,
+      );
+    }
     payments.removeWhere((p) => p.id == id);
     HiveService.creditPaymentsBox.delete(id);
   }

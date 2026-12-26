@@ -433,6 +433,9 @@ class AutoBackupService {
       backup['dayClosings'] = HiveService.dayClosingsBox.values.toList();
     }
 
+    // Activity log
+    backup['auditLog'] = HiveService.auditLogBox.values.toList();
+
     // Staff
     try {
       final sc = Get.find<StaffController>();

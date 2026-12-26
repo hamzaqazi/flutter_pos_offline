@@ -13,6 +13,7 @@ abstract class Routes {
   static const timeSheet = '/staff/time-sheet';
   static const dayClosing = '/day-closing';
   static const dayClosings = '/day-closing/history';
+  static const activityLog = '/activity-log';
 
   static const activation = '/activation';
   static const onboarding = '/onboarding';

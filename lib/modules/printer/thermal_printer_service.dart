@@ -80,6 +80,7 @@ class ThermalPrinterService {
     double pointsValue = 0,
     int pointsEarned = 0,
     DateTime? date,
+    bool voided = false,
   }) async {
     try {
       final receiptSettings = SettingsService.getReceiptSettings();
@@ -125,6 +126,7 @@ class ThermalPrinterService {
         pointsValue: pointsValue,
         pointsEarned: pointsEarned,
         date: date,
+        voided: voided,
         receiptSettings: receiptSettings,
         shopSettings: shopSettings,
       );
@@ -182,6 +184,7 @@ class ThermalPrinterService {
     double pointsValue = 0,
     int pointsEarned = 0,
     DateTime? date,
+    bool voided = false,
     required ReceiptSettingsModel receiptSettings,
     required shopSettings,
   }) async {
@@ -341,6 +344,14 @@ class ThermalPrinterService {
     }
 
     bytes += generator.hr();
+
+    if (voided) {
+      bytes += generator.text(
+        '*** VOIDED ***',
+        styles: const PosStyles(align: PosAlign.center, bold: true),
+      );
+      bytes += generator.hr();
+    }
 
     // --- Totals ---
     bytes += generator.text('Subtotal: $cur ${subtotal.toStringAsFixed(0)}');

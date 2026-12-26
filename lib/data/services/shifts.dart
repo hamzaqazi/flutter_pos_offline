@@ -60,7 +60,10 @@ class Shifts {
   }) {
     final at = now ?? DateTime.now();
     final mine = sales.where(
-      (s) => _by(s.cashierId, shift.personId) && _within(s.date, shift, at),
+      (s) =>
+          !s.isVoided &&
+          _by(s.cashierId, shift.personId) &&
+          _within(s.date, shift, at),
     );
     var sold = 0.0, credit = 0.0;
     var count = 0;

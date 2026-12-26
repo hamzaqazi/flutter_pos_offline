@@ -23,6 +23,7 @@ import 'package:ad_shop_pos/modules/staff/staff_page.dart';
 import 'package:ad_shop_pos/modules/staff/time_sheet_page.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
+import 'package:ad_shop_pos/modules/audit/audit_log_page.dart';
 import 'package:get/get.dart';
 
 import 'app_routes.dart';
@@ -82,6 +83,13 @@ class AppPages {
       name: Routes.dayClosings,
       page: () =>
           const AccessGuard(perm: Perm.closeDay, child: DayClosingsPage()),
+      transition: Transition.fadeIn,
+      transitionDuration: AppDuration.page,
+    ),
+    GetPage(
+      name: Routes.activityLog,
+      page: () =>
+          const AccessGuard(perm: Perm.activityLog, child: AuditLogPage()),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),

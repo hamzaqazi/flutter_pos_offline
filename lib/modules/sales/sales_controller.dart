@@ -8,7 +8,12 @@ import 'package:hive/hive.dart';
 import '../../data/models/sale_model.dart';
 import '../../app/utils/formatters.dart';
 import '../../data/services/hive_service.dart';
+import '../../data/models/audit_entry_model.dart';
+import '../../data/models/return_model.dart';
 import '../../data/models/shop_settings_model.dart';
+import '../../data/services/access.dart';
+import '../audit/audit_log_controller.dart';
+import '../returns/returns_controller.dart';
 import '../../data/services/loyalty.dart';
 import '../../data/services/order_totals.dart';
 import '../../data/services/settings_service.dart';
@@ -18,6 +23,10 @@ import '../customers/customers_controller.dart';
 
 class SalesController extends GetxController {
   final sales = <SaleModel>[].obs;
+
+  /// Sales that count: every sale except voided ones. Reports, Home, the day
+  /// close, shifts, the khata and loyalty points read these.
+  List<SaleModel> get activeSales => sales.where((s) => !s.isVoided).toList();
 
   // Search & filter state. The search box renders from this and writes back
   // to it; the text itself is owned by the field's own state (see
@@ -93,9 +102,146 @@ class SalesController extends GetxController {
           pointsValue: (e['pointsValue'] as num?)?.toDouble() ?? 0,
           cashierId: e['cashierId'] ?? '',
           date: DateTime.tryParse(e['date'] ?? '') ?? DateTime.now(),
+          voidedAt: DateTime.tryParse(e['voidedAt'] ?? ''),
+          voidedBy: e['voidedBy'] ?? '',
+          voidReason: e['voidReason'] ?? '',
+          voidApprovedBy: e['voidApprovedBy'] ?? '',
+          note: e['note'] ?? '',
+          editedAt: DateTime.tryParse(e['editedAt'] ?? ''),
         );
       }).toList(),
     );
+  }
+
+  /// Why [sale] can't be voided, or null when it can.
+  String? whyCantVoid(SaleModel sale) {
+    if (sale.isVoided) return 'This sale is already voided.';
+    final returns = Get.isRegistered<ReturnsController>()
+        ? Get.find<ReturnsController>().returns
+        : const <ReturnModel>[];
+    if (returns.any((r) => r.saleId == sale.id)) {
+      return 'Items from this sale were already returned. Return the rest '
+          'instead of voiding it.';
+    }
+    return null;
+  }
+
+  /// Cancels [sale]: puts its items back in stock and marks it voided, with
+  /// [reason]. It stays in the history but stops counting everywhere.
+  bool voidSale(SaleModel sale, String reason) {
+    if (whyCantVoid(sale) != null) return false;
+    AutoBackupService.markDataChanged();
+    final staff = Access.currentStaff;
+    final approver = AuditLogController.peekApprover();
+    final voided = sale.copyWith(
+      voidedAt: DateTime.now(),
+      voidedBy: staff?.name ?? 'Owner',
+      voidReason: reason.trim(),
+      voidApprovedBy: approver,
+    );
+    _save(voided);
+
+    if (Get.isRegistered<ProductsController>()) {
+      final products = Get.find<ProductsController>();
+      for (final item in sale.items) {
+        final p = products.products.firstWhereOrNull(
+          (x) => x.id == item.product.id,
+        );
+        if (p != null) products.updateStock(p.id, p.stock + item.quantity);
+      }
+    }
+
+    AuditLogController.record(
+      AuditAction.saleVoided,
+      [
+        sale.invoiceNumber.isEmpty ? 'A sale' : sale.invoiceNumber,
+        Formatters.currency(sale.total),
+        if (reason.trim().isNotEmpty) reason.trim(),
+      ].join(' · '),
+      refId: sale.id,
+      amount: sale.total,
+    );
+    return true;
+  }
+
+  /// Why [sale]'s customer can't be changed, or null when it can.
+  static String? whyCantChangeCustomer(SaleModel sale) {
+    if (sale.isVoided) return 'This sale is voided.';
+    if (sale.credit > 0) {
+      return 'Part of this sale is on credit, owed by its customer. Void it '
+          'and sell again to change who owes it.';
+    }
+    if (sale.pointsRedeemed > 0) {
+      return 'Loyalty points were used on this sale. Void it and sell again '
+          'to change the customer.';
+    }
+    return null;
+  }
+
+  /// The points [sale] earns after its customer becomes [customerId]: none
+  /// for a walk-in, what it already earned when it had a customer, else what
+  /// it would earn now.
+  static int pointsAfterCustomerChange(
+    SaleModel sale,
+    String customerId, {
+    required bool loyaltyOn,
+    required ShopSettingsModel settings,
+  }) {
+    if (customerId.isEmpty) return 0;
+    if (sale.pointsEarned > 0) return sale.pointsEarned;
+    return loyaltyOn ? Loyalty.earnedFor(sale.total, settings) : 0;
+  }
+
+  /// Changes [sale]'s customer and note. The money, items and stock stay as
+  /// they are; to change those, void the sale and sell again.
+  bool editSale(SaleModel sale, {String? customerId, String? note}) {
+    final changeCustomer = customerId != null && customerId != sale.customerId;
+    if (changeCustomer && whyCantChangeCustomer(sale) != null) return false;
+    final newNote = note?.trim();
+    final changeNote = newNote != null && newNote != sale.note;
+    if (!changeCustomer && !changeNote) return true;
+    AutoBackupService.markDataChanged();
+
+    final settings = SettingsService.getSettings();
+    final edited = sale.copyWith(
+      customerId: changeCustomer ? customerId : null,
+      pointsEarned: changeCustomer
+          ? pointsAfterCustomerChange(
+              sale,
+              customerId,
+              loyaltyOn: settings.loyaltyEnabled && LicenseService.isPremium,
+              settings: settings,
+            )
+          : null,
+      note: changeNote ? newNote : null,
+      editedAt: DateTime.now(),
+    );
+    _save(edited);
+
+    String nameOf(String id) {
+      if (id.isEmpty) return 'Walk-in';
+      return Get.isRegistered<CustomersController>()
+          ? Get.find<CustomersController>().findById(id)?.name ?? 'a customer'
+          : 'a customer';
+    }
+
+    AuditLogController.record(
+      AuditAction.saleEdited,
+      [
+        sale.invoiceNumber.isEmpty ? 'A sale' : sale.invoiceNumber,
+        if (changeCustomer)
+          'customer ${nameOf(sale.customerId)} → ${nameOf(customerId)}',
+        if (changeNote) newNote.isEmpty ? 'note removed' : 'note: $newNote',
+      ].join(' · '),
+      refId: sale.id,
+    );
+    return true;
+  }
+
+  void _save(SaleModel sale) {
+    HiveService.salesBox.put(sale.id, sale.toMap());
+    final i = sales.indexWhere((s) => s.id == sale.id);
+    if (i != -1) sales[i] = sale;
   }
 
   /// The points a sale may use, and the checkout discount with their value.
@@ -319,6 +465,19 @@ class SalesController extends GetxController {
     });
 
     sales.add(sale);
+
+    // A cashier's own discount goes in the activity log (points a customer
+    // uses are theirs, not a discount someone gave).
+    final manual = sale.manualDiscountAmount;
+    if (manual > 0.005) {
+      AuditLogController.record(
+        AuditAction.discount,
+        '${sale.invoiceNumber} · ${Formatters.currency(manual)} off a '
+        '${Formatters.currency(sale.total + manual)} bill',
+        refId: sale.id,
+        amount: manual,
+      );
+    }
     cart.clearCart();
 
     Get.snackbar(

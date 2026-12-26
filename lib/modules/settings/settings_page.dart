@@ -154,6 +154,14 @@ class SettingsPage extends GetView<SettingsController> {
             onTap: () => Get.toNamed('/day-closing'),
             trailing: _lockedTrailing(Perm.closeDay),
           ),
+          AppActionTile(
+            icon: Icons.history_rounded,
+            title: "Activity log",
+            subtitle: "Voids, refunds, discounts and who did them",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/activity-log'),
+            trailing: _lockedTrailing(Perm.activityLog),
+          ),
         ],
       ),
       (

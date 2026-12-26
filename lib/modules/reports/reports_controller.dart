@@ -186,7 +186,8 @@ class ReportsController extends GetxController {
   /// Sales filtered by date range.
   List<SaleModel> get filteredSales {
     return _salesController.sales.where((sale) {
-      return inDayRange(sale.date, startDate.value, endDate.value);
+      return !sale.isVoided &&
+          inDayRange(sale.date, startDate.value, endDate.value);
     }).toList();
   }
 

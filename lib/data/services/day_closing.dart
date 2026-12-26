@@ -103,7 +103,7 @@ class DayClosing {
     var count = 0;
     var sold = 0.0, credit = 0.0, received = 0.0, cashBack = 0.0;
     var refunds = 0.0;
-    for (final s in sales.where((s) => on(s.date))) {
+    for (final s in sales.where((s) => on(s.date) && !s.isVoided)) {
       count++;
       sold += s.total;
       credit += s.credit;

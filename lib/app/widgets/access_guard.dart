@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/modules/activation/pin_lock_screen.dart';
@@ -11,6 +12,9 @@ import 'package:get/get.dart';
 /// otherwise asks a manager (or the owner, for owner-only things) to
 /// approve with their PIN. Returns whether to go ahead.
 Future<bool> ensureAccess(BuildContext context, Perm perm) async {
+  // Who approves is noted for the activity log; nobody when no approval
+  // was needed.
+  AuditLogController.pendingApprover = null;
   if (Access.can(perm)) return true;
   final ok = await showModalBottomSheet<bool>(
     context: context,
@@ -137,6 +141,10 @@ class _ApprovalSheetState extends State<_ApprovalSheet> with PinLockoutMixin {
     if (!mounted) return;
     _checking = true;
     if (Access.canApprove(_pin, widget.perm)) {
+      final who = Access.identify(_pin);
+      AuditLogController.pendingApprover = who == Access.ownerId
+          ? 'Owner'
+          : Get.find<StaffController>().findById(who ?? '')?.name ?? '';
       HapticFeedback.lightImpact();
       Navigator.of(context).pop(true);
       return;

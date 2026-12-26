@@ -93,14 +93,14 @@ class DashboardController extends GetxController {
 
   void _recalcSales() {
     // All-time stats
-    totalSales.value = salesController.sales.length;
+    totalSales.value = salesController.activeSales.length;
     // Net revenue = gross sales - refunds
-    final grossRevenue = salesController.sales.fold<double>(
+    final grossRevenue = salesController.activeSales.fold<double>(
       0,
       (sum, sale) => sum + sale.total,
     );
     totalRevenue.value = grossRevenue - returnsController.totalRefunds;
-    totalGrossProfit.value = salesController.sales.fold<double>(
+    totalGrossProfit.value = salesController.activeSales.fold<double>(
       0,
       (sum, sale) => sum + sale.profit,
     );
@@ -120,7 +120,7 @@ class DashboardController extends GetxController {
     // Today's stats
     final now = DateTime.now();
     day.value = DateTime(now.year, now.month, now.day);
-    final todaySalesList = salesController.sales
+    final todaySalesList = salesController.activeSales
         .where((s) => inDayRange(s.date, now, now))
         .toList();
     todaySales.value = todaySalesList.length;

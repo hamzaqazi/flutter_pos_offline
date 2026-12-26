@@ -31,6 +31,7 @@ void openSaleReceipt(SaleModel sale) {
       pointsValue: sale.pointsValue,
       pointsEarned: sale.pointsEarned,
       date: sale.date,
+      voided: sale.isVoided,
       readOnly: true,
     ),
   );

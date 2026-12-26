@@ -10,6 +10,8 @@ import 'package:get/get.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:ad_shop_pos/data/services/day_range.dart';
 import 'package:hive/hive.dart';
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 
 class ReturnsController extends GetxController {
   final returns = <ReturnModel>[].obs;
@@ -76,6 +78,23 @@ class ReturnsController extends GetxController {
     HiveService.returnsBox.put(returnId, returnRecord.toMap());
     returns.add(returnRecord);
 
+    final inv =
+        Get.find<SalesController>().sales
+            .firstWhereOrNull((s) => s.id == saleId)
+            ?.invoiceNumber ??
+        '';
+    AuditLogController.record(
+      AuditAction.refund,
+      [
+        inv.isEmpty ? 'A sale' : inv,
+        _fmtCurrency(totalRefund),
+        '${validItems.fold<int>(0, (s, i) => s + i.returnQty)} item(s)',
+        if (reason.trim().isNotEmpty) reason.trim(),
+      ].join(' · '),
+      refId: returnId,
+      amount: totalRefund,
+    );
+
     // Auto-restock returned items
     final productsController = Get.find<ProductsController>();
     for (final item in validItems) {
@@ -112,6 +131,21 @@ class ReturnsController extends GetxController {
   /// Delete a return record (does NOT undo the restock).
   void deleteReturn(String id) {
     AutoBackupService.markDataChanged();
+    final r = returns.firstWhereOrNull((x) => x.id == id);
+    if (r != null) {
+      final inv =
+          Get.find<SalesController>().sales
+              .firstWhereOrNull((s) => s.id == r.saleId)
+              ?.invoiceNumber ??
+          '';
+      AuditLogController.record(
+        AuditAction.returnDeleted,
+        '${inv.isEmpty ? 'A return' : 'Return on $inv'} · '
+        '${_fmtCurrency(r.refundAmount)}',
+        refId: id,
+        amount: r.refundAmount,
+      );
+    }
     returns.removeWhere((r) => r.id == id);
     HiveService.returnsBox.delete(id);
   }
@@ -122,8 +156,7 @@ class ReturnsController extends GetxController {
   }
 
   /// Total refund amount across all returns.
-  double get totalRefunds =>
-      returns.fold(0, (sum, r) => sum + r.refundAmount);
+  double get totalRefunds => returns.fold(0, (sum, r) => sum + r.refundAmount);
 
   /// Total profit reversed across all returns.
   double get totalProfitReversed =>
