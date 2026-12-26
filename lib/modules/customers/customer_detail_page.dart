@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/services/customer_history.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
@@ -324,7 +325,14 @@ Future<void> showReceivePaymentSheet(
   final owed = controller.balanceOf(customer.id);
   final amountCtl = TextEditingController(text: _plain(owed));
   final noteCtl = TextEditingController();
-  final symbol = SettingsService.getSettings().currencySymbol;
+  final refCtl = TextEditingController();
+  final settings = SettingsService.getSettings();
+  final symbol = settings.currencySymbol;
+  final offered = [
+    PaymentMethod.cash,
+    for (final n in settings.paymentMethods) ?PaymentMethod.byName(n),
+  ];
+  var method = PaymentMethod.cash;
 
   return showModalBottomSheet(
     context: context,
@@ -392,14 +400,48 @@ Future<void> showReceivePaymentSheet(
                   ),
                 ],
               ),
+              if (offered.length > 1) ...[
+                const SizedBox(height: AppSpacing.lg),
+                Text('Paid by', style: theme.textTheme.labelLarge),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final m in offered)
+                      ChoiceChip(
+                        label: Text(m.short),
+                        selected: method == m,
+                        showCheckmark: false,
+                        selectedColor: cs.secondary,
+                        labelStyle: TextStyle(
+                          color: method == m ? cs.onSecondary : cs.onSurface,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        side: BorderSide(
+                          color: method == m ? cs.secondary : cs.outlineVariant,
+                        ),
+                        onSelected: (_) => setState(() => method = m),
+                      ),
+                  ],
+                ),
+                if (!method.isCash) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: refCtl,
+                    decoration: InputDecoration(
+                      labelText: method == PaymentMethod.card
+                          ? 'Card slip or last 4 digits (optional)'
+                          : 'Transaction ID (optional)',
+                    ),
+                  ),
+                ],
+              ],
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: noteCtl,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'e.g. Paid by JazzCash',
-                ),
+                decoration: const InputDecoration(labelText: 'Note (optional)'),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
@@ -422,6 +464,8 @@ Future<void> showReceivePaymentSheet(
                             customer.id,
                             amount,
                             note: noteCtl.text.trim(),
+                            method: method,
+                            reference: method.isCash ? '' : refCtl.text,
                             cashierId:
                                 Get.find<StaffController>()
                                     .activeCashierId
@@ -433,7 +477,8 @@ Future<void> showReceivePaymentSheet(
                             HapticFeedback.lightImpact();
                             Get.snackbar(
                               'Payment recorded',
-                              '${Formatters.currency(taken)} from ${customer.name}',
+                              '${Formatters.currency(taken)} from ${customer.name}'
+                                  '${method.isCash ? '' : ' by ${method.label}'}',
                               snackPosition: SnackPosition.BOTTOM,
                             );
                           }

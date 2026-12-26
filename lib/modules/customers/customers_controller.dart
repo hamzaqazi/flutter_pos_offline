@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
@@ -134,6 +135,8 @@ class CustomersController extends GetxController {
     double amount, {
     String note = '',
     String cashierId = '',
+    PaymentMethod method = PaymentMethod.cash,
+    String reference = '',
   }) {
     final owed = balanceOf(customerId);
     final take = amount > owed ? owed : amount;
@@ -146,6 +149,8 @@ class CustomersController extends GetxController {
       note: note,
       cashierId: cashierId,
       date: DateTime.now(),
+      method: method,
+      reference: reference.trim(),
     );
     HiveService.creditPaymentsBox.put(payment.id, payment.toMap());
     payments.add(payment);

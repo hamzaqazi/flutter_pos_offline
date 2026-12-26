@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/payments.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
@@ -57,19 +58,29 @@ class ExportService {
       // "Checkout Discount" carries money, not a percentage, since the
       // checkout discount became a fixed amount.
       'Invoice No,Sale ID,Date,Subtotal,Checkout Discount,Tax Amount,Total,'
-      'Cash,Change,Discount Amount,Profit,Customer ID,Items,Status',
+      'Cash,Change,Discount Amount,Profit,Customer ID,Items,Status,'
+      'On Credit,Paid By,Payments',
     );
 
     for (final s in sales) {
       final itemsSummary = s.items
           .map((i) => '${i.product.name}x${i.quantity}')
           .join('; ');
+      final payments = Payments.of(s)
+          .map(
+            (p) =>
+                '${p.method.label} ${p.amount}'
+                '${p.reference.isEmpty ? '' : ' (ref ${p.reference})'}',
+          )
+          .join('; ')
+          .replaceAll('"', "'");
       buffer.writeln(
         '"${s.invoiceNumber}","${s.id}","${Formatters.dateTime(s.date)}",${s.subtotal},'
         '${s.checkoutDiscountAmount},${s.taxAmount},${s.total},'
         '${s.cash},${s.change},${s.discount},${s.profit},'
         '"${s.customerId}","$itemsSummary",'
-        '"${s.isVoided ? 'Voided: ${s.voidReason.replaceAll('"', "'")}' : 'Completed'}"',
+        '"${s.isVoided ? 'Voided: ${s.voidReason.replaceAll('"', "'")}' : 'Completed'}",'
+        '${s.credit},"${Payments.label(s)}","$payments"',
       );
     }
 

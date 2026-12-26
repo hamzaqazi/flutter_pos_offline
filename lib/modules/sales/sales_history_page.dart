@@ -15,6 +15,9 @@ import 'package:ad_shop_pos/app/utils/launcher.dart';
 import 'package:get/get.dart';
 
 import 'package:ad_shop_pos/data/models/sale_model.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
+import 'package:ad_shop_pos/data/services/payments.dart';
+import 'package:ad_shop_pos/data/services/settings_service.dart';
 
 import 'sales_controller.dart';
 import 'sales_search_field.dart';
@@ -67,11 +70,12 @@ class SalesHistoryPage extends GetView<SalesController> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: EdgeInsets.symmetric(horizontal: gutter),
-                        itemCount: _filters.length,
+                        itemCount: _filters.length + 1,
                         separatorBuilder: (_, __) =>
                             const SizedBox(width: AppSpacing.sm),
-                        itemBuilder: (_, i) =>
-                            _filterChip(context, _filters[i]),
+                        itemBuilder: (_, i) => i < _filters.length
+                            ? _filterChip(context, _filters[i])
+                            : _methodChip(context),
                       ),
                     ),
 
@@ -231,8 +235,56 @@ class SalesHistoryPage extends GetView<SalesController> {
     });
   }
 
+  /// "Paid by" filter: hidden for a cash-only shop unless one is set.
+  Widget _methodChip(BuildContext context) {
+    return Obx(() {
+      final current = controller.methodFilter.value;
+      final offered = SettingsService.getSettings().paymentMethods;
+      if (current == null && offered.isEmpty) return const SizedBox.shrink();
+      final cs = Theme.of(context).colorScheme;
+      final selected = current != null;
+      return MenuAnchor(
+        menuChildren: [
+          MenuItemButton(
+            onPressed: () => controller.methodFilter.value = null,
+            child: const Text('Any way of paying'),
+          ),
+          for (final m in PaymentMethod.values)
+            MenuItemButton(
+              leadingIcon: Icon(m.icon, size: 20),
+              onPressed: () => controller.methodFilter.value = m,
+              child: Text(m.label),
+            ),
+        ],
+        builder: (context, menu, _) => ChoiceChip(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(selected ? 'Paid by ${current.short}' : 'Paid by'),
+              Icon(
+                Icons.arrow_drop_down_rounded,
+                size: 20,
+                color: selected ? cs.onSecondary : cs.onSurfaceVariant,
+              ),
+            ],
+          ),
+          selected: selected,
+          showCheckmark: false,
+          selectedColor: cs.secondary,
+          labelStyle: TextStyle(
+            color: selected ? cs.onSecondary : cs.onSurface,
+            fontWeight: FontWeight.w500,
+          ),
+          side: BorderSide(color: selected ? cs.secondary : cs.outlineVariant),
+          onSelected: (_) => menu.isOpen ? menu.close() : menu.open(),
+        ),
+      );
+    });
+  }
+
   Widget _activeFilterRow(ThemeData theme, ColorScheme cs, int count) {
     final hasFilter =
+        controller.methodFilter.value != null ||
         controller.dateFilter.value != 'All' ||
         controller.searchQuery.value.isNotEmpty;
     if (!hasFilter) return const SizedBox.shrink();
@@ -440,6 +492,7 @@ class _SaleRow extends StatelessWidget {
         cash: sale.cash,
         change: sale.change,
         credit: sale.credit,
+        payments: sale.payments,
         totalSavings: sale.discount,
         customerId: sale.customerId,
         cashierId: sale.cashierId,
@@ -495,6 +548,7 @@ class _SaleRow extends StatelessWidget {
       else ...[
         '$itemCount item${itemCount == 1 ? '' : 's'}',
         if (customerName != null) customerName,
+        if (sale.payments.any((p) => !p.method.isCash)) Payments.label(sale),
         if (sale.isCredit) '${Formatters.currency(sale.credit)} on credit',
         if (sale.note.isNotEmpty) sale.note,
       ],

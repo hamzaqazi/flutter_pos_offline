@@ -2,6 +2,7 @@ import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/models/shift_model.dart';
+import 'package:ad_shop_pos/data/services/payments.dart';
 
 /// What someone took during one shift.
 class ShiftSummary {
@@ -12,6 +13,8 @@ class ShiftSummary {
     required this.onCredit,
     required this.paymentsReceived,
     this.cashRefunds = 0,
+    this.nonCashSales = 0,
+    this.nonCashPayments = 0,
   });
 
   /// Number of sales they made.
@@ -20,7 +23,8 @@ class ShiftSummary {
   /// What those sales came to.
   final double sold;
 
-  /// Paid at the till for those sales (the bill less what went on credit).
+  /// Paid in cash at the till for those sales: the bill less what went on
+  /// credit or was paid by card, wallet or bank.
   final double cashTaken;
 
   /// Left on credit (khata) by those sales.
@@ -32,9 +36,18 @@ class ShiftSummary {
   /// Refunds they handed back in cash.
   final double cashRefunds;
 
-  /// Money that came in: sales paid now plus khata payments, less cash
-  /// refunds given.
-  double get moneyIn => cashTaken + paymentsReceived - cashRefunds;
+  /// Of the sales and of [paymentsReceived], what was paid by card, wallet
+  /// or bank: none of it is in the drawer.
+  final double nonCashSales;
+  final double nonCashPayments;
+
+  /// Everything taken other than cash.
+  double get otherWays => nonCashSales + nonCashPayments;
+
+  /// Cash that came in: sales paid in cash plus khata payments in cash,
+  /// less cash refunds given.
+  double get moneyIn =>
+      cashTaken + paymentsReceived - nonCashPayments - cashRefunds;
 
   /// What the drawer should hold: [opening] cash plus [moneyIn].
   double expectedInDrawer(double? opening) => (opening ?? 0) + moneyIn;
@@ -65,17 +78,20 @@ class Shifts {
           _by(s.cashierId, shift.personId) &&
           _within(s.date, shift, at),
     );
-    var sold = 0.0, credit = 0.0;
+    var sold = 0.0, credit = 0.0, otherSales = 0.0;
     var count = 0;
     for (final s in mine) {
       count++;
       sold += s.total;
       credit += s.credit;
+      otherSales += Payments.nonCash(s);
     }
-    final received = payments
-        .where(
-          (p) => _by(p.cashierId, shift.personId) && _within(p.date, shift, at),
-        )
+    final theirs = payments.where(
+      (p) => _by(p.cashierId, shift.personId) && _within(p.date, shift, at),
+    );
+    final received = theirs.fold<double>(0, (a, p) => a + p.amount);
+    final otherPayments = theirs
+        .where((p) => !p.method.isCash)
         .fold<double>(0, (a, p) => a + p.amount);
     final refunded = returns
         .where(
@@ -86,9 +102,11 @@ class Shifts {
       cashRefunds: refunded,
       sales: count,
       sold: sold,
-      cashTaken: sold - credit,
+      cashTaken: sold - credit - otherSales,
       onCredit: credit,
       paymentsReceived: received,
+      nonCashSales: otherSales,
+      nonCashPayments: otherPayments,
     );
   }
 

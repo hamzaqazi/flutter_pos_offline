@@ -3,6 +3,7 @@ import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/app/utils/share_helper.dart';
 import 'package:ad_shop_pos/data/models/day_close_model.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/models/shift_model.dart';
 import 'package:ad_shop_pos/data/services/day_close_pdf_service.dart';
 import 'package:ad_shop_pos/data/services/day_closing.dart';
@@ -212,6 +213,11 @@ class _DayClosingPageState extends State<DayClosingPage> {
       paymentsReceived: f.paymentsReceived,
       cashRefunds: f.cashRefunds,
       expenses: f.expenses,
+      otherMethods: {
+        for (final e in f.otherMethods.entries) e.key.name: e.value,
+      },
+      nonCashSales: f.nonCashSales,
+      nonCashPayments: f.nonCashPayments,
       expected: expected,
       counted: counted,
       floatLeft: float,
@@ -366,14 +372,24 @@ class _DayClosingPageState extends State<DayClosingPage> {
           _Row('Sales', '${f.sales} · ${Formatters.currency(f.sold)}'),
           if (f.onCredit > 0)
             _Row('On credit', '−${Formatters.currency(f.onCredit)}'),
+          if (f.nonCashSales > 0)
+            _Row('Paid other ways', '−${Formatters.currency(f.nonCashSales)}'),
           _Row('Cash from sales', Formatters.currency(f.cashFromSales)),
-          if (f.paymentsReceived > 0)
-            _Row('Khata payments in', Formatters.currency(f.paymentsReceived)),
+          if (f.cashPaymentsReceived > 0)
+            _Row(
+              f.nonCashPayments > 0
+                  ? 'Khata payments in cash'
+                  : 'Khata payments in',
+              Formatters.currency(f.cashPaymentsReceived),
+            ),
           if (f.cashRefunds > 0)
             _Row('Cash refunds', '−${Formatters.currency(f.cashRefunds)}'),
           _Row('Money in', Formatters.currency(f.moneyIn), bold: true),
         ],
       ),
+      ..._otherMethods({
+        for (final e in f.otherMethods.entries) e.key.name: e.value,
+      }),
 
       const _Header('Drawer'),
       _Group(
@@ -531,10 +547,19 @@ class _DayClosingPageState extends State<DayClosingPage> {
           _Row('Sales', '${close.sales} · ${Formatters.currency(close.sold)}'),
           if (close.onCredit > 0)
             _Row('On credit', '−${Formatters.currency(close.onCredit)}'),
-          if (close.paymentsReceived > 0)
+          if (close.nonCashSales > 0)
             _Row(
-              'Khata payments in',
-              Formatters.currency(close.paymentsReceived),
+              'Paid other ways',
+              '−${Formatters.currency(close.nonCashSales)}',
+            ),
+          if (close.paymentsReceived - close.nonCashPayments > 0.005)
+            _Row(
+              close.nonCashPayments > 0
+                  ? 'Khata payments in cash'
+                  : 'Khata payments in',
+              Formatters.currency(
+                close.paymentsReceived - close.nonCashPayments,
+              ),
             ),
           if (close.cashRefunds > 0)
             _Row('Cash refunds', '−${Formatters.currency(close.cashRefunds)}'),
@@ -548,6 +573,7 @@ class _DayClosingPageState extends State<DayClosingPage> {
             ),
         ],
       ),
+      ..._otherMethods(close.otherMethods),
 
       const _Header('Drawer'),
       _Group(
@@ -613,6 +639,8 @@ class _DayClosingPageState extends State<DayClosingPage> {
                   p.sales == 1 ? '1 sale' : '${p.sales} sales',
                   if (p.paymentsReceived > 0)
                     'khata in ${Formatters.currency(p.paymentsReceived)}',
+                  if (p.nonCash > 0)
+                    'other ways ${Formatters.currency(p.nonCash)}',
                   if (p.cashRefunds > 0)
                     'refunds ${Formatters.currency(p.cashRefunds)}',
                 ].join(' · '),
@@ -656,6 +684,28 @@ class _DayClosingPageState extends State<DayClosingPage> {
       ],
     ];
   }
+}
+
+/// Money taken by card, wallet or bank, method by method, to check against
+/// those statements. None of it is in the drawer.
+List<Widget> _otherMethods(Map<String, double> byMethod) {
+  if (byMethod.isEmpty) return const [];
+  return [
+    const _Header('Paid other ways'),
+    _Group(
+      children: [
+        for (final e in byMethod.entries)
+          _Row(
+            PaymentMethod.byName(e.key)?.label ?? e.key,
+            Formatters.currency(e.value),
+          ),
+      ],
+    ),
+    const _Note(
+      'Not in the drawer. Check these against your card, wallet and bank '
+      'statements.',
+    ),
+  ];
 }
 
 Color? _differenceColor(double d) => d.abs() < 1

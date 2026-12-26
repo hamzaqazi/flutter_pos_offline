@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../data/models/cart_item_model.dart';
+import '../../data/models/payment_model.dart';
+import '../../data/services/payments.dart';
 import '../../data/services/invoice_pdf_service.dart';
 import 'package:printing/printing.dart';
 import 'package:ad_shop_pos/app/utils/share_helper.dart';
@@ -31,6 +33,10 @@ class InvoicePreviewPage extends StatelessWidget {
 
   /// What the customer owes on credit for this sale (0 when fully paid).
   final double credit;
+
+  /// How the customer paid, cash net of change. Empty for a sale from
+  /// before payment methods.
+  final List<SalePayment> payments;
   final double totalSavings;
   final String customerId; // linked customer
   final String cashierId; // staff who processed this sale
@@ -64,6 +70,7 @@ class InvoicePreviewPage extends StatelessWidget {
     required this.cash,
     required this.change,
     this.credit = 0,
+    this.payments = const [],
     this.totalSavings = 0,
     this.customerId = '',
     this.cashierId = '',
@@ -134,6 +141,7 @@ class InvoicePreviewPage extends StatelessWidget {
       cash: cash,
       change: change,
       credit: credit,
+      payments: payments,
       totalSavings: totalSavings,
       customerName: _customerName,
       cashierName: _cashierName,
@@ -449,19 +457,22 @@ class InvoicePreviewPage extends StatelessWidget {
                       emphasize: true,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    if (credit > 0) ...[
-                      _row(theme, "Paid", Formatters.currency(cash)),
-                      const SizedBox(height: AppSpacing.sm),
+                    for (final (label, value) in Payments.receiptLines(
+                      payments: payments,
+                      cash: cash,
+                      change: change,
+                      credit: credit,
+                      money: Formatters.currency,
+                    )) ...[
                       _row(
                         theme,
-                        "On credit",
-                        Formatters.currency(credit),
-                        valueColor: AppColors.warning,
+                        label,
+                        value,
+                        valueColor: label == 'On credit'
+                            ? AppColors.warning
+                            : null,
                       ),
-                    ] else ...[
-                      _row(theme, "Cash", Formatters.currency(cash)),
                       const SizedBox(height: AppSpacing.sm),
-                      _row(theme, "Change", Formatters.currency(change)),
                     ],
                     if (pointsEarned > 0) ...[
                       const SizedBox(height: AppSpacing.sm),
@@ -546,6 +557,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   cash: cash,
                                   change: change,
                                   credit: credit,
+                                  payments: payments,
                                   totalSavings: totalSavings,
                                   customerName: _customerName,
                                   cashierName: _cashierName,
@@ -611,6 +623,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   cash: cash,
                                   change: change,
                                   credit: credit,
+                                  payments: payments,
                                   totalSavings: totalSavings,
                                   customerName: _customerName,
                                   cashierName: _cashierName,
@@ -636,6 +649,7 @@ class InvoicePreviewPage extends StatelessWidget {
                           cash: cash,
                           change: change,
                           credit: credit,
+                          payments: payments,
                           checkoutDiscount: checkoutDiscount,
                           pointsRedeemed: pointsRedeemed,
                           customerId: customerId,

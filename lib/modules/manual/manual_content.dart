@@ -185,7 +185,20 @@ class ManualGuides {
       summary: 'Add items to the cart, apply discounts and check out.',
       category: ManualCategory.selling,
       icon: Icons.point_of_sale_outlined,
-      keywords: ['sale', 'sell', 'checkout', 'cart', 'pos', 'payment', 'till'],
+      keywords: [
+        'sale',
+        'sell',
+        'checkout',
+        'cart',
+        'pos',
+        'payment',
+        'till',
+        'card',
+        'jazzcash',
+        'easypaisa',
+        'bank',
+        'split',
+      ],
       relatedIds: ['hold-cart', 'returns', 'receipt-customization'],
       blocks: [
         ManualParagraph(
@@ -224,6 +237,17 @@ class ManualGuides {
             detail: 'Review the subtotal, discount and tax before saving.',
           ),
           ManualStep(
+            'Choose how the customer paid',
+            detail:
+                'Under Paid by pick Cash, Card, JazzCash, Easypaisa or Bank. '
+                'For cash, enter what they handed over and the app shows the '
+                'change. For a card or wallet the whole bill is filled in; add '
+                'the transaction ID or card slip number if you want it on the '
+                'receipt. Tap Split when they pay part one way and part '
+                'another, for example Rs 2,000 by JazzCash and the rest in '
+                'cash. Change only ever comes from cash.',
+          ),
+          ManualStep(
             'Complete the sale and print',
             detail:
                 'After saving you can print the receipt to your paired '
@@ -241,6 +265,14 @@ class ManualGuides {
           'discount brings the total below what the items in the cart cost '
           'you, and shows both figures. Completing the sale is still your '
           'call.',
+        ),
+        ManualCallout(
+          ManualCalloutKind.note,
+          'Only cash goes in the drawer. Close the day expects just the cash '
+          'and lists card, wallet and bank takings separately, so you can '
+          'check them against those statements. A shop that only takes cash '
+          'can turn the other methods off in More → Settings → Payment '
+          'methods, and checkout goes back to a single cash field.',
         ),
         const ManualAction('Go to Cart', tabIndex: 2),
       ],

@@ -1,10 +1,12 @@
 import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/day_close_model.dart';
 import 'package:ad_shop_pos/data/models/expense_model.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/models/shift_model.dart';
 import 'package:ad_shop_pos/data/services/day_range.dart';
+import 'package:ad_shop_pos/data/services/payments.dart';
 
 /// One person's part of a day's takings.
 class DayPersonLine {
@@ -20,8 +22,13 @@ class DayPersonLine {
   double paymentsReceived = 0;
   double cashRefunds = 0;
 
+  /// Taken by card, wallet or bank, for sales and khata payments: not in
+  /// the drawer.
+  double nonCash = 0;
+
   /// Cash they should have put in the drawer.
-  double get moneyIn => sold - onCredit + paymentsReceived - cashRefunds;
+  double get moneyIn =>
+      sold - onCredit + paymentsReceived - nonCash - cashRefunds;
 }
 
 /// A whole day's takings across every shift.
@@ -35,6 +42,9 @@ class DayFigures {
     required this.refunds,
     required this.expenses,
     required this.people,
+    this.nonCashSales = 0,
+    this.nonCashPayments = 0,
+    this.otherMethods = const {},
   });
 
   /// Number of sales.
@@ -61,11 +71,24 @@ class DayFigures {
   /// Takings per person, most money in first.
   final List<DayPersonLine> people;
 
-  /// Paid at the till for the day's sales.
-  double get cashFromSales => sold - onCredit;
+  /// Paid for the day's sales by card, wallet or bank.
+  final double nonCashSales;
+
+  /// Khata payments received by card, wallet or bank.
+  final double nonCashPayments;
+
+  /// Everything taken other than cash, sales and khata payments together,
+  /// per method. Only methods that took money are listed.
+  final Map<PaymentMethod, double> otherMethods;
+
+  /// Paid in cash at the till for the day's sales.
+  double get cashFromSales => sold - onCredit - nonCashSales;
+
+  /// Khata payments received in cash.
+  double get cashPaymentsReceived => paymentsReceived - nonCashPayments;
 
   /// Cash that came in less cash refunds, before expenses.
-  double get moneyIn => cashFromSales + paymentsReceived - cashRefunds;
+  double get moneyIn => cashFromSales + cashPaymentsReceived - cashRefunds;
 
   /// What the drawer should hold at the end of the day: [opening] cash plus
   /// [moneyIn], less expenses when they were paid out of the drawer.
@@ -102,19 +125,32 @@ class DayClosing {
 
     var count = 0;
     var sold = 0.0, credit = 0.0, received = 0.0, cashBack = 0.0;
-    var refunds = 0.0;
+    var refunds = 0.0, otherSales = 0.0, otherPayments = 0.0;
+    final other = <PaymentMethod, double>{};
     for (final s in sales.where((s) => on(s.date) && !s.isVoided)) {
       count++;
       sold += s.total;
       credit += s.credit;
+      var nonCash = 0.0;
+      for (final p in Payments.of(s).where((p) => !p.method.isCash)) {
+        nonCash += p.amount;
+        other[p.method] = (other[p.method] ?? 0) + p.amount;
+      }
+      otherSales += nonCash;
       line(s.cashierId)
         ..sales += 1
         ..sold += s.total
-        ..onCredit += s.credit;
+        ..onCredit += s.credit
+        ..nonCash += nonCash;
     }
     for (final p in payments.where((p) => on(p.date))) {
       received += p.amount;
-      line(p.cashierId).paymentsReceived += p.amount;
+      final person = line(p.cashierId)..paymentsReceived += p.amount;
+      if (!p.method.isCash) {
+        otherPayments += p.amount;
+        person.nonCash += p.amount;
+        other[p.method] = (other[p.method] ?? 0) + p.amount;
+      }
     }
     for (final r in returns.where((r) => on(r.date))) {
       refunds += r.refundAmount;
@@ -133,6 +169,12 @@ class DayClosing {
       cashRefunds: cashBack,
       refunds: refunds,
       expenses: spent,
+      nonCashSales: otherSales,
+      nonCashPayments: otherPayments,
+      otherMethods: {
+        for (final m in PaymentMethod.values)
+          if ((other[m] ?? 0) > Payments.tolerance) m: other[m]!,
+      },
       people: people.values.toList()
         ..sort((a, b) => b.moneyIn.compareTo(a.moneyIn)),
     );

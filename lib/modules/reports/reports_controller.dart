@@ -2,6 +2,8 @@ import 'package:ad_shop_pos/modules/returns/returns_controller.dart';
 import 'package:get/get.dart';
 
 import '../../data/models/credit_payment_model.dart';
+import '../../data/models/payment_model.dart';
+import '../../data/services/payments.dart';
 import '../../data/models/product_model.dart';
 import '../../data/models/shift_model.dart';
 import '../../data/services/staff_report.dart';
@@ -302,6 +304,25 @@ class ReportsController extends GetxController {
     return payments
         .where((p) => inDayRange(p.date, startDate.value, endDate.value))
         .fold(0.0, (sum, p) => sum + p.amount);
+  }
+
+  /// What came in by each way of paying in the range: the sales' payments
+  /// plus khata payments. Only methods that took money, in the order of
+  /// [PaymentMethod].
+  Map<PaymentMethod, double> get takenByMethod {
+    final out = Payments.totals(filteredSales);
+    final payments = Get.isRegistered<CustomersController>()
+        ? Get.find<CustomersController>().payments
+        : const <CreditPaymentModel>[];
+    for (final p in payments.where(
+      (p) => inDayRange(p.date, startDate.value, endDate.value),
+    )) {
+      out[p.method] = (out[p.method] ?? 0) + p.amount;
+    }
+    return {
+      for (final m in PaymentMethod.values)
+        if ((out[m] ?? 0) > Payments.tolerance) m: out[m]!,
+    };
   }
 
   // =================== Staff ===================

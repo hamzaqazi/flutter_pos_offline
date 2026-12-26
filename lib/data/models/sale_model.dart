@@ -1,4 +1,5 @@
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/services/order_totals.dart';
 
 class SaleModel {
@@ -26,6 +27,11 @@ class SaleModel {
   /// The part of [total] the customer didn't pay at the till and owes on
   /// credit (their khata). 0 for an ordinary paid sale.
   final double credit;
+
+  /// How the bill was paid: each method's part, cash net of change. Empty
+  /// for sales recorded before payment methods (read them through
+  /// `Payments.of`, which treats those as cash).
+  final List<SalePayment> payments;
   final double discount;
   final double profit;
 
@@ -74,6 +80,7 @@ class SaleModel {
     required this.cash,
     required this.change,
     this.credit = 0,
+    this.payments = const [],
     this.discount = 0,
     this.profit = 0,
     this.profitExcludesInclusiveTax = false,
@@ -115,6 +122,7 @@ class SaleModel {
     cash: cash,
     change: change,
     credit: credit,
+    payments: payments,
     discount: discount,
     profit: profit,
     profitExcludesInclusiveTax: profitExcludesInclusiveTax,
@@ -214,6 +222,7 @@ class SaleModel {
       'cash': cash,
       'change': change,
       'credit': credit,
+      'payments': payments.map((p) => p.toMap()).toList(),
       'discount': discount,
       'profit': profit,
       'profitExcludesInclusiveTax': profitExcludesInclusiveTax,
@@ -247,6 +256,7 @@ class SaleModel {
       cash: data['cash'],
       change: data['change'],
       credit: (data['credit'] ?? 0).toDouble(),
+      payments: SalePayment.listFrom(data['payments']),
       discount: (data['discount'] ?? 0).toDouble(),
       profit: (data['profit'] ?? 0).toDouble(),
       profitExcludesInclusiveTax: data['profitExcludesInclusiveTax'] == true,

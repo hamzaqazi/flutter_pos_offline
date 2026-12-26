@@ -6,7 +6,9 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../app/utils/formatters.dart';
 import '../models/cart_item_model.dart';
+import '../models/payment_model.dart';
 import '../services/license_service.dart';
+import '../services/payments.dart';
 import '../services/product_image_service.dart';
 import '../services/settings_service.dart';
 
@@ -40,6 +42,7 @@ class InvoicePdfService {
     required double cash,
     required double change,
     double credit = 0,
+    List<SalePayment> payments = const [],
     double totalSavings = 0,
     String customerName = '',
     String cashierName = '',
@@ -351,14 +354,15 @@ class InvoicePdfService {
               ),
               if (pointsEarned > 0)
                 _totalRow('Points earned', '+$pointsEarned'),
-              // A credit sale shows what was paid and what is still owed.
-              if (credit > 0) ...[
-                _totalRow('Paid', Formatters.currency(cash)),
-                _totalRow('On credit', Formatters.currency(credit)),
-              ] else ...[
-                _totalRow('Cash', Formatters.currency(cash)),
-                _totalRow('Change', Formatters.currency(change)),
-              ],
+              // How the customer paid, and anything left on credit.
+              for (final (label, value) in Payments.receiptLines(
+                payments: payments,
+                cash: cash,
+                change: change,
+                credit: credit,
+                money: Formatters.currency,
+              ))
+                _totalRow(label, value),
 
               // ═══════════ Footer ═══════════
               if (receiptSettings.showFooter &&

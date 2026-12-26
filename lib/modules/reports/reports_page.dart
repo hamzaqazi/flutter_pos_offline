@@ -4,6 +4,7 @@ import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/widgets/tooltip_label.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/data/services/shop_report_pdf_service.dart';
@@ -382,11 +383,52 @@ class _SummaryTab extends GetView<ReportsController> {
                 ],
               ),
             ),
+            ..._paidBy(context, controller.takenByMethod),
           ],
         ),
       ),
     );
   }
+}
+
+/// Money in per way of paying, sales and khata payments together. Hidden
+/// for a shop that only took cash.
+List<Widget> _paidBy(
+  BuildContext context,
+  Map<PaymentMethod, double> byMethod,
+) {
+  if (byMethod.isEmpty ||
+      (byMethod.length == 1 && byMethod.keys.first.isCash)) {
+    return const [];
+  }
+  final entries = byMethod.entries.toList();
+  return [
+    Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xs,
+        AppSpacing.xl,
+        AppSpacing.xs,
+        AppSpacing.sm,
+      ),
+      child: Text(
+        'Money in by payment method',
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+    ),
+    Card(
+      margin: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var i = 0; i < entries.length; i++)
+            _ValueRow(
+              entries[i].key.label,
+              Formatters.currency(entries[i].value),
+              last: i == entries.length - 1,
+            ),
+        ],
+      ),
+    ),
+  ];
 }
 
 // =================== Staff Tab ===================

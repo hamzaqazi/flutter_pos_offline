@@ -1,4 +1,6 @@
+import 'package:ad_shop_pos/data/services/payments.dart';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:get/get.dart';
@@ -37,6 +39,9 @@ class SalesController extends GetxController {
       'All'.obs; // 'All', 'Today', 'This Week', 'This Month', 'Custom'
   DateTime? customStartDate;
   DateTime? customEndDate;
+
+  /// Only sales paid (wholly or partly) this way; null for every sale.
+  final methodFilter = Rxn<PaymentMethod>();
 
   @override
   void onInit() {
@@ -93,6 +98,7 @@ class SalesController extends GetxController {
           cash: (e['cash'] ?? 0).toDouble(),
           change: (e['change'] ?? 0).toDouble(),
           credit: (e['credit'] ?? 0).toDouble(),
+          payments: SalePayment.listFrom(e['payments']),
           discount: (e['discount'] ?? 0).toDouble(),
           profit: (e['profit'] ?? 0).toDouble(),
           profitExcludesInclusiveTax: e['profitExcludesInclusiveTax'] == true,
@@ -329,6 +335,7 @@ class SalesController extends GetxController {
     required double cash,
     required double change,
     double credit = 0,
+    List<SalePayment> payments = const [],
     double checkoutDiscount = 0,
     int pointsRedeemed = 0,
     String customerId = '',
@@ -401,6 +408,7 @@ class SalesController extends GetxController {
         customerId: customerId,
         premium: LicenseService.isPremium,
       ),
+      payments: payments,
       discount: totals.savings,
       profit: totals.profit,
       profitExcludesInclusiveTax: SettingsService.getSettings().taxInclusive,
@@ -453,6 +461,7 @@ class SalesController extends GetxController {
       'cash': sale.cash,
       'change': sale.change,
       'credit': sale.credit,
+      'payments': sale.payments.map((p) => p.toMap()).toList(),
       'discount': sale.discount,
       'profit': sale.profit,
       'profitExcludesInclusiveTax': sale.profitExcludesInclusiveTax,
@@ -599,10 +608,18 @@ class SalesController extends GetxController {
       }).toList();
     }
 
+    final method = methodFilter.value;
+    if (method != null) {
+      result = result
+          .where((s) => Payments.of(s).any((p) => p.method == method))
+          .toList();
+    }
+
     return result;
   }
 
   void clearFilters() {
+    methodFilter.value = null;
     searchQuery.value = '';
     dateFilter.value = 'All';
     customStartDate = null;

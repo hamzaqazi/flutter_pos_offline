@@ -23,6 +23,7 @@ void openSaleReceipt(SaleModel sale) {
       cash: sale.cash,
       change: sale.change,
       credit: sale.credit,
+      payments: sale.payments,
       totalSavings: sale.discount,
       customerId: sale.customerId,
       cashierId: sale.cashierId,

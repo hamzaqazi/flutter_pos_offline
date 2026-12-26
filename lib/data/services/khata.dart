@@ -149,7 +149,14 @@ class Khata {
         amount: -p.amount,
         inv: '',
         id: p.id,
-        note: p.note,
+        // A card, wallet or bank payment says so, with its reference.
+        note: [
+          if (!p.method.isCash)
+            p.reference.isEmpty
+                ? p.method.label
+                : '${p.method.label} ${p.reference}',
+          if (p.note.isNotEmpty) p.note,
+        ].join(' · '),
       ));
     }
     raw.sort((a, b) => a.date.compareTo(b.date));

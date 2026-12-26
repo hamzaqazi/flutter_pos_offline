@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/data/models/payment_model.dart';
+import 'package:ad_shop_pos/data/services/payments.dart';
 import 'package:ad_shop_pos/data/services/loyalty.dart';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
@@ -587,6 +589,8 @@ class CartPage extends GetView<CartController> {
     if (!context.mounted) return;
     final cart = Get.find<CartController>();
     final cashController = TextEditingController();
+    // How the customer pays: cash, one other method, or split.
+    final pay = _PayState();
     final checkoutDiscountController = TextEditingController();
     String? selectedCustomerId;
     // Use the customer's loyalty points on this bill.
@@ -665,11 +669,25 @@ class CartPage extends GetView<CartController> {
               // arithmetic can place a hair below the computed 1,744.2 and
               // wrongly report as short.
               const cashTolerance = 0.005;
-              final cash = double.tryParse(cashController.text.trim()) ?? 0;
-              final rawChange = cash - totals.total;
-              final change = rawChange < 0 ? 0.0 : rawChange;
-              final enough =
-                  cash + cashTolerance >= totals.total && !discountInvalid;
+              // ── Payment ──
+              // What was entered for each way of paying, settled against
+              // the bill: change comes only from cash, and anything short
+              // can go on credit.
+              final offered = [
+                PaymentMethod.cash,
+                for (final name in settings.paymentMethods)
+                  ?PaymentMethod.byName(name),
+              ];
+              final entries = pay.entries(
+                cash: double.tryParse(cashController.text.trim()),
+                total: totals.total,
+              );
+              final entered = pay.method.isCash && !pay.split
+                  ? cashController.text.trim().isNotEmpty
+                  : entries.isNotEmpty;
+              final settlement = Payments.settle(entries, totals.total);
+              final change = settlement.change;
+              final enough = settlement.covers && !discountInvalid;
 
               // ── Credit (khata) ──
               // A named customer can pay part or none of the bill now and owe
@@ -683,9 +701,9 @@ class CartPage extends GetView<CartController> {
                       creditAllowed &&
                       hasCustomer &&
                       !discountInvalid &&
-                      cashController.text.trim().isNotEmpty &&
-                      cash >= 0
-                  ? totals.total - cash
+                      entered &&
+                      !settlement.nonCashOver
+                  ? settlement.short
                   : 0.0;
               final onCredit = creditAmount > cashTolerance;
               final owedBefore = hasCustomer
@@ -965,64 +983,106 @@ class CartPage extends GetView<CartController> {
                       ),
                     const SizedBox(height: AppSpacing.lg),
 
-                    // ---------- Cash field ----------
-                    TextField(
-                      controller: cashController,
-                      keyboardType: TextInputType.number,
-                      autofocus: true,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: "Cash received",
+                    // ---------- Payment ----------
+                    if (offered.length > 1) ...[
+                      _PaidBy(
+                        offered: offered,
+                        state: pay,
+                        onChanged: () => setState(() {}),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      children: [
-                        _quickChip(
-                          "Exact",
-                          totals.total,
-                          cashController,
-                          setState,
+                      const SizedBox(height: AppSpacing.md),
+                    ],
+                    if (pay.split)
+                      _SplitRows(
+                        state: pay,
+                        offered: offered,
+                        total: totals.total,
+                        symbol: settings.currencySymbol,
+                        onChanged: () => setState(() {}),
+                      )
+                    else if (!pay.method.isCash)
+                      _OtherPayment(
+                        state: pay,
+                        total: totals.total,
+                        symbol: settings.currencySymbol,
+                        allOnCredit: hasCustomer && creditAllowed,
+                        onChanged: () => setState(() {}),
+                      )
+                    else ...[
+                      TextField(
+                        controller: cashController,
+                        keyboardType: TextInputType.number,
+                        autofocus: true,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: "Cash received",
                         ),
-                        _quickChip(
-                          "+500",
-                          totals.total + 500,
-                          cashController,
-                          setState,
-                        ),
-                        _quickChip(
-                          "+1000",
-                          totals.total + 1000,
-                          cashController,
-                          setState,
-                        ),
-                        if (hasCustomer && creditAllowed)
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        children: [
                           _quickChip(
-                            "All on credit",
-                            0,
+                            "Exact",
+                            totals.total,
                             cashController,
                             setState,
                           ),
-                      ],
-                    ),
+                          _quickChip(
+                            "+500",
+                            totals.total + 500,
+                            cashController,
+                            setState,
+                          ),
+                          _quickChip(
+                            "+1000",
+                            totals.total + 1000,
+                            cashController,
+                            setState,
+                          ),
+                          if (hasCustomer && creditAllowed)
+                            _quickChip(
+                              "All on credit",
+                              0,
+                              cashController,
+                              setState,
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
-                    if (cashController.text.isNotEmpty)
+                    if (entered)
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            onCredit ? "On credit" : "Change",
+                            settlement.nonCashOver
+                                ? "Card and wallet"
+                                : onCredit
+                                ? "On credit"
+                                : enough &&
+                                      settlement.cashTendered <=
+                                          Payments.tolerance
+                                ? "Paid"
+                                : "Change",
                             style: theme.textTheme.bodyMedium,
                           ),
                           Text(
-                            enough
+                            settlement.nonCashOver
+                                ? "More than the bill"
+                                : enough &&
+                                      settlement.cashTendered <=
+                                          Payments.tolerance
+                                ? "In full"
+                                : enough
                                 ? Formatters.currency(change)
                                 : onCredit
                                 ? Formatters.currency(creditAmount)
-                                : "Insufficient",
+                                : "${Formatters.currency(settlement.short)} short",
                             style: theme.textTheme.titleMedium?.copyWith(
-                              color: enough
+                              color: settlement.nonCashOver
+                                  ? AppColors.danger
+                                  : enough
                                   ? AppColors.success
                                   : onCredit
                                   ? AppColors.warning
@@ -1035,8 +1095,9 @@ class CartPage extends GetView<CartController> {
                       ),
                     // Short of the total with no customer picked: say how to
                     // sell on credit instead of only "Insufficient".
-                    if (cashController.text.isNotEmpty &&
+                    if (entered &&
                         !enough &&
+                        !settlement.nonCashOver &&
                         creditAllowed &&
                         !hasCustomer &&
                         !discountInvalid)
@@ -1051,8 +1112,9 @@ class CartPage extends GetView<CartController> {
                       ),
                     // Free plan, cash short: say credit sales come with
                     // Premium, and open the plans on tap.
-                    if (cashController.text.isNotEmpty &&
+                    if (entered &&
                         !enough &&
+                        !settlement.nonCashOver &&
                         !creditAllowed &&
                         !discountInvalid)
                       Padding(
@@ -1147,9 +1209,10 @@ class CartPage extends GetView<CartController> {
                                         taxInclusive: settings.taxInclusive,
                                         taxAmount: totals.taxAmount,
                                         total: totals.total,
-                                        cash: cash,
+                                        cash: settlement.cashTendered,
                                         change: change,
                                         credit: onCredit ? creditAmount : 0,
+                                        payments: settlement.applied,
                                         totalSavings: totals.savings,
                                         customerId: selectedCustomerId ?? '',
                                         cashierId:
@@ -1818,6 +1881,284 @@ class _SkuQuickAddState extends State<_SkuQuickAdd> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// One line of a split payment.
+class _SplitRow {
+  _SplitRow(this.method);
+  PaymentMethod method;
+  final amount = TextEditingController();
+}
+
+/// How the customer is paying at checkout.
+class _PayState {
+  PaymentMethod method = PaymentMethod.cash;
+  bool split = false;
+
+  /// The amount for a single card or wallet payment. Left empty, it is the
+  /// whole bill.
+  final amount = TextEditingController();
+  final reference = TextEditingController();
+  final rows = <_SplitRow>[];
+
+  /// What was entered, ready to settle. [cash] is the cash field's value.
+  List<PaymentEntry> entries({double? cash, required double total}) {
+    if (split) {
+      return [
+        for (final r in rows)
+          if ((double.tryParse(r.amount.text.trim()) ?? 0) > 0)
+            PaymentEntry(r.method, double.parse(r.amount.text.trim())),
+      ];
+    }
+    if (method.isCash) {
+      return cash == null ? [] : [PaymentEntry(PaymentMethod.cash, cash)];
+    }
+    final text = amount.text.trim();
+    final value = text.isEmpty ? total : (double.tryParse(text) ?? 0);
+    return [PaymentEntry(method, value, reference.text)];
+  }
+}
+
+/// Cash and to-the-paisa amounts as plain text for a field.
+String _amountText(double v) => (v - v.roundToDouble()).abs() < 0.005
+    ? v.toStringAsFixed(0)
+    : v.toStringAsFixed(2);
+
+/// "Paid by": the shop's ways of paying, and Split.
+class _PaidBy extends StatelessWidget {
+  const _PaidBy({
+    required this.offered,
+    required this.state,
+    required this.onChanged,
+  });
+  final List<PaymentMethod> offered;
+  final _PayState state;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    Widget chip(String label, bool selected, VoidCallback onTap) => ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: cs.secondary,
+      labelStyle: TextStyle(
+        color: selected ? cs.onSecondary : cs.onSurface,
+        fontWeight: FontWeight.w500,
+      ),
+      side: BorderSide(color: selected ? cs.secondary : cs.outlineVariant),
+      onSelected: (_) {
+        onTap();
+        onChanged();
+      },
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text("Paid by", style: theme.textTheme.labelLarge),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final m in offered)
+              chip(m.short, !state.split && state.method == m, () {
+                state
+                  ..split = false
+                  ..method = m;
+              }),
+            chip("Split", state.split, () {
+              state.split = true;
+              if (state.rows.isEmpty) {
+                state.rows.addAll([
+                  _SplitRow(PaymentMethod.cash),
+                  _SplitRow(offered.firstWhere((m) => !m.isCash)),
+                ]);
+              }
+            }),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A single card or wallet payment: the amount (the whole bill unless
+/// changed) and an optional transaction id.
+class _OtherPayment extends StatelessWidget {
+  const _OtherPayment({
+    required this.state,
+    required this.total,
+    required this.symbol,
+    required this.allOnCredit,
+    required this.onChanged,
+  });
+  final _PayState state;
+  final double total;
+  final String symbol;
+  final bool allOnCredit;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = state.method;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: state.amount,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => onChanged(),
+          decoration: InputDecoration(
+            labelText: "Paid by ${m.label}",
+            prefixText: '$symbol ',
+            hintText: '${_amountText(total)} (full bill)',
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          children: [
+            ActionChip(
+              label: const Text("Full bill"),
+              onPressed: () {
+                state.amount.clear();
+                onChanged();
+              },
+            ),
+            if (allOnCredit)
+              ActionChip(
+                label: const Text("All on credit"),
+                onPressed: () {
+                  state.amount.text = '0';
+                  onChanged();
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        TextField(
+          controller: state.reference,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(
+            labelText: m == PaymentMethod.card
+                ? "Card slip or last 4 digits (optional)"
+                : "Transaction ID (optional)",
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A bill paid in parts: a method and an amount per line.
+class _SplitRows extends StatelessWidget {
+  const _SplitRows({
+    required this.state,
+    required this.offered,
+    required this.total,
+    required this.symbol,
+    required this.onChanged,
+  });
+  final _PayState state;
+  final List<PaymentMethod> offered;
+  final double total;
+  final String symbol;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    double amountOf(_SplitRow r) => double.tryParse(r.amount.text.trim()) ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final r in state.rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 120,
+                  child: DropdownButtonFormField<PaymentMethod>(
+                    initialValue: r.method,
+                    isExpanded: true,
+                    decoration: const InputDecoration(isDense: true),
+                    items: [
+                      for (final m in offered)
+                        DropdownMenuItem(value: m, child: Text(m.short)),
+                    ],
+                    onChanged: (m) {
+                      if (m == null) return;
+                      r.method = m;
+                      onChanged();
+                    },
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: TextField(
+                    controller: r.amount,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (_) => onChanged(),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixText: '$symbol ',
+                      hintText: 'Amount',
+                      suffixIcon: TextButton(
+                        onPressed: () {
+                          final others = state.rows
+                              .where((o) => o != r)
+                              .fold<double>(0, (a, o) => a + amountOf(o));
+                          final rest = total - others;
+                          r.amount.text = rest > 0 ? _amountText(rest) : '';
+                          onChanged();
+                        },
+                        child: const Text('Rest'),
+                      ),
+                    ),
+                  ),
+                ),
+                if (state.rows.length > 2)
+                  IconButton(
+                    tooltip: 'Remove',
+                    onPressed: () {
+                      state.rows.remove(r);
+                      onChanged();
+                    },
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        TextButton.icon(
+          onPressed: () {
+            final used = state.rows.map((r) => r.method).toSet();
+            state.rows.add(
+              _SplitRow(
+                offered.firstWhere(
+                  (m) => !used.contains(m),
+                  orElse: () => offered.first,
+                ),
+              ),
+            );
+            onChanged();
+          },
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Add a payment'),
+        ),
+      ],
     );
   }
 }

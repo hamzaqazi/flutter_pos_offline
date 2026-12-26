@@ -143,6 +143,8 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                         'Khata payments in',
                         Formatters.currency(sum.paymentsReceived),
                       ),
+                    if (sum.otherWays > 0)
+                      ('Paid other ways', Formatters.currency(sum.otherWays)),
                     if (sum.cashRefunds > 0)
                       (
                         'Cash refunds',

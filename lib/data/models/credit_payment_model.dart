@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/data/models/payment_model.dart';
+
 /// Money a customer paid towards what they owe on credit (their khata).
 class CreditPaymentModel {
   final String id;
@@ -7,6 +9,12 @@ class CreditPaymentModel {
   final String cashierId;
   final DateTime date;
 
+  /// How it was paid. Payments from before methods were cash.
+  final PaymentMethod method;
+
+  /// A transaction id or slip number, for anything but cash.
+  final String reference;
+
   CreditPaymentModel({
     required this.id,
     required this.customerId,
@@ -14,6 +22,8 @@ class CreditPaymentModel {
     this.note = '',
     this.cashierId = '',
     required this.date,
+    this.method = PaymentMethod.cash,
+    this.reference = '',
   });
 
   Map<String, dynamic> toMap() => {
@@ -23,6 +33,8 @@ class CreditPaymentModel {
     'note': note,
     'cashierId': cashierId,
     'date': date.toIso8601String(),
+    'method': method.name,
+    if (reference.isNotEmpty) 'reference': reference,
   };
 
   factory CreditPaymentModel.fromMap(Map<dynamic, dynamic> map) {
@@ -33,6 +45,9 @@ class CreditPaymentModel {
       note: map['note'] ?? '',
       cashierId: map['cashierId'] ?? '',
       date: DateTime.tryParse(map['date'] ?? '') ?? DateTime.now(),
+      method:
+          PaymentMethod.byName(map['method']?.toString()) ?? PaymentMethod.cash,
+      reference: map['reference']?.toString() ?? '',
     );
   }
 }

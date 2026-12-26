@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -124,9 +125,19 @@ class DayClosePdfService {
             _title('Takings'),
             _kv('Sales (${c.sales})', _money(c.sold)),
             if (c.onCredit > 0) _kv('On credit', '- ${_money(c.onCredit)}'),
-            _kv('Cash from sales', _money(c.sold - c.onCredit)),
-            if (c.paymentsReceived > 0)
-              _kv('Khata payments in', _money(c.paymentsReceived)),
+            if (c.nonCashSales > 0)
+              _kv('Paid other ways', '- ${_money(c.nonCashSales)}'),
+            _kv(
+              'Cash from sales',
+              _money(c.sold - c.onCredit - c.nonCashSales),
+            ),
+            if (c.paymentsReceived - c.nonCashPayments > 0.005)
+              _kv(
+                c.nonCashPayments > 0
+                    ? 'Khata payments in cash'
+                    : 'Khata payments in',
+                _money(c.paymentsReceived - c.nonCashPayments),
+              ),
             if (c.cashRefunds > 0)
               _kv('Cash refunds', '- ${_money(c.cashRefunds)}'),
             if (c.expenses > 0)
@@ -136,6 +147,15 @@ class DayClosePdfService {
                     : 'Expenses (not from the drawer)',
                 '${c.expensesFromDrawer ? '- ' : ''}${_money(c.expenses)}',
               ),
+            if (c.otherMethods.isNotEmpty) ...[
+              pw.SizedBox(height: 14),
+              _title('Paid other ways (not in the drawer)'),
+              for (final e in c.otherMethods.entries)
+                _kv(
+                  PaymentMethod.byName(e.key)?.label ?? e.key,
+                  _money(e.value),
+                ),
+            ],
             pw.SizedBox(height: 14),
 
             _title('Drawer'),

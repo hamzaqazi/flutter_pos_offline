@@ -18,6 +18,15 @@ class DayCloseModel {
   final double cashRefunds;
   final double expenses;
 
+  /// Taken other than cash (card, wallets, bank), by method name, for sales
+  /// and khata payments together. Not in the drawer. Empty for closes from
+  /// before payment methods.
+  final Map<String, double> otherMethods;
+
+  /// Of [sold] and [paymentsReceived], what was paid other than cash.
+  final double nonCashSales;
+  final double nonCashPayments;
+
   /// What the drawer should have held.
   final double expected;
 
@@ -43,6 +52,9 @@ class DayCloseModel {
     required this.paymentsReceived,
     required this.cashRefunds,
     required this.expenses,
+    this.otherMethods = const {},
+    this.nonCashSales = 0,
+    this.nonCashPayments = 0,
     required this.expected,
     required this.counted,
     required this.floatLeft,
@@ -85,6 +97,9 @@ class DayCloseModel {
     'paymentsReceived': paymentsReceived,
     'cashRefunds': cashRefunds,
     'expenses': expenses,
+    if (otherMethods.isNotEmpty) 'otherMethods': otherMethods,
+    if (nonCashSales != 0) 'nonCashSales': nonCashSales,
+    if (nonCashPayments != 0) 'nonCashPayments': nonCashPayments,
     'expected': expected,
     'counted': counted,
     'floatLeft': floatLeft,
@@ -106,6 +121,13 @@ class DayCloseModel {
     paymentsReceived: _d(map['paymentsReceived']),
     cashRefunds: _d(map['cashRefunds']),
     expenses: _d(map['expenses']),
+    otherMethods: {
+      if (map['otherMethods'] is Map)
+        for (final e in (map['otherMethods'] as Map).entries)
+          if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
+    },
+    nonCashSales: _d(map['nonCashSales']),
+    nonCashPayments: _d(map['nonCashPayments']),
     expected: _d(map['expected']),
     counted: _d(map['counted']),
     floatLeft: _d(map['floatLeft']),

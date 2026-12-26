@@ -21,6 +21,14 @@ class ShopSettingsModel {
   /// Points a customer must have before they can use them.
   final int loyaltyMinRedeem;
 
+  /// Ways of paying offered at checkout besides cash, by name
+  /// (see PaymentMethod). Cash is always offered. With none, checkout asks
+  /// only for cash.
+  final List<String> paymentMethods;
+
+  /// The ways of paying offered at checkout, by default all of them.
+  static const allPaymentMethods = ['card', 'jazzcash', 'easypaisa', 'bank'];
+
   ShopSettingsModel({
     this.shopName = 'My Shop',
     this.address = '',
@@ -34,6 +42,7 @@ class ShopSettingsModel {
     this.loyaltySpendPerPoint = 100,
     this.loyaltyPointValue = 1,
     this.loyaltyMinRedeem = 100,
+    this.paymentMethods = allPaymentMethods,
   });
 
   Map<String, dynamic> toMap() => {
@@ -49,6 +58,7 @@ class ShopSettingsModel {
         'loyaltySpendPerPoint': loyaltySpendPerPoint,
         'loyaltyPointValue': loyaltyPointValue,
         'loyaltyMinRedeem': loyaltyMinRedeem,
+        'paymentMethods': paymentMethods,
       };
 
   factory ShopSettingsModel.fromMap(Map<dynamic, dynamic> map) {
@@ -66,6 +76,9 @@ class ShopSettingsModel {
           (map['loyaltySpendPerPoint'] as num?)?.toDouble() ?? 100,
       loyaltyPointValue: (map['loyaltyPointValue'] as num?)?.toDouble() ?? 1,
       loyaltyMinRedeem: (map['loyaltyMinRedeem'] as num?)?.toInt() ?? 100,
+      paymentMethods: map['paymentMethods'] is List
+          ? [for (final m in map['paymentMethods'] as List) m.toString()]
+          : allPaymentMethods,
     );
   }
 
@@ -82,6 +95,7 @@ class ShopSettingsModel {
     double? loyaltySpendPerPoint,
     double? loyaltyPointValue,
     int? loyaltyMinRedeem,
+    List<String>? paymentMethods,
   }) {
     return ShopSettingsModel(
       shopName: shopName ?? this.shopName,
@@ -96,6 +110,7 @@ class ShopSettingsModel {
       loyaltySpendPerPoint: loyaltySpendPerPoint ?? this.loyaltySpendPerPoint,
       loyaltyPointValue: loyaltyPointValue ?? this.loyaltyPointValue,
       loyaltyMinRedeem: loyaltyMinRedeem ?? this.loyaltyMinRedeem,
+      paymentMethods: paymentMethods ?? this.paymentMethods,
     );
   }
 }

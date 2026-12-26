@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import 'dart:math';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
+import 'package:ad_shop_pos/data/services/payments.dart';
 import 'package:ad_shop_pos/data/models/receipt_settings_model.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
@@ -72,6 +74,7 @@ class ThermalPrinterService {
     required double cash,
     required double change,
     double credit = 0,
+    List<SalePayment> payments = const [],
     double totalSavings = 0,
     String customerName = '',
     String cashierName = '',
@@ -118,6 +121,7 @@ class ThermalPrinterService {
         cash: cash,
         change: change,
         credit: credit,
+        payments: payments,
         totalSavings: totalSavings,
         customerName: customerName,
         cashierName: cashierName,
@@ -176,6 +180,7 @@ class ThermalPrinterService {
     required double cash,
     required double change,
     required double credit,
+    List<SalePayment> payments = const [],
     required double totalSavings,
     required String customerName,
     required String cashierName,
@@ -402,15 +407,17 @@ class ThermalPrinterService {
 
     bytes += generator.hr();
 
-    if (credit > 0) {
-      bytes += generator.text('Paid: $cur ${cash.toStringAsFixed(0)}');
+    for (final (label, value) in Payments.receiptLines(
+      payments: payments,
+      cash: cash,
+      change: change,
+      credit: credit,
+      money: (v) => '$cur ${v.toStringAsFixed(0)}',
+    )) {
       bytes += generator.text(
-        'On credit: $cur ${credit.toStringAsFixed(0)}',
-        styles: const PosStyles(bold: true),
+        '$label: $value',
+        styles: PosStyles(bold: label == 'On credit'),
       );
-    } else {
-      bytes += generator.text('Cash: $cur ${cash.toStringAsFixed(0)}');
-      bytes += generator.text('Change: $cur ${change.toStringAsFixed(0)}');
     }
     if (pointsEarned > 0) {
       bytes += generator.text('Points earned: +$pointsEarned');

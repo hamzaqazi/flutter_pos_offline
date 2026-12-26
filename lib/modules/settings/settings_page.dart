@@ -13,6 +13,7 @@ import 'package:ad_shop_pos/app/theme/app_accent.dart';
 import 'package:ad_shop_pos/app/widgets/custom_color_picker.dart';
 import 'package:ad_shop_pos/app/widgets/drive_backup_button.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/models/receipt_settings_model.dart';
 import 'package:ad_shop_pos/data/models/shop_settings_model.dart';
 import 'package:ad_shop_pos/data/services/export_service.dart';
@@ -228,6 +229,17 @@ class SettingsPage extends GetView<SettingsController> {
             color: AppColors.seed,
             children: [
               Obx(() => _LoyaltyForm(settings: controller.settings.value)),
+            ],
+          ),
+          _SectionTile(
+            icon: Icons.credit_card_rounded,
+            title: "Payment methods",
+            subtitle: "Card, JazzCash, Easypaisa & bank at checkout",
+            color: AppColors.accent,
+            children: [
+              Obx(
+                () => _PaymentMethodsForm(settings: controller.settings.value),
+              ),
             ],
           ),
           _SectionTile(
@@ -1582,6 +1594,61 @@ class _ShopInfoFormState extends State<_ShopInfoForm> {
 }
 
 // =================== Loyalty points ===================
+
+/// Which ways of paying checkout offers besides cash. With none, checkout
+/// is cash only: one field, no choices.
+class _PaymentMethodsForm extends StatelessWidget {
+  const _PaymentMethodsForm({required this.settings});
+  final ShopSettingsModel settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final on = settings.paymentMethods;
+    void set(PaymentMethod m, bool v) {
+      final next = [
+        for (final n in ShopSettingsModel.allPaymentMethods)
+          if (n == m.name ? v : on.contains(n)) n,
+      ];
+      Get.find<SettingsController>().updateSettings(
+        settings.copyWith(paymentMethods: next),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          value: true,
+          onChanged: null,
+          secondary: Icon(PaymentMethod.cash.icon),
+          title: const Text('Cash'),
+          subtitle: const Text('Always on'),
+        ),
+        for (final n in ShopSettingsModel.allPaymentMethods)
+          if (PaymentMethod.byName(n) case final m?)
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: on.contains(n),
+              onChanged: (v) => set(m, v),
+              secondary: Icon(m.icon),
+              title: Text(m.label),
+            ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          on.isEmpty
+              ? 'Checkout takes cash only.'
+              : 'Checkout asks how the customer paid. Only cash counts '
+                    'towards the drawer when you close the day.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _LoyaltyForm extends StatefulWidget {
   final ShopSettingsModel settings;
