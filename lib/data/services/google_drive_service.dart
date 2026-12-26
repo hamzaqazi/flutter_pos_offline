@@ -315,7 +315,11 @@ class GoogleDriveService {
   /// Upload a JSON backup to Drive. Keeps only [maxDriveBackups] newest
   /// backups, deleting the oldest when the limit is exceeded.
   /// Returns true on success.
-  static Future<bool> uploadBackup(String jsonStr, {String? filename}) async {
+  static Future<bool> uploadBackup(
+    String jsonStr, {
+    String? filename,
+    String description = '',
+  }) async {
     final api = await _driveApi();
     if (api == null) return false;
     try {
@@ -335,6 +339,13 @@ class GoogleDriveService {
       final metadata = drive.File()
         ..name = name
         ..parents = [folderId];
+      // What's new in this backup, shown in the backup list (Drive caps a
+      // description well above this).
+      if (description.isNotEmpty) {
+        metadata.description = description.length > 500
+            ? '${description.substring(0, 497)}...'
+            : description;
+      }
 
       await api.files.create(
         metadata,
@@ -396,7 +407,7 @@ class GoogleDriveService {
         q: "'$folderId' in parents and trashed=false and mimeType='application/json'",
         spaces: 'drive',
         orderBy: 'createdTime desc',
-        $fields: 'files(id,name,createdTime,size)',
+        $fields: 'files(id,name,createdTime,size,description)',
       );
       return (list.files ?? [])
           .where((f) => f.id != null)
@@ -406,6 +417,7 @@ class GoogleDriveService {
               name: f.name ?? 'backup.json',
               createdTime: f.createdTime,
               sizeBytes: int.tryParse(f.size ?? '') ?? 0,
+              description: f.description ?? '',
             ),
           )
           .toList();
@@ -487,11 +499,15 @@ class DriveBackupInfo {
   final DateTime? createdTime;
   final int sizeBytes;
 
+  /// What was new in this backup when it was made; empty for older ones.
+  final String description;
+
   const DriveBackupInfo({
     required this.id,
     required this.name,
     required this.createdTime,
     required this.sizeBytes,
+    this.description = '',
   });
 
   String get formattedDate {

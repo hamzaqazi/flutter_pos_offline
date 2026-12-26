@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/change_notes.dart';
 import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/customer_model.dart';
@@ -41,13 +42,13 @@ class CustomersController extends GetxController {
   }
 
   void addCustomer(CustomerModel customer) {
-    AutoBackupService.markDataChanged();
+    AutoBackupService.markDataChanged(edit: ChangeNotes.editCustomerAdded);
     HiveService.customersBox.put(customer.id, customer.toMap());
     customers.add(customer);
   }
 
   void updateCustomer(CustomerModel customer) {
-    AutoBackupService.markDataChanged();
+    AutoBackupService.markDataChanged(edit: ChangeNotes.editCustomerEdited);
     final index = customers.indexWhere((c) => c.id == customer.id);
     if (index != -1) {
       customers[index] = customer;

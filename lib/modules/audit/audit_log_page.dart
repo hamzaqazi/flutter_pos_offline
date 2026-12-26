@@ -13,6 +13,7 @@ enum AuditFilter {
   voids('Voids & edits'),
   refunds('Refunds'),
   discounts('Discounts'),
+  setup('Settings & backups'),
   other('Other');
 
   const AuditFilter(this.label);
@@ -25,10 +26,23 @@ enum AuditFilter {
     AuditFilter.refunds =>
       a == AuditAction.refund || a == AuditAction.returnDeleted,
     AuditFilter.discounts => a == AuditAction.discount,
+    AuditFilter.setup => const {
+      AuditAction.backupRestored,
+      AuditAction.backupSaved,
+      AuditAction.backupUploaded,
+      AuditAction.pinOn,
+      AuditAction.pinOff,
+      AuditAction.pinChanged,
+      AuditAction.settingsChanged,
+      AuditAction.staffAdded,
+      AuditAction.staffChanged,
+      AuditAction.staffRemoved,
+    }.contains(a),
     AuditFilter.other =>
       !AuditFilter.voids.matches(a) &&
           !AuditFilter.refunds.matches(a) &&
-          !AuditFilter.discounts.matches(a),
+          !AuditFilter.discounts.matches(a) &&
+          !AuditFilter.setup.matches(a),
   };
 }
 
@@ -161,6 +175,17 @@ class _EntryRow extends StatelessWidget {
     AuditAction.shiftDeleted => Icons.delete_outline_rounded,
     AuditAction.customerDeleted => Icons.person_remove_outlined,
     AuditAction.backupRestored => Icons.restore_rounded,
+    AuditAction.backupSaved => Icons.save_outlined,
+    AuditAction.backupUploaded => Icons.cloud_done_outlined,
+    AuditAction.pinOn => Icons.lock_outline_rounded,
+    AuditAction.pinOff => Icons.lock_open_rounded,
+    AuditAction.pinChanged => Icons.password_rounded,
+    AuditAction.settingsChanged => Icons.tune_rounded,
+    AuditAction.staffAdded => Icons.person_add_alt_outlined,
+    AuditAction.staffChanged => Icons.manage_accounts_outlined,
+    AuditAction.staffRemoved => Icons.person_remove_outlined,
+    AuditAction.productDeleted => Icons.delete_outline_rounded,
+    AuditAction.priceChanged => Icons.sell_outlined,
   };
 
   @override

@@ -1,3 +1,7 @@
+import 'package:ad_shop_pos/app/utils/formatters.dart';
+import 'package:ad_shop_pos/data/services/change_notes.dart';
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 import 'package:get/get.dart';
 
 import '../../data/models/product_model.dart';
@@ -54,7 +58,7 @@ class ProductsController extends GetxController {
   }
 
   void addProduct(ProductModel product) {
-    AutoBackupService.markDataChanged();
+    AutoBackupService.markDataChanged(edit: ChangeNotes.editProductAdded);
     // Check product limit for free tier
     if (!LicenseService.isPremium &&
         products.length >= LicenseService.maxProducts) {
@@ -78,8 +82,19 @@ class ProductsController extends GetxController {
   /// the list, like the dashboard's product count) showing stale values until
   /// the next full load — editing a product appeared to do nothing.
   void updateProduct(ProductModel product) {
-    AutoBackupService.markDataChanged();
-    if (products.indexWhere((p) => p.id == product.id) == -1) return;
+    AutoBackupService.markDataChanged(edit: ChangeNotes.editProductEdited);
+    final old = products.firstWhereOrNull((p) => p.id == product.id);
+    if (old == null) return;
+    if (old.price != product.price || old.discount != product.discount) {
+      String price(ProductModel p) =>
+          Formatters.currency(p.price) +
+          (p.discount > 0 ? ' −${p.discount.toStringAsFixed(0)}%' : '');
+      AuditLogController.record(
+        AuditAction.priceChanged,
+        '${product.name} · ${price(old)} → ${price(product)}',
+        refId: product.id,
+      );
+    }
     HiveService.productBox.put(product.id, _toMap(product));
     loadProducts();
   }
@@ -159,6 +174,12 @@ class ProductsController extends GetxController {
     final index = products.indexWhere((e) => e.id == id);
     if (index != -1) {
       ProductImageService.deleteImage(products[index].image);
+      final p = products[index];
+      AuditLogController.record(
+        AuditAction.productDeleted,
+        '${p.name} · ${p.stock} in stock · ${Formatters.currency(p.price)}',
+        refId: id,
+      );
     }
     products.removeWhere((e) => e.id == id);
     HiveService.productBox.delete(id);

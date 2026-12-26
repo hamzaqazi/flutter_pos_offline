@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
@@ -3100,6 +3102,10 @@ class _PinLockSectionState extends State<_PinLockSection> {
               );
               if (!ok) return;
               await LicenseService.togglePin(false);
+              AuditLogController.record(
+                AuditAction.pinOff,
+                'App opens without a PIN',
+              );
               setState(() {});
               Get.snackbar(
                 "PIN lock is off",

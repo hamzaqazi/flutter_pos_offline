@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
@@ -105,6 +107,12 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
 
     _saving = true;
     await LicenseService.setPin(_pin);
+    if (_fromSettings) {
+      AuditLogController.record(
+        _isChange ? AuditAction.pinChanged : AuditAction.pinOn,
+        _isChange ? 'App PIN changed' : 'App opens with a PIN',
+      );
+    }
 
     if (_fromSettings) {
       Get.back(result: true);

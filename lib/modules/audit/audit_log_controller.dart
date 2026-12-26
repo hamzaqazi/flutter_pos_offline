@@ -58,20 +58,40 @@ class AuditLogController extends GetxController {
   }
 
   /// Adds an entry for whoever is signed in now.
+  ///
+  /// A settings or staff change with the same summary by the same person
+  /// within two minutes is written once, so editing a setting field by field doesn't
+  /// fill the log. [markChanged] is false for entries about backups
+  /// themselves, which would otherwise ask for another backup at once.
   static void record(
     AuditAction action,
     String summary, {
     String refId = '',
     double amount = 0,
+    bool markChanged = true,
   }) {
     final staff = Access.currentStaff;
-    final approver = _takeApprover();
     final now = DateTime.now();
+    final personId = staff?.id ?? Access.ownerId;
+    if (Get.isRegistered<AuditLogController>() &&
+        (action == AuditAction.settingsChanged ||
+            action == AuditAction.staffChanged)) {
+      final recent = Get.find<AuditLogController>().entries.firstWhereOrNull(
+        (e) => now.difference(e.at) < const Duration(minutes: 2),
+      );
+      if (recent != null &&
+          recent.action == action &&
+          recent.summary == summary &&
+          recent.personId == personId) {
+        return;
+      }
+    }
+    final approver = _takeApprover();
     final entry = AuditEntryModel(
       id: '${now.microsecondsSinceEpoch}-${action.name}',
       at: now,
       action: action,
-      personId: staff?.id ?? Access.ownerId,
+      personId: personId,
       personName: staff?.name ?? 'Owner',
       // The owner approving their own action is no approval worth showing.
       approvedBy: approver == (staff?.name ?? 'Owner') ? '' : approver,
@@ -81,7 +101,7 @@ class AuditLogController extends GetxController {
     );
     if (!Hive.isBoxOpen('audit_log')) return;
     HiveService.auditLogBox.put(entry.id, entry.toMap());
-    AutoBackupService.markDataChanged();
+    if (markChanged) AutoBackupService.markDataChanged();
     if (Get.isRegistered<AuditLogController>()) {
       Get.find<AuditLogController>().entries.insert(0, entry);
     }

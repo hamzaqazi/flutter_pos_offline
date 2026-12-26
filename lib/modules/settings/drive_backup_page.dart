@@ -269,6 +269,13 @@ class _DriveBackupPageState extends State<DriveBackupPage> {
                         ),
                       ],
                     ),
+                    if (AutoBackupService.hasPendingChanges) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      WhatsNewInBackup(
+                        lines: AutoBackupService.whatsNew(),
+                        boxed: false,
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.lg),
                     DriveBackupButton(
                       onBackup: AutoBackupService.uploadToDriveNow,
@@ -428,6 +435,15 @@ class _BackupRow extends StatelessWidget {
                     style: theme.textTheme.bodyLarge,
                   ),
                   const SizedBox(height: 2),
+                  if (info.description.isNotEmpty) ...[
+                    Text(
+                      info.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 2),
+                  ],
                   Text(
                     isLatest
                         ? '${info.formattedSize} · Latest'

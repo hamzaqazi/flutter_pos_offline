@@ -580,9 +580,10 @@ class DashboardPage extends GetView<DashboardController> {
 //  AUTO BACKUP SHORTCUT — app bar button + status sheet
 // ═══════════════════════════════════════════════════════════════
 
-/// App-bar backup reminder. Hidden while backups are up to date; appears
-/// (with a small dot) only when new data has gone unbacked-up for too long,
-/// see [AutoBackupService.needsAttention]. Tapping it opens [_AutoBackupSheet].
+/// App-bar backup button. Hidden while backups are up to date; appears as
+/// soon as anything changes after the last backup, with an amber dot once
+/// the change has gone unbacked-up for too long (see
+/// [AutoBackupService.needsAttention]). Tapping it opens [_AutoBackupSheet].
 class _AutoBackupAppBarAction extends StatelessWidget {
   const _AutoBackupAppBarAction();
 
@@ -592,7 +593,8 @@ class _AutoBackupAppBarAction extends StatelessWidget {
       // Rebuild when a backup completes, the schedule changes, or data
       // changes (markDataChanged bumps revision).
       AutoBackupService.revision.value;
-      if (!AutoBackupService.needsAttention) return const SizedBox.shrink();
+      if (!AutoBackupService.hasPendingChanges) return const SizedBox.shrink();
+      final overdue = AutoBackupService.needsAttention;
 
       return IconButton(
         onPressed: () => showModalBottomSheet(
@@ -602,13 +604,91 @@ class _AutoBackupAppBarAction extends StatelessWidget {
           builder: (_) => const _AutoBackupSheet(),
         ),
         icon: Badge(
+          isLabelVisible: overdue,
           smallSize: 8,
           backgroundColor: AppColors.warning,
-          child: const Icon(Icons.cloud_upload_outlined),
+          child: const _BobbingCloudIcon(),
         ),
         tooltip: 'Back up your data',
       );
     });
+  }
+}
+
+/// The upload cloud, nudging upward every few seconds so a waiting backup
+/// is noticed. Holds still when the system asks for reduced motion.
+class _BobbingCloudIcon extends StatefulWidget {
+  const _BobbingCloudIcon();
+
+  @override
+  State<_BobbingCloudIcon> createState() => _BobbingCloudIconState();
+}
+
+class _BobbingCloudIconState extends State<_BobbingCloudIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
+
+  // Two quick nudges up, then a rest.
+  late final Animation<double> _lift = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.0,
+        end: -3.0,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 12,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: -3.0,
+        end: 0.0,
+      ).chain(CurveTween(curve: Curves.easeIn)),
+      weight: 12,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.0,
+        end: -2.0,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 10,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: -2.0,
+        end: 0.0,
+      ).chain(CurveTween(curve: Curves.easeIn)),
+      weight: 10,
+    ),
+    TweenSequenceItem(tween: ConstantTween(0.0), weight: 56),
+  ]).animate(_controller);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _lift,
+      builder: (context, child) =>
+          Transform.translate(offset: Offset(0, _lift.value), child: child),
+      child: const Icon(Icons.cloud_upload_outlined),
+    );
   }
 }
 
@@ -640,6 +720,7 @@ class _AutoBackupSheetState extends State<_AutoBackupSheet> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final last = AutoBackupService.lastBackupDate;
+    final news = AutoBackupService.whatsNew();
 
     return SafeArea(
       child: Padding(
@@ -665,14 +746,17 @@ class _AutoBackupSheetState extends State<_AutoBackupSheet> {
             Text(
               last == null
                   ? "Your sales and products haven't been backed up yet."
-                  : 'New sales or changes since your last backup '
-                        '(${backupWhen(last)}).',
+                  : 'Last backup ${backupWhen(last)}.',
               textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(
                 color: AppColors.textSecondary,
                 height: 1.4,
               ),
             ),
+            if (news.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.lg),
+              WhatsNewInBackup(lines: news),
+            ],
             const SizedBox(height: AppSpacing.xl),
             DriveBackupButton(
               onBackup: _backUp,

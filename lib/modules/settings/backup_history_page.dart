@@ -283,6 +283,19 @@ class _BackupHistoryPageState extends State<BackupHistoryPage> {
                       ? 'Never'
                       : backupWhen(latest.date),
                 ),
+                if (AutoBackupService.hasPendingChanges)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                      0,
+                    ),
+                    child: WhatsNewInBackup(
+                      lines: AutoBackupService.whatsNew(),
+                      boxed: false,
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: DriveBackupButton(

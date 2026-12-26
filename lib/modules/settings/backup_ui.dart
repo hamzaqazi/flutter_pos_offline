@@ -420,3 +420,69 @@ class _Handle extends StatelessWidget {
     );
   }
 }
+
+/// "What's new in this backup": the changes since the last one, a line
+/// each, the first few shown.
+class WhatsNewInBackup extends StatelessWidget {
+  const WhatsNewInBackup({
+    super.key,
+    required this.lines,
+    this.max = 6,
+    this.boxed = true,
+  });
+
+  final List<String> lines;
+  final int max;
+
+  /// On its own white block; false inside a group that already is one.
+  final bool boxed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final shown = lines.take(max).toList();
+    final more = lines.length - shown.length;
+    final style = theme.textTheme.bodyMedium;
+    return Container(
+      width: double.infinity,
+      padding: boxed ? const EdgeInsets.all(AppSpacing.lg) : EdgeInsets.zero,
+      decoration: boxed
+          ? BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+            )
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("What's new in this backup", style: theme.textTheme.titleSmall),
+          const SizedBox(height: AppSpacing.sm),
+          for (final l in shown)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '•  ',
+                    style: style?.copyWith(color: AppColors.textSecondary),
+                  ),
+                  Expanded(child: Text(l, style: style)),
+                ],
+              ),
+            ),
+          if (more > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'and $more more',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

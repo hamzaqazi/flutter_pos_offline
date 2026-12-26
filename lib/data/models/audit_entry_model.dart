@@ -11,7 +11,18 @@ enum AuditAction {
   shiftEdited('Shift changed'),
   shiftDeleted('Shift deleted'),
   customerDeleted('Customer deleted'),
-  backupRestored('Backup restored');
+  backupRestored('Backup restored'),
+  backupSaved('Backup saved'),
+  backupUploaded('Backup uploaded'),
+  pinOn('PIN lock turned on'),
+  pinOff('PIN lock turned off'),
+  pinChanged('PIN changed'),
+  settingsChanged('Settings changed'),
+  staffAdded('Staff added'),
+  staffChanged('Staff changed'),
+  staffRemoved('Staff removed'),
+  productDeleted('Product deleted'),
+  priceChanged('Price changed');
 
   const AuditAction(this.label);
   final String label;

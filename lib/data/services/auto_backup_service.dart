@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:ad_shop_pos/app/utils/formatters.dart';
+import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
+import 'package:ad_shop_pos/data/services/change_notes.dart';
+import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
 import 'package:ad_shop_pos/data/services/google_drive_service.dart';
 import 'package:ad_shop_pos/data/services/hive_service.dart';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
@@ -40,6 +44,9 @@ class AutoBackupService {
   // Stamped whenever business data (sales, returns, products, expenses,
   // customers, staff, categories, shop/receipt settings) is mutated.
   static const _keyLastDataChange = 'autoBackup_lastDataChange';
+  // Changes since the last backup that leave no dated record, by kind
+  // (see ChangeNotes), for the backup's "what's new".
+  static const _keyPendingEdits = 'autoBackup_pendingEdits';
 
   static final _settingsBox = Hive.box(_box);
 
@@ -118,8 +125,60 @@ class AutoBackupService {
   /// settings). Stamps "last data change" and bumps [revision] so the
   /// dashboard backup affordance reacts. Fire-and-forget: Hive applies the
   /// value in-memory immediately, so [hasPendingChanges] is correct at once.
-  static void markDataChanged() {
+  ///
+  /// [edit] names a change that leaves no dated record (a product or
+  /// customer added or edited …, see ChangeNotes) so the next backup can
+  /// say what's new.
+  static void markDataChanged({String? edit}) {
     _settingsBox.put(_keyLastDataChange, DateTime.now().toIso8601String());
+    if (edit != null) {
+      final edits = pendingEdits;
+      edits[edit] = (edits[edit] ?? 0) + 1;
+      _settingsBox.put(_keyPendingEdits, edits);
+    }
+    _notifyChanged();
+  }
+
+  /// Counts of changes since the last backup that leave no dated record.
+  static Map<String, int> get pendingEdits {
+    final raw = _settingsBox.get(_keyPendingEdits);
+    return {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (e.value is int) e.key.toString(): e.value as int,
+    };
+  }
+
+  /// What a backup made now would add to the last one, a line each.
+  static List<String> whatsNew() {
+    T? find<T>() => Get.isRegistered<T>() ? Get.find<T>() : null;
+    final lines = ChangeNotes.backup(
+      since: lastBackupDate,
+      money: Formatters.currency,
+      sales: find<SalesController>()?.sales ?? const [],
+      returns: find<ReturnsController>()?.returns ?? const [],
+      expenses: find<ExpensesController>()?.expenses ?? const [],
+      payments: find<CustomersController>()?.payments ?? const [],
+      closings: find<DayClosingsController>()?.closings ?? const [],
+      log: find<AuditLogController>()?.entries ?? const [],
+      edits: pendingEdits,
+      products: find<ProductsController>()?.products.length ?? 0,
+      customers: find<CustomersController>()?.customers.length ?? 0,
+    );
+    if (lines.isEmpty && hasPendingChanges) return const ['Small changes'];
+    return lines;
+  }
+
+  /// After a backup: stamps its time, starts counting changes afresh, and
+  /// logs it.
+  static Future<void> _backedUp(String note, {required bool uploaded}) async {
+    await _settingsBox.put(_keyLastBackup, DateTime.now().toIso8601String());
+    await _settingsBox.delete(_keyPendingEdits);
+    AuditLogController.record(
+      uploaded ? AuditAction.backupUploaded : AuditAction.backupSaved,
+      note.isEmpty ? 'No new changes' : note,
+      markChanged: false,
+    );
     _notifyChanged();
   }
 
@@ -293,7 +352,9 @@ class AutoBackupService {
     try {
       debugPrint('🔄 Running auto-backup...');
 
+      final note = whatsNew().join(' · ');
       final backupData = await _collectBackupData();
+      if (note.isNotEmpty) backupData['note'] = note;
       final jsonStr = const JsonEncoder.withIndent('  ').convert(backupData);
 
       final backupDir = await _backupDirectory();
@@ -310,10 +371,6 @@ class AutoBackupService {
       final file = File('${backupDir.path}/auto_backup_$timestamp.json');
       await file.writeAsString(jsonStr);
 
-      // Update last backup time
-      await _settingsBox.put(_keyLastBackup, DateTime.now().toIso8601String());
-      _notifyChanged();
-
       // Prune old backups
       await _pruneOldBackups(backupDir);
 
@@ -322,7 +379,10 @@ class AutoBackupService {
 
       // Also upload to Google Drive if the user opted in and is signed in.
       if (GoogleDriveService.isEnabled && GoogleDriveService.isSignedIn) {
-        final uploaded = await GoogleDriveService.uploadBackup(jsonStr);
+        final uploaded = await GoogleDriveService.uploadBackup(
+          jsonStr,
+          description: note,
+        );
         lastBackupUploaded = uploaded;
         debugPrint(
           uploaded
@@ -330,6 +390,7 @@ class AutoBackupService {
               : '⚠️ Auto-backup Drive upload failed',
         );
       }
+      await _backedUp(note, uploaded: lastBackupUploaded);
 
       return true;
     } catch (e) {
@@ -604,9 +665,16 @@ class AutoBackupService {
   /// Requires the user to be signed in. Returns true on success.
   static Future<bool> uploadToDriveNow() async {
     try {
+      final note = whatsNew().join(' · ');
       final backupData = await _collectBackupData();
+      if (note.isNotEmpty) backupData['note'] = note;
       final jsonStr = const JsonEncoder.withIndent('  ').convert(backupData);
-      return await GoogleDriveService.uploadBackup(jsonStr);
+      final ok = await GoogleDriveService.uploadBackup(
+        jsonStr,
+        description: note,
+      );
+      if (ok) await _backedUp(note, uploaded: true);
+      return ok;
     } catch (e) {
       debugPrint('🔥 Drive backup-now failed: $e');
       return false;
