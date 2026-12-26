@@ -1,4 +1,3 @@
-
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
@@ -137,18 +136,21 @@ class ProductCard extends StatelessWidget {
                           : product.category,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontSize: 11,
-                      ),
+                      style: theme.textTheme.labelSmall?.copyWith(fontSize: 11),
                     ),
                     const SizedBox(height: 1),
-                    Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                        height: 1.25,
+                    // Room for two lines on every card, so long names fit
+                    // and the prices line up across the grid.
+                    SizedBox(
+                      height: 36,
+                      child: Text(
+                        product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          height: 1.25,
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -372,13 +374,12 @@ class ProductCard extends StatelessWidget {
   }
 
   /// Open the full-screen product form to edit this product.
-  void _openProductForm() =>
-      Get.to(
-        () => AccessGuard(
-          perm: Perm.editProducts,
-          child: ProductFormPage(product: product),
-        ),
-      );
+  void _openProductForm() => Get.to(
+    () => AccessGuard(
+      perm: Perm.editProducts,
+      child: ProductFormPage(product: product),
+    ),
+  );
 }
 
 /// Product image, or a tinted category icon when there is no photo.
@@ -428,10 +429,7 @@ class _AddButton extends StatelessWidget {
     return Container(
       width: 32,
       height: 32,
-      decoration: BoxDecoration(
-        color: cs.primary,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: cs.primary, shape: BoxShape.circle),
       child: Icon(Icons.add_rounded, size: 20, color: cs.onPrimary),
     );
   }

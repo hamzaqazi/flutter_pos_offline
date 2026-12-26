@@ -40,6 +40,14 @@ class CartController extends GetxController {
     );
   }
 
+  /// How many of the product [productId] are in the cart.
+  int quantityOf(String productId) =>
+      cartItems.firstWhereOrNull((i) => i.product.id == productId)?.quantity ??
+      0;
+
+  /// How many units of [product] are in stock right now.
+  int stockOf(ProductModel product) => _availableStock(product);
+
   /// Add one unit of [product] to the cart, respecting available stock.
   /// Returns true if added, false if the stock limit was reached.
   bool addToCart(ProductModel product) {

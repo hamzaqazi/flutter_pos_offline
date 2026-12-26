@@ -1,11 +1,13 @@
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
+import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/modules/cart/cart_controller.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:ad_shop_pos/modules/scanner/scan_to_cart_page.dart';
 
 /// Full-screen barcode scanner page.
 ///
@@ -88,7 +90,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
           MobileScanner(controller: _controller, onDetect: _onDetect),
 
           // Scan overlay
-          CustomPaint(painter: _ScanOverlayPainter(), size: Size.infinite),
+          CustomPaint(painter: ScanOverlayPainter(), size: Size.infinite),
 
           // Instructions
           Positioned(
@@ -215,7 +217,7 @@ class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
 
 /// Custom painter that draws a semi-transparent overlay with a
 /// rectangular cutout in the center for the scan area.
-class _ScanOverlayPainter extends CustomPainter {
+class ScanOverlayPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const scanAreaSize = 260.0;
@@ -326,40 +328,61 @@ class BarcodeScannerHelper {
     }
   }
 
-  /// Look up a scanned/entered code and add it to cart.
-  /// Searches by barcode first (real-world barcode from packaging),
-  /// then falls back to internal SKU lookup.
-  static void addSkuToCart(String code) {
-    final productsController = Get.find<ProductsController>();
-    final cartController = Get.find<CartController>();
+  /// Open the scanner in keep-scanning mode: every code read goes into the
+  /// cart and the scanner stays open until Done. Lands on the cart when
+  /// something was added.
+  static Future<void> scanToCart() async {
+    final added = await Get.to<int>(
+      () => const ScanToCartPage(),
+      transition: Transition.downToUp,
+      duration: const Duration(milliseconds: 300),
+    );
+    if ((added ?? 0) > 0) ShellController.to.goCart();
+  }
 
-    final product = productsController.findByBarcodeOrSku(code);
-    if (product != null) {
-      if (product.stock <= 0) {
-        Get.snackbar(
-          "Out of stock",
-          "${product.name} is out of stock",
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: AppColors.snackBar,
-          colorText: Colors.white,
-        );
-      } else {
-        if (!cartController.addToCart(product)) return;
-        Get.snackbar(
-          "Added to cart",
-          "${product.name}",
-          snackPosition: SnackPosition.BOTTOM,
-          margin: const EdgeInsets.all(AppSpacing.md),
-          duration: const Duration(milliseconds: 1200),
-        );
-      }
-    } else {
-      Get.snackbar(
-        "Not found",
-        "No product with barcode or SKU \"$code\"",
-        snackPosition: SnackPosition.BOTTOM,
+  /// Look up [code] (barcode first, then SKU) and add one to the cart if
+  /// there is stock. Shows nothing; the caller tells the user.
+  static ScanResult addCodeToCart(String code) {
+    final cart = Get.find<CartController>();
+    final product = Get.find<ProductsController>().findByBarcodeOrSku(code);
+    if (product == null) return ScanResult(ScanOutcome.notFound, code);
+    final stock = cart.stockOf(product);
+    final inCart = cart.quantityOf(product.id);
+    if (stock <= 0) {
+      return ScanResult(ScanOutcome.outOfStock, code, product: product);
+    }
+    if (inCart + 1 > stock) {
+      return ScanResult(
+        ScanOutcome.noMoreStock,
+        code,
+        product: product,
+        inCart: inCart,
+        stock: stock,
       );
     }
+    cart.addToCart(product);
+    return ScanResult(
+      ScanOutcome.added,
+      code,
+      product: product,
+      inCart: inCart + 1,
+      stock: stock,
+    );
+  }
+
+  /// Look up a scanned/entered code and add it to cart, with a snackbar
+  /// saying what happened.
+  static void addSkuToCart(String code) {
+    final r = addCodeToCart(code);
+    Get.snackbar(
+      r.title,
+      r.message,
+      snackPosition: SnackPosition.BOTTOM,
+      margin: const EdgeInsets.all(AppSpacing.md),
+      duration: Duration(
+        milliseconds: r.outcome == ScanOutcome.added ? 1200 : 2000,
+      ),
+    );
   }
 
   /// Look up a scanned/entered code and navigate to product edit.
@@ -385,4 +408,43 @@ class BarcodeScannerHelper {
       );
     }
   }
+}
+
+/// What happened to a scanned code.
+enum ScanOutcome { added, notFound, outOfStock, noMoreStock }
+
+class ScanResult {
+  const ScanResult(
+    this.outcome,
+    this.code, {
+    this.product,
+    this.inCart = 0,
+    this.stock = 0,
+  });
+
+  final ScanOutcome outcome;
+  final String code;
+  final ProductModel? product;
+
+  /// Units of the product in the cart after the scan.
+  final int inCart;
+  final int stock;
+
+  bool get ok => outcome == ScanOutcome.added;
+
+  String get title => switch (outcome) {
+    ScanOutcome.added => 'Added to cart',
+    ScanOutcome.notFound => 'Not found',
+    ScanOutcome.outOfStock => 'Out of stock',
+    ScanOutcome.noMoreStock => 'Not enough stock',
+  };
+
+  String get message => switch (outcome) {
+    ScanOutcome.added =>
+      inCart > 1 ? '${product!.name} × $inCart' : product!.name,
+    ScanOutcome.notFound => 'No product with barcode or SKU "$code"',
+    ScanOutcome.outOfStock => '${product!.name} is out of stock',
+    ScanOutcome.noMoreStock =>
+      'Only $stock ${product!.name} in stock, all in the cart',
+  };
 }

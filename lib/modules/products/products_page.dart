@@ -34,15 +34,6 @@ class ProductsPage extends GetView<ProductsController> {
         // No app-bar help icon here — this bar already carries the scanner
         // and cart actions plus the free-plan product counter. The manual is
         // one tap away from the empty state below and from the More tab.
-        actions: [
-          IconButton(
-            onPressed: () => BarcodeScannerHelper.scanAndLookup(
-              onScanned: (code) => BarcodeScannerHelper.addSkuToCart(code),
-            ),
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            tooltip: "Scan barcode",
-          ),
-        ],
         // Settings live in the More tab; no gear here.
         showSettingsAction: false,
         primaryAction: IconButton(
@@ -81,27 +72,7 @@ class ProductsPage extends GetView<ProductsController> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: TextField(
-                        textAlignVertical: TextAlignVertical.center,
-                        decoration: InputDecoration(
-                          hintText: "Search name, brand, SKU, barcode",
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          suffixIcon: Obx(() {
-                            final query = controller.searchQuery.value;
-                            if (query.isEmpty) return const SizedBox.shrink();
-                            return IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(Icons.close_rounded, size: 20),
-                              onPressed: () =>
-                                  controller.searchQuery.value = '',
-                            );
-                          }),
-                        ),
-                        onChanged: (value) =>
-                            controller.searchQuery.value = value,
-                      ),
-                    ),
+                    const Expanded(child: _ProductSearchField()),
                     const SizedBox(width: AppSpacing.sm),
                     Obx(
                       () => _ViewToggle(
@@ -223,7 +194,8 @@ class ProductsPage extends GetView<ProductsController> {
                       itemCount: items.length,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columns,
-                        // 4:3 image (inset 6px) + fixed-height details block.
+                        // 4:3 image (inset 6px) + fixed-height details block
+                        // (with two lines for the name).
                         mainAxisExtent:
                             ((width -
                                             gutter * 2 -
@@ -233,7 +205,7 @@ class ProductsPage extends GetView<ProductsController> {
                                 3 /
                                 4 +
                             6 +
-                            106,
+                            124,
                         crossAxisSpacing: AppSpacing.md,
                         mainAxisSpacing: AppSpacing.md,
                       ),
@@ -340,6 +312,65 @@ class _ViewToggle extends StatelessWidget {
           seg(ProductViewMode.list, Icons.view_agenda_outlined, 'List view'),
         ],
       ),
+    );
+  }
+}
+
+/// The product search box. Empty, it offers the scanner (scanned items go
+/// into the cart); with text in it, a button to clear it.
+class _ProductSearchField extends StatefulWidget {
+  const _ProductSearchField();
+
+  @override
+  State<_ProductSearchField> createState() => _ProductSearchFieldState();
+}
+
+class _ProductSearchFieldState extends State<_ProductSearchField> {
+  final _text = TextEditingController();
+  late final Worker _sync;
+  ProductsController get _ctl => Get.find<ProductsController>();
+
+  @override
+  void initState() {
+    super.initState();
+    _text.text = _ctl.searchQuery.value;
+    // Keep the box in step when the search is set from elsewhere.
+    _sync = ever<String>(_ctl.searchQuery, (q) {
+      if (_text.text != q) _text.text = q;
+    });
+  }
+
+  @override
+  void dispose() {
+    _sync.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _text,
+      textAlignVertical: TextAlignVertical.center,
+      decoration: InputDecoration(
+        hintText: "Search name, brand, SKU, barcode",
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: Obx(() {
+          if (_ctl.searchQuery.value.isNotEmpty) {
+            return IconButton(
+              tooltip: 'Clear search',
+              icon: const Icon(Icons.close_rounded, size: 20),
+              onPressed: () => _ctl.searchQuery.value = '',
+            );
+          }
+          return IconButton(
+            tooltip: 'Scan items into the cart',
+            icon: const Icon(Icons.qr_code_scanner_rounded, size: 22),
+            onPressed: BarcodeScannerHelper.scanToCart,
+          );
+        }),
+      ),
+      onChanged: (value) => _ctl.searchQuery.value = value,
     );
   }
 }

@@ -370,8 +370,7 @@ class ManualGuides {
     ManualGuide(
       id: 'scanner',
       title: 'Using the Barcode Scanner',
-      summary:
-          'Scan a barcode to find a product or add it straight to the cart.',
+      summary: 'Scan items one after another straight into the cart.',
       category: ManualCategory.selling,
       icon: Icons.qr_code_scanner_rounded,
       keywords: ['barcode', 'scan', 'scanner', 'qr', 'camera', 'sku'],
@@ -383,25 +382,33 @@ class ManualGuides {
         ),
         const ManualSteps([
           ManualStep(
-            'Tap the scanner icon',
+            'Tap Scan',
             detail:
-                'It appears in the app bar on the Products and Dashboard '
-                'screens, and inside the Cart screen.',
+                'On Home, on the empty Cart (Scan items), next to the code box '
+                'in the Cart, or the scan icon in the Products search box.',
           ),
           ManualStep(
-            'Point the camera at the barcode',
+            'Scan each item',
             detail:
-                'Keep the code inside the frame. The app reads it '
-                'automatically.',
+                'Keep the code inside the frame. Each item goes into the cart '
+                'with a beep, and the scanner stays open with the running '
+                'total. To add two of the same item, scan it, move it away, '
+                'and scan it again.',
           ),
           ManualStep('Tap the flash icon if the room is dark'),
           ManualStep(
-            'The app finds the matching product',
+            'Tap Done',
             detail:
-                'If a product with that barcode exists it is added to the '
-                'cart. If not, you are prompted to create it.',
+                'You land on the cart, ready to take payment. A code that '
+                'matches no product, or an item with no stock left, is shown '
+                'in the scanner and nothing is added.',
           ),
         ]),
+        const ManualCallout(
+          ManualCalloutKind.tip,
+          'Have a USB or Bluetooth barcode scanner? Tap the "Barcode or SKU" '
+          'box in the Cart and scan: the item is added each time.',
+        ),
         const ManualCallout(
           ManualCalloutKind.note,
           'Barcodes only work if the product has one saved. Add a barcode to '

@@ -121,7 +121,9 @@ class CartPage extends GetView<CartController> {
               heldRow,
               Expanded(
                 child: Obx(() {
-                  if (controller.cartItems.isEmpty) return _EmptyCart();
+                  if (controller.cartItems.isEmpty) {
+                    return _EmptyCart(gutter: gutter);
+                  }
 
                   final list = Column(
                     children: [
@@ -1644,23 +1646,85 @@ class _SummaryBar extends StatelessWidget {
   }
 }
 
+/// An empty cart starts the sale: scan items, pick products, or type a
+/// code (a USB or Bluetooth barcode gun types into the same box).
 class _EmptyCart extends StatelessWidget {
+  const _EmptyCart({required this.gutter});
+  final double gutter;
+
   @override
   Widget build(BuildContext context) {
-    return AppEmptyState(
-      icon: Icons.shopping_cart_outlined,
-      title: 'Cart is empty',
-      subtitle: 'Tap a product, or scan a barcode, to start a sale.',
-      actionLabel: 'Browse products',
-      onAction: () => ShellController.to.goProducts(),
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        _SkuQuickAdd(gutter: gutter, showScan: false),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xxl,
+                vertical: AppSpacing.xl,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(
+                      Icons.shopping_cart_outlined,
+                      size: 44,
+                      color: AppColors.textTertiary,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'Cart is empty',
+                      style: theme.textTheme.titleMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Scan items, or tap a product to add it.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    SizedBox(
+                      height: 50,
+                      child: FilledButton.icon(
+                        onPressed: BarcodeScannerHelper.scanToCart,
+                        icon: const Icon(
+                          Icons.qr_code_scanner_rounded,
+                          size: 20,
+                        ),
+                        label: const Text('Scan items'),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextButton(
+                      onPressed: () => ShellController.to.goProducts(),
+                      child: const Text('Browse products'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
 /// Barcode/SKU entry row: scan · code field · add.
 class _SkuQuickAdd extends StatefulWidget {
-  const _SkuQuickAdd({required this.gutter});
+  const _SkuQuickAdd({required this.gutter, this.showScan = true});
   final double gutter;
+
+  /// The empty cart has its own big Scan button.
+  final bool showScan;
 
   @override
   State<_SkuQuickAdd> createState() => _SkuQuickAddState();
@@ -1668,10 +1732,28 @@ class _SkuQuickAdd extends StatefulWidget {
 
 class _SkuQuickAddState extends State<_SkuQuickAdd> {
   final _code = TextEditingController();
+  final _focus = FocusNode();
+
+  /// Set when a code was entered from the box. The first item swaps the
+  /// empty cart for the cart list, which builds a new box; it takes the
+  /// focus back so a barcode gun can keep scanning.
+  static bool _refocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_refocus) {
+      _refocus = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+  }
 
   @override
   void dispose() {
     _code.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -1679,7 +1761,10 @@ class _SkuQuickAddState extends State<_SkuQuickAdd> {
     final code = _code.text.trim();
     if (code.isEmpty) return;
     _code.clear();
+    _refocus = _focus.hasFocus;
     BarcodeScannerHelper.addSkuToCart(code);
+    // Still here (the cart already had items): stay in the box.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refocus = false);
   }
 
   @override
@@ -1697,8 +1782,12 @@ class _SkuQuickAddState extends State<_SkuQuickAdd> {
             child: TextField(
               textAlignVertical: TextAlignVertical.center,
               controller: _code,
+              focusNode: _focus,
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.done,
+              // Keep the keyboard focus after Enter, so the next scan from
+              // a barcode gun lands here too.
+              onEditingComplete: () {},
               decoration: InputDecoration(
                 hintText: "Barcode or SKU",
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
@@ -1711,21 +1800,22 @@ class _SkuQuickAddState extends State<_SkuQuickAdd> {
               onSubmitted: (_) => _addByCode(),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          SizedBox(
-            height: 50,
-            child: OutlinedButton.icon(
-              onPressed: () => BarcodeScannerHelper.scanAndLookup(
-                onScanned: (code) => BarcodeScannerHelper.addSkuToCart(code),
+          if (widget.showScan) const SizedBox(width: AppSpacing.sm),
+          if (widget.showScan)
+            SizedBox(
+              height: 50,
+              child: OutlinedButton.icon(
+                onPressed: BarcodeScannerHelper.scanToCart,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 50),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                ),
+                icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                label: const Text('Scan'),
               ),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 50),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              ),
-              icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-              label: const Text('Scan'),
             ),
-          ),
         ],
       ),
     );

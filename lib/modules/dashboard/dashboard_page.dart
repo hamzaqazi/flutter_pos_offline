@@ -368,10 +368,7 @@ class DashboardPage extends GetView<DashboardController> {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     OutlinedButton.icon(
-                      onPressed: () => BarcodeScannerHelper.scanAndLookup(
-                        onScanned: (code) =>
-                            BarcodeScannerHelper.addSkuToCart(code),
-                      ),
+                      onPressed: BarcodeScannerHelper.scanToCart,
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
                       label: const Text('Scan'),
                     ),
