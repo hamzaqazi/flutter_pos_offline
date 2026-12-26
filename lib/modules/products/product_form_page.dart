@@ -4,6 +4,7 @@ import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
 import 'package:ad_shop_pos/modules/scanner/barcode_scanner_page.dart';
+import 'package:ad_shop_pos/app/routes/app_routes.dart';
 import 'package:ad_shop_pos/widgets/product_image_picker.dart';
 
 import 'package:flutter/material.dart';
@@ -216,6 +217,17 @@ class _ProductFormPageState extends State<ProductFormPage> {
           ),
           child: Text(_isEditing ? "Edit Product" : "Add Product"),
         ),
+        actions: [
+          if (_isEditing)
+            IconButton(
+              tooltip: "Print barcode labels",
+              icon: const Icon(Icons.qr_code_2_rounded),
+              onPressed: () => Get.toNamed(
+                Routes.barcodeLabels,
+                arguments: [widget.product!.id],
+              ),
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -282,6 +294,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                             child: TextField(
                               controller: _barcodeController,
                               keyboardType: TextInputType.number,
+                              onChanged: (_) => setState(() {}),
                               decoration: const InputDecoration(
                                 labelText: "Barcode",
                                 hintText: "e.g. 8901234567890",
@@ -290,6 +303,17 @@ class _ProductFormPageState extends State<ProductFormPage> {
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
+                          if (_barcodeController.text.trim().isEmpty) ...[
+                            IconButton.filledTonal(
+                              onPressed: () => setState(
+                                () => _barcodeController.text = _controller
+                                    .newBarcode(),
+                              ),
+                              icon: const Icon(Icons.autorenew, size: 20),
+                              tooltip: "Create a barcode for this product",
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                          ],
                           IconButton.filledTonal(
                             onPressed: () async {
                               final result =

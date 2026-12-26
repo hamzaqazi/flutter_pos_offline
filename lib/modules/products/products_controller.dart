@@ -7,6 +7,7 @@ import '../../data/services/product_image_service.dart';
 import '../../data/services/settings_service.dart';
 import '../../data/services/license_service.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
+import 'package:ad_shop_pos/data/services/barcode_labels.dart';
 
 enum ProductViewMode { grid, list }
 
@@ -81,6 +82,35 @@ class ProductsController extends GetxController {
     if (products.indexWhere((p) => p.id == product.id) == -1) return;
     HiveService.productBox.put(product.id, _toMap(product));
     loadProducts();
+  }
+
+  /// A new in-store barcode that no product uses yet.
+  String newBarcode() =>
+      BarcodeLabels.nextInStoreCode(products.map((p) => p.barcode));
+
+  /// Gives each of [ids] that has no barcode a new in-store one, and returns
+  /// the products as they are now, in the same order.
+  List<ProductModel> assignBarcodes(List<String> ids) {
+    final missing = [
+      for (final id in ids)
+        if (products.firstWhereOrNull((p) => p.id == id)?.hasBarcode == false)
+          id,
+    ];
+    if (missing.isNotEmpty) {
+      AutoBackupService.markDataChanged();
+      final codes = BarcodeLabels.newCodes(
+        products.map((p) => p.barcode),
+        missing.length,
+      );
+      for (var i = 0; i < missing.length; i++) {
+        final p = products.firstWhere((x) => x.id == missing[i]);
+        HiveService.productBox.put(p.id, _toMap(p.copyWith(barcode: codes[i])));
+      }
+      loadProducts();
+    }
+    return [
+      for (final id in ids) ?products.firstWhereOrNull((p) => p.id == id),
+    ];
   }
 
   /// Convenience: update stock only (for quick restock).

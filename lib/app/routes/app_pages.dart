@@ -24,6 +24,7 @@ import 'package:ad_shop_pos/modules/staff/time_sheet_page.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/modules/audit/audit_log_page.dart';
+import 'package:ad_shop_pos/modules/labels/barcode_labels_page.dart';
 import 'package:get/get.dart';
 
 import 'app_routes.dart';
@@ -90,6 +91,15 @@ class AppPages {
       name: Routes.activityLog,
       page: () =>
           const AccessGuard(perm: Perm.activityLog, child: AuditLogPage()),
+      transition: Transition.fadeIn,
+      transitionDuration: AppDuration.page,
+    ),
+    GetPage(
+      name: Routes.barcodeLabels,
+      page: () => const AccessGuard(
+        perm: Perm.editProducts,
+        child: BarcodeLabelsPage(),
+      ),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
     ),
