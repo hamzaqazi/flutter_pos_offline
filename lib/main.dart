@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:ad_shop_pos/app/theme/app_accent.dart';
 import 'package:ad_shop_pos/app/routes/app_routes.dart';
+import 'package:ad_shop_pos/app/widgets/app_update.dart';
+import 'package:ad_shop_pos/data/services/app_update_service.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/google_drive_service.dart';
 import 'package:ad_shop_pos/data/services/license_service.dart';
@@ -90,6 +92,8 @@ class _PosAppState extends State<PosApp> {
     LicenseRefresher.instance.attach();
     // Recovers a clock that looked wrong (trial phones included).
     LicenseRefresher.instance.refresh();
+    // New version in the store, or one the admin requires.
+    AppUpdateService.attach();
     _determineStartRoute();
   }
 
@@ -244,7 +248,7 @@ class _PosAppState extends State<PosApp> {
                 : Brightness.dark,
           ),
         );
-        return child ?? const SizedBox.shrink();
+        return UpdateGate(child: child ?? const SizedBox.shrink());
       },
     );
   }

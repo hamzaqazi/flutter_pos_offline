@@ -96,6 +96,10 @@
     .input[aria-invalid="true"] { border-color: var(--danger); }
     .field-error { font-size: 12px; color: var(--danger); }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    textarea.input { padding: 10px 12px; min-height: 84px; resize: vertical; font: inherit; line-height: 1.45; }
+    .group .pad { padding: 16px; display: grid; gap: 14px; }
+    @media (max-width: 560px) { .row-3 { grid-template-columns: 1fr; } }
 
     /* ── Badges: status only ── */
     .badge { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: var(--r-sm); font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -280,6 +284,7 @@
     <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="i-sort" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></symbol>
     <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
@@ -307,6 +312,7 @@
       <nav class="nav" aria-label="Sections">
         <button type="button" data-view="licenses" aria-current="page"><svg class="icon"><use href="#i-key"/></svg>Licenses<span class="count" id="navLicenses"></span></button>
         <button type="button" data-view="trials"><svg class="icon"><use href="#i-phone"/></svg>Trials<span class="count" id="navTrials"></span></button>
+        <button type="button" data-view="updates"><svg class="icon"><use href="#i-download"/></svg>App updates</button>
         <button type="button" data-view="signing"><svg class="icon"><use href="#i-shield"/></svg>Signing key<span class="dot" id="navSigningDot" hidden title="Needs attention"></span></button>
       </nav>
       <div class="sidebar-foot">
@@ -393,6 +399,46 @@
           <div class="table-empty" id="trialEmpty" hidden></div>
         </div>
         <p class="footnote">Each phone can start one 14-day trial. Extend or end a trial here; the phone picks it up the next time the app opens online. Delete a record only to let that phone start a fresh trial.</p>
+      </section>
+
+      <!-- App updates -->
+      <section id="view-updates" aria-labelledby="h-updates" hidden>
+        <div class="topbar">
+          <h1 id="h-updates">App updates</h1>
+          <span class="spacer"></span>
+          <button class="btn btn-primary" id="updSave" type="button" disabled><svg class="icon"><use href="#i-check"/></svg>Save</button>
+        </div>
+        <form class="prose" id="updForm" novalidate>
+          <p class="footnote" style="padding-top:0">After you publish a new version in the store, enter its build number here. Phones on an older build show "New version available" on Home and in More. Use the minimum build only to stop a version with a serious problem: phones below it must update before they can be used. A phone with no internet is never stopped.</p>
+
+          <div class="group-label">Android · Google Play</div>
+          <div class="group"><div class="pad">
+            <div class="row-3">
+              <div class="field"><label for="uaLatest">Latest build</label><input class="input num" id="uaLatest" type="number" min="0" step="1" placeholder="e.g. 7"></div>
+              <div class="field"><label for="uaMin">Minimum build</label><input class="input num" id="uaMin" type="number" min="0" step="1" placeholder="None"></div>
+              <div class="field"><label for="uaVersion">Version name</label><input class="input" id="uaVersion" maxlength="20" placeholder="e.g. 1.0.1" autocomplete="off"></div>
+            </div>
+            <div class="field-error" id="uaErr" hidden></div>
+          </div></div>
+          <p class="footnote">The build number is the part after "+" in the version, e.g. 1.0.0+<strong>7</strong>. Google Play also tells phones about a new version on its own; this makes sure they see it and can force it.</p>
+
+          <div class="group-label">iPhone · App Store</div>
+          <div class="group"><div class="pad">
+            <div class="row-3">
+              <div class="field"><label for="uiLatest">Latest build</label><input class="input num" id="uiLatest" type="number" min="0" step="1" placeholder="e.g. 7"></div>
+              <div class="field"><label for="uiMin">Minimum build</label><input class="input num" id="uiMin" type="number" min="0" step="1" placeholder="None"></div>
+              <div class="field"><label for="uiVersion">Version name</label><input class="input" id="uiVersion" maxlength="20" placeholder="e.g. 1.0.1" autocomplete="off"></div>
+            </div>
+            <div class="field"><label for="uiUrl">App Store link</label><input class="input" id="uiUrl" type="url" placeholder="https://apps.apple.com/app/id…" autocomplete="off"><div class="hint">iPhones are told about updates only when this link is set.</div></div>
+            <div class="field-error" id="uiErr" hidden></div>
+          </div></div>
+
+          <div class="group-label">What's new</div>
+          <div class="group"><div class="pad">
+            <div class="field"><label for="uMsg">Shown with the update <span class="muted">(optional)</span></label><textarea class="input" id="uMsg" maxlength="400" placeholder="Suppliers and stock in, and faster backups."></textarea></div>
+          </div></div>
+          <p class="footnote" id="updMeta"></p>
+        </form>
       </section>
 
       <!-- Signing key -->
@@ -498,6 +544,8 @@
     let sort = { field: "lastActive", asc: false };
     let statusFilter = "";
     let trialFilter = "";
+    let updateConfig = null; // app_config/update
+    let updDirty = false;
 
     // ═══ Small helpers ═══
     const $ = (id) => document.getElementById(id);
@@ -773,6 +821,10 @@
         live.textContent = "Live"; live.classList.remove("off");
         renderAll();
       }, (e) => { live.textContent = "Offline"; live.classList.add("off"); fail(e); }));
+      unsubs.push(onSnapshot(doc(db, "app_config", "update"), (snap) => {
+        updateConfig = snap.exists() ? snap.data() : {};
+        renderUpdates();
+      }, fail));
       unsubs.push(onSnapshot(collection(db, "trial_devices"), (snap) => {
         trials = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         renderTrials();
@@ -785,7 +837,7 @@
     });
     function showView(view) {
       document.querySelectorAll(".nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"));
-      for (const v of ["licenses", "trials", "signing"]) $("view-" + v).hidden = v !== view;
+      for (const v of ["licenses", "trials", "updates", "signing"]) $("view-" + v).hidden = v !== view;
       closeDrawer();
       history.replaceState(null, "", "#" + view);
     }
@@ -1308,6 +1360,57 @@
       try { await deleteDoc(doc(db, "trial_devices", b.dataset.del)); toast("Trial record deleted"); } catch (err) { fail(err); }
     });
 
+    // ═══ App updates ═══
+    const UPD_FIELDS = ["uaLatest", "uaMin", "uaVersion", "uiLatest", "uiMin", "uiVersion", "uiUrl", "uMsg"];
+    function renderUpdates() {
+      if (!updateConfig || updDirty) return; // don't overwrite what's being typed
+      const a = updateConfig.android || {}, i = updateConfig.ios || {};
+      const num = (v) => (Number(v) > 0 ? String(v) : "");
+      $("uaLatest").value = num(a.latestBuild); $("uaMin").value = num(a.minBuild); $("uaVersion").value = a.version || "";
+      $("uiLatest").value = num(i.latestBuild); $("uiMin").value = num(i.minBuild); $("uiVersion").value = i.version || "";
+      $("uiUrl").value = i.storeUrl || "";
+      $("uMsg").value = updateConfig.message || "";
+      $("updMeta").textContent = updateConfig.updatedAt ? `Last saved ${fmtWhen(updateConfig.updatedAt)}.` : "Not set yet: no phone is asked to update.";
+      $("updSave").disabled = true;
+    }
+    function readPlatform(prefix, errId) {
+      const n = (id) => { const v = $(id).value.trim(); return v === "" ? 0 : Number(v); };
+      const latest = n(prefix + "Latest"), min = n(prefix + "Min");
+      const err = $(errId);
+      let msg = "";
+      if (![latest, min].every((x) => Number.isInteger(x) && x >= 0)) msg = "Builds are whole numbers.";
+      else if (min > 0 && latest > 0 && min > latest) msg = "The minimum can't be above the latest build.";
+      err.textContent = msg; err.hidden = !msg;
+      return msg ? null : { latestBuild: latest, minBuild: min, version: $(prefix + "Version").value.trim() };
+    }
+    UPD_FIELDS.forEach((id) => $(id).addEventListener("input", () => { updDirty = true; $("updSave").disabled = false; }));
+    $("updForm").onsubmit = (e) => { e.preventDefault(); $("updSave").click(); };
+    $("updSave").onclick = async () => {
+      const android = readPlatform("ua", "uaErr");
+      const ios = readPlatform("ui", "uiErr");
+      if (!android || !ios) return;
+      const url = $("uiUrl").value.trim();
+      if (url && !/^https:\/\/\S+$/.test(url)) { $("uiErr").textContent = "Enter the full App Store link, starting with https://"; $("uiErr").hidden = false; return; }
+      ios.storeUrl = url;
+      const old = updateConfig || {};
+      const raised = [[android, old.android], [ios, old.ios]].some(([n, o]) => n.minBuild > 0 && n.minBuild > (Number(o?.minBuild) || 0));
+      if (raised) {
+        const ok = await ask({
+          title: "Require an update?",
+          body: "Phones below the minimum build will stop working until they update. Do this only for a version with a serious problem.",
+          confirm: "Require update", danger: true,
+        });
+        if (!ok) return;
+      }
+      const btn = $("updSave"); btn.disabled = true;
+      try {
+        await setDoc(doc(db, "app_config", "update"), { android, ios, message: $("uMsg").value.trim(), updatedAt: serverTimestamp() });
+        updDirty = false;
+        renderUpdates();
+        toast("Saved. Phones pick it up the next time the app opens.");
+      } catch (e) { btn.disabled = false; fail(e); }
+    };
+
     // ═══ Render: signing ═══
     function renderSigning() {
       $("keyStatus").innerHTML = signingKey
@@ -1344,9 +1447,9 @@
       finally { renderSigning(); }
     };
 
-    // Open the view in the URL (#licenses, #trials, #signing).
+    // Open the view in the URL (#licenses, #trials, #updates, #signing).
     const start = location.hash.slice(1);
-    if (["trials", "signing"].includes(start)) showView(start);
+    if (["trials", "updates", "signing"].includes(start)) showView(start);
   </script>
 </body>
 </html>

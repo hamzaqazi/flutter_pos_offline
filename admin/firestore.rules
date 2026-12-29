@@ -12,6 +12,8 @@ rules_version = '2';
 // - The app may create a trial record once per phone and later only touch
 //   `lastUsedAt` / `upgradedAt`. It can't delete one (that would allow a
 //   second trial).
+// - Anyone can read `app_config/update` (latest and minimum app version);
+//   only the admin can change it.
 //
 // Deploy from the admin/ folder:  firebase deploy --only firestore:rules
 service cloud.firestore {
@@ -45,6 +47,13 @@ service cloud.firestore {
       );
       allow update: if isAdmin()
         || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastUsedAt', 'upgradedAt']);
+    }
+
+    // App update settings (latest and minimum build per platform). Every
+    // install reads them; only the admin changes them.
+    match /app_config/{doc} {
+      allow get: if true;
+      allow list, write: if isAdmin();
     }
 
     // Everything else in this project is closed. If another app uses this

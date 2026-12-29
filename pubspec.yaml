@@ -46,6 +46,7 @@ dependencies:
   animated_text_kit: ^4.3.0
   flutter_secure_storage: ^10.3.4
   cryptography: ^2.9.0
+  in_app_update: ^5.0.0
 
 dev_dependencies:
   flutter_test:

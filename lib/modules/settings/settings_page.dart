@@ -29,6 +29,8 @@ import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
+import 'package:ad_shop_pos/app/widgets/app_update.dart';
+import 'package:ad_shop_pos/data/services/app_update_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ad_shop_pos/modules/activation/pin_verify_screen.dart';
 import 'package:ad_shop_pos/modules/manual/manual_nav.dart';
@@ -436,6 +438,8 @@ class SettingsPage extends GetView<SettingsController> {
               mode: LaunchMode.externalApplication,
             ),
           ),
+          const Divider(height: 1, indent: 52),
+          const _AppUpdateTile(),
           const Divider(height: 1, indent: 52),
           AppActionTile(
             icon: Icons.support_agent_outlined,
@@ -938,6 +942,59 @@ class _ColorPickerGrid extends StatelessWidget {
         );
       }).toList(),
     );
+  }
+}
+
+// =================== App Updates ===================
+
+/// "App updates": says whether a newer version is out and updates, or
+/// checks now.
+class _AppUpdateTile extends StatefulWidget {
+  const _AppUpdateTile();
+
+  @override
+  State<_AppUpdateTile> createState() => _AppUpdateTileState();
+}
+
+class _AppUpdateTileState extends State<_AppUpdateTile> {
+  bool _checking = false;
+
+  Future<void> _tap() async {
+    if (AppUpdateService.level.value != UpdateLevel.none) {
+      onUpdateRowTap(context);
+      return;
+    }
+    setState(() => _checking = true);
+    await AppUpdateService.check(force: true);
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (AppUpdateService.level.value != UpdateLevel.none) {
+      onUpdateRowTap(context);
+    } else {
+      Get.snackbar(
+        'You\'re up to date',
+        'This is the latest version of Codynest POS.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final available = AppUpdateService.level.value != UpdateLevel.none;
+      return AppActionTile(
+        icon: Icons.system_update_outlined,
+        title: available ? updateRowLabel() : 'App updates',
+        subtitle: _checking
+            ? 'Checking…'
+            : available
+            ? 'Tap to update · your data stays on this phone'
+            : 'Tap to check for a new version',
+        color: available ? AppColors.info : AppColors.seed,
+        onTap: _tap,
+      );
+    });
   }
 }
 

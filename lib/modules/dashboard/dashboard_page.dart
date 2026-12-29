@@ -1,4 +1,6 @@
 import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
+import 'package:ad_shop_pos/app/widgets/app_update.dart';
+import 'package:ad_shop_pos/data/services/app_update_service.dart';
 import 'package:ad_shop_pos/data/services/day_closing.dart';
 import 'package:ad_shop_pos/modules/day_closing/day_closing_page.dart';
 import 'package:ad_shop_pos/modules/day_closing/day_closings_controller.dart';
@@ -515,10 +517,15 @@ class DashboardPage extends GetView<DashboardController> {
         }
       }
 
+      // A newer version in the store (a required one replaces the app).
+      final update = AppUpdateService.level.value == UpdateLevel.available;
+      final updateLabel = updateRowLabel();
+
       if (lowStock.isEmpty &&
           owing.isEmpty &&
           owedSuppliers.isEmpty &&
-          unclosed == null) {
+          unclosed == null &&
+          !update) {
         return const SizedBox.shrink();
       }
 
@@ -528,6 +535,13 @@ class DashboardPage extends GetView<DashboardController> {
           const _GroupHeader('Needs attention'),
           _Group(
             children: [
+              if (update)
+                _LinkRow(
+                  icon: Icons.system_update_rounded,
+                  iconColor: AppColors.info,
+                  label: updateLabel,
+                  onTap: () => onUpdateRowTap(Get.context!),
+                ),
               if (unclosed != null)
                 _LinkRow(
                   icon: Icons.point_of_sale_outlined,
