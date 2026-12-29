@@ -22,7 +22,12 @@ enum AuditAction {
   staffChanged('Staff changed'),
   staffRemoved('Staff removed'),
   productDeleted('Product deleted'),
-  priceChanged('Price changed');
+  priceChanged('Price changed'),
+  purchaseRecorded('Stock bought'),
+  purchaseVoided('Purchase voided'),
+  supplierPaid('Supplier paid'),
+  supplierPaymentDeleted('Supplier payment deleted'),
+  supplierDeleted('Supplier deleted');
 
   const AuditAction(this.label);
   final String label;

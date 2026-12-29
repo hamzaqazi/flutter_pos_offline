@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
@@ -492,6 +493,19 @@ class AutoBackupService {
       backup['dayClosings'] = dc.closings.map((c) => c.toMap()).toList();
     } catch (_) {
       backup['dayClosings'] = HiveService.dayClosingsBox.values.toList();
+    }
+
+    // Suppliers, purchases and supplier payments
+    try {
+      final sp = Get.find<SuppliersController>();
+      backup['suppliers'] = sp.suppliers.map((s) => s.toMap()).toList();
+      backup['purchases'] = sp.purchases.map((p) => p.toMap()).toList();
+      backup['supplierPayments'] = sp.payments.map((p) => p.toMap()).toList();
+    } catch (_) {
+      backup['suppliers'] = HiveService.suppliersBox.values.toList();
+      backup['purchases'] = HiveService.purchasesBox.values.toList();
+      backup['supplierPayments'] = HiveService.supplierPaymentsBox.values
+          .toList();
     }
 
     // Activity log

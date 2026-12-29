@@ -65,6 +65,7 @@ class ChangeNotes {
   static const editCustomerAdded = 'customerAdded';
   static const editCustomerEdited = 'customerEdited';
   static const editCategory = 'category';
+  static const editSupplier = 'supplier';
 
   /// Log entries the backup note leaves out: backups themselves, and what
   /// the record counts already cover.
@@ -142,6 +143,7 @@ class ChangeNotes {
         editCustomerAdded => ('customer', 'added'),
         editCustomerEdited => ('customer', 'edited'),
         editCategory => ('category change', ''),
+        editSupplier => ('supplier change', ''),
         _ => (e.key, ''),
       };
       final noun = one == 'category change' && e.value == 1

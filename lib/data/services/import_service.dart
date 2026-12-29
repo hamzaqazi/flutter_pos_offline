@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
@@ -256,6 +257,19 @@ class ImportService {
         closingsBox.put(map['id'], map);
       }
 
+      // Import suppliers, purchases and supplier payments. Older backups
+      // have none.
+      for (final (key, box) in [
+        ('suppliers', HiveService.suppliersBox),
+        ('purchases', HiveService.purchasesBox),
+        ('supplierPayments', HiveService.supplierPaymentsBox),
+      ]) {
+        for (final e in (data[key] as List?) ?? const []) {
+          final map = Map<String, dynamic>.from(e);
+          box.put(map['id'], map);
+        }
+      }
+
       // The activity log is merged, not replaced: the backup's entries are
       // added to this phone's, so a restore can't wipe out the record.
       final log = (data['auditLog'] as List?) ?? [];
@@ -428,6 +442,9 @@ class ImportService {
     await HiveService.creditPaymentsBox.clear();
     await HiveService.shiftsBox.clear();
     await HiveService.dayClosingsBox.clear();
+    await HiveService.suppliersBox.clear();
+    await HiveService.purchasesBox.clear();
+    await HiveService.supplierPaymentsBox.clear();
     await HiveService.staffBox.clear();
     await Hive.box('categories').clear();
     await settingsBox.clear();
@@ -454,6 +471,9 @@ class ImportService {
     } catch (_) {}
     try {
       Get.find<CustomersController>().loadCustomers();
+    } catch (_) {}
+    try {
+      Get.find<SuppliersController>().load();
     } catch (_) {}
     try {
       Get.find<StaffController>().loadStaff();

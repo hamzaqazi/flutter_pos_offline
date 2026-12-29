@@ -14,4 +14,9 @@ class HiveService {
   static final shiftsBox = Hive.box('shifts');
   static final dayClosingsBox = Hive.box('day_closings');
   static final auditLogBox = Hive.box('audit_log');
+
+  /// Suppliers, the stock bought from them, and what was paid to them.
+  static final suppliersBox = Hive.box('suppliers');
+  static final purchasesBox = Hive.box('purchases');
+  static final supplierPaymentsBox = Hive.box('supplier_payments');
 }

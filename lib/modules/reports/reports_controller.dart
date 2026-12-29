@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
+import 'package:ad_shop_pos/data/services/supplier_ledger.dart';
 import 'package:ad_shop_pos/modules/returns/returns_controller.dart';
 import 'package:get/get.dart';
 
@@ -305,6 +307,24 @@ class ReportsController extends GetxController {
         .where((p) => inDayRange(p.date, startDate.value, endDate.value))
         .fold(0.0, (sum, p) => sum + p.amount);
   }
+
+  /// What stock bought from suppliers in the range came to.
+  double get stockBought => Get.isRegistered<SuppliersController>()
+      ? SupplierLedger.boughtBetween(
+          Get.find<SuppliersController>().purchases,
+          startDate.value,
+          endDate.value,
+        )
+      : 0;
+
+  /// What was paid to suppliers in the range.
+  double get paidToSuppliers => Get.isRegistered<SuppliersController>()
+      ? SupplierLedger.paidBetween(
+          Get.find<SuppliersController>().payments,
+          startDate.value,
+          endDate.value,
+        )
+      : 0;
 
   /// What came in by each way of paying in the range: the sales' payments
   /// plus khata payments. Only methods that took money, in the order of

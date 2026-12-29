@@ -168,6 +168,24 @@ class ProductsController extends GetxController {
     updateStock(id, next < 0 ? 0 : next);
   }
 
+  /// Stock coming in with a supplier purchase, or going back out when one is
+  /// voided: adds [qty] (a negative [qty] takes stock out, never below zero)
+  /// and sets the cost price to [cost] when given. Works from the product's
+  /// current record; the selling price is left alone.
+  void applyPurchase(String id, int qty, {double? cost}) {
+    final index = products.indexWhere((p) => p.id == id);
+    if (index == -1) return;
+    AutoBackupService.markDataChanged();
+    final p = products[index];
+    final next = p.stock + qty;
+    final updated = p.copyWith(
+      stock: next < 0 ? 0 : next,
+      purchasePrice: cost ?? p.purchasePrice,
+    );
+    products[index] = updated;
+    HiveService.productBox.put(id, _toMap(updated));
+  }
+
   void deleteProduct(String id) {
     AutoBackupService.markDataChanged();
     // Clean up the stored product photo (if any) before removing the record.

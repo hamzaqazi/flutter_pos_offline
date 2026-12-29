@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
+import 'package:ad_shop_pos/modules/suppliers/purchase_detail_sheet.dart';
 import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
@@ -218,6 +220,21 @@ class _ProductFormPageState extends State<ProductFormPage> {
           child: Text(_isEditing ? "Edit Product" : "Add Product"),
         ),
         actions: [
+          if (_isEditing &&
+              Get.find<SuppliersController>()
+                  .costHistory(widget.product!.id)
+                  .isNotEmpty)
+            IconButton(
+              tooltip: "Cost history",
+              icon: const Icon(Icons.timeline_rounded),
+              onPressed: () => showCostHistorySheet(
+                context,
+                Get.find<ProductsController>().products.firstWhereOrNull(
+                      (p) => p.id == widget.product!.id,
+                    ) ??
+                    widget.product!,
+              ),
+            ),
           if (_isEditing)
             IconButton(
               tooltip: "Print barcode labels",

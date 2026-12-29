@@ -9,6 +9,7 @@ abstract class Routes {
   static const expenses = '/expenses';
   static const returns = '/returns';
   static const customers = '/customers';
+  static const suppliers = '/suppliers';
   static const staff = '/staff';
   static const timeSheet = '/staff/time-sheet';
   static const dayClosing = '/day-closing';

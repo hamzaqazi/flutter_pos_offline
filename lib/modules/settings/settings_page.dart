@@ -186,6 +186,14 @@ class SettingsPage extends GetView<SettingsController> {
             trailing: const _LowStockCount(),
           ),
           AppActionTile(
+            icon: Icons.local_shipping_outlined,
+            title: "Suppliers",
+            subtitle: "Stock in, what you owe & cost history",
+            color: AppColors.seed,
+            onTap: () => Get.toNamed('/suppliers'),
+            trailing: _lockedTrailing(Perm.purchases),
+          ),
+          AppActionTile(
             icon: Icons.qr_code_2_rounded,
             title: "Barcode labels",
             subtitle: "Print price stickers that scan at checkout",

@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/models/supplier_model.dart';
 import 'package:ad_shop_pos/data/models/credit_payment_model.dart';
 import 'package:ad_shop_pos/data/models/day_close_model.dart';
 import 'package:ad_shop_pos/data/models/expense_model.dart';
@@ -45,6 +46,7 @@ class DayFigures {
     this.nonCashSales = 0,
     this.nonCashPayments = 0,
     this.otherMethods = const {},
+    this.paidToSuppliers = 0,
   });
 
   /// Number of sales.
@@ -81,6 +83,9 @@ class DayFigures {
   /// per method. Only methods that took money are listed.
   final Map<PaymentMethod, double> otherMethods;
 
+  /// Cash paid to suppliers out of the drawer that day.
+  final double paidToSuppliers;
+
   /// Paid in cash at the till for the day's sales.
   double get cashFromSales => sold - onCredit - nonCashSales;
 
@@ -91,9 +96,10 @@ class DayFigures {
   double get moneyIn => cashFromSales + cashPaymentsReceived - cashRefunds;
 
   /// What the drawer should hold at the end of the day: [opening] cash plus
-  /// [moneyIn], less expenses when they were paid out of the drawer.
+  /// [moneyIn], less expenses when they were paid out of the drawer, less
+  /// cash paid to suppliers from it.
   double expected(double opening, {required bool expensesFromDrawer}) =>
-      opening + moneyIn - (expensesFromDrawer ? expenses : 0);
+      opening + moneyIn - (expensesFromDrawer ? expenses : 0) - paidToSuppliers;
 
   bool get isEmpty =>
       sales == 0 && paymentsReceived == 0 && refunds == 0 && expenses == 0;
@@ -111,6 +117,7 @@ class DayClosing {
     List<ReturnModel> returns = const [],
     List<CreditPaymentModel> payments = const [],
     List<ExpenseModel> expenses = const [],
+    List<SupplierPaymentModel> supplierPayments = const [],
     required String Function(String personId) nameOf,
   }) {
     bool on(DateTime t) => inDayRange(t, day, day);
@@ -160,6 +167,9 @@ class DayClosing {
     final spent = expenses
         .where((e) => on(e.date))
         .fold<double>(0, (a, e) => a + e.amount);
+    final toSuppliers = supplierPayments
+        .where((p) => p.outOfDrawer && on(p.date))
+        .fold<double>(0, (a, p) => a + p.amount);
 
     return DayFigures(
       sales: count,
@@ -169,6 +179,7 @@ class DayClosing {
       cashRefunds: cashBack,
       refunds: refunds,
       expenses: spent,
+      paidToSuppliers: toSuppliers,
       nonCashSales: otherSales,
       nonCashPayments: otherPayments,
       otherMethods: {

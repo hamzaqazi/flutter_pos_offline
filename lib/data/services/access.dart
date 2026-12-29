@@ -32,6 +32,9 @@ enum Perm {
   /// Voiding a finished sale or changing its customer or note.
   voidSale('void or change a sale'),
 
+  /// Recording stock bought from suppliers and paying them.
+  purchases('record purchases and pay suppliers'),
+
   /// The activity log of voids, refunds, discounts and deletions.
   activityLog('see the activity log'),
 
@@ -65,7 +68,7 @@ enum StaffRole {
   String get summary => switch (this) {
     StaffRole.owner => 'Everything, including settings and backups.',
     StaffRole.manager =>
-      'Discounts, refunds, voids, products, reports, expenses, the time sheet and closing the day. Not settings.',
+      'Discounts, refunds, voids, products, purchases, reports, expenses, the time sheet and closing the day. Not settings.',
     StaffRole.cashier =>
       'Sales, customers and credit. A manager approves the rest.',
   };

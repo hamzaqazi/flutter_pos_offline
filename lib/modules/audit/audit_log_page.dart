@@ -14,6 +14,7 @@ enum AuditFilter {
   refunds('Refunds'),
   discounts('Discounts'),
   setup('Settings & backups'),
+  suppliers('Stock & suppliers'),
   other('Other');
 
   const AuditFilter(this.label);
@@ -38,8 +39,16 @@ enum AuditFilter {
       AuditAction.staffChanged,
       AuditAction.staffRemoved,
     }.contains(a),
+    AuditFilter.suppliers => const {
+      AuditAction.purchaseRecorded,
+      AuditAction.purchaseVoided,
+      AuditAction.supplierPaid,
+      AuditAction.supplierPaymentDeleted,
+      AuditAction.supplierDeleted,
+    }.contains(a),
     AuditFilter.other =>
       !AuditFilter.voids.matches(a) &&
+          !AuditFilter.suppliers.matches(a) &&
           !AuditFilter.refunds.matches(a) &&
           !AuditFilter.discounts.matches(a) &&
           !AuditFilter.setup.matches(a),
@@ -186,6 +195,11 @@ class _EntryRow extends StatelessWidget {
     AuditAction.staffRemoved => Icons.person_remove_outlined,
     AuditAction.productDeleted => Icons.delete_outline_rounded,
     AuditAction.priceChanged => Icons.sell_outlined,
+    AuditAction.purchaseRecorded => Icons.local_shipping_outlined,
+    AuditAction.purchaseVoided => Icons.block_rounded,
+    AuditAction.supplierPaid => Icons.payments_outlined,
+    AuditAction.supplierPaymentDeleted => Icons.delete_outline_rounded,
+    AuditAction.supplierDeleted => Icons.person_remove_outlined,
   };
 
   @override

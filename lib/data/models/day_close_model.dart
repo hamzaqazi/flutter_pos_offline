@@ -27,6 +27,9 @@ class DayCloseModel {
   final double nonCashSales;
   final double nonCashPayments;
 
+  /// Cash paid to suppliers out of the drawer that day.
+  final double paidToSuppliers;
+
   /// What the drawer should have held.
   final double expected;
 
@@ -55,6 +58,7 @@ class DayCloseModel {
     this.otherMethods = const {},
     this.nonCashSales = 0,
     this.nonCashPayments = 0,
+    this.paidToSuppliers = 0,
     required this.expected,
     required this.counted,
     required this.floatLeft,
@@ -100,6 +104,7 @@ class DayCloseModel {
     if (otherMethods.isNotEmpty) 'otherMethods': otherMethods,
     if (nonCashSales != 0) 'nonCashSales': nonCashSales,
     if (nonCashPayments != 0) 'nonCashPayments': nonCashPayments,
+    if (paidToSuppliers != 0) 'paidToSuppliers': paidToSuppliers,
     'expected': expected,
     'counted': counted,
     'floatLeft': floatLeft,
@@ -128,6 +133,7 @@ class DayCloseModel {
     },
     nonCashSales: _d(map['nonCashSales']),
     nonCashPayments: _d(map['nonCashPayments']),
+    paidToSuppliers: _d(map['paidToSuppliers']),
     expected: _d(map['expected']),
     counted: _d(map['counted']),
     floatLeft: _d(map['floatLeft']),

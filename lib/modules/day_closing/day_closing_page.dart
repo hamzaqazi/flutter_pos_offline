@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'package:ad_shop_pos/app/routes/app_routes.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
@@ -58,6 +59,9 @@ DayFigures figuresFor(DateTime day) => DayClosing.figures(
   payments: Get.find<CustomersController>().payments,
   expenses: Get.isRegistered<ExpensesController>()
       ? Get.find<ExpensesController>().expenses
+      : const [],
+  supplierPayments: Get.isRegistered<SuppliersController>()
+      ? Get.find<SuppliersController>().payments
       : const [],
   nameOf: personName,
 );
@@ -213,6 +217,7 @@ class _DayClosingPageState extends State<DayClosingPage> {
       paymentsReceived: f.paymentsReceived,
       cashRefunds: f.cashRefunds,
       expenses: f.expenses,
+      paidToSuppliers: f.paidToSuppliers,
       otherMethods: {
         for (final e in f.otherMethods.entries) e.key.name: e.value,
       },
@@ -414,6 +419,11 @@ class _DayClosingPageState extends State<DayClosingPage> {
                 style: theme.textTheme.bodySmall,
               ),
             ),
+          if (f.paidToSuppliers > 0)
+            _Row(
+              'Paid to suppliers',
+              '−${Formatters.currency(f.paidToSuppliers)}',
+            ),
           _Row('Expected in drawer', Formatters.currency(expected), bold: true),
         ],
       ),
@@ -570,6 +580,11 @@ class _DayClosingPageState extends State<DayClosingPage> {
                   : 'Expenses (not from the drawer)',
               '${close.expensesFromDrawer ? '−' : ''}'
               '${Formatters.currency(close.expenses)}',
+            ),
+          if (close.paidToSuppliers > 0)
+            _Row(
+              'Paid to suppliers',
+              '−${Formatters.currency(close.paidToSuppliers)}',
             ),
         ],
       ),

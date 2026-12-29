@@ -147,6 +147,8 @@ class DayClosePdfService {
                     : 'Expenses (not from the drawer)',
                 '${c.expensesFromDrawer ? '- ' : ''}${_money(c.expenses)}',
               ),
+            if (c.paidToSuppliers > 0)
+              _kv('Paid to suppliers', '- ${_money(c.paidToSuppliers)}'),
             if (c.otherMethods.isNotEmpty) ...[
               pw.SizedBox(height: 14),
               _title('Paid other ways (not in the drawer)'),

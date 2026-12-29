@@ -11,6 +11,8 @@ import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/models/shift_model.dart';
 import 'package:ad_shop_pos/data/models/staff_model.dart';
+import 'package:ad_shop_pos/data/models/supplier_model.dart';
+import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/services/auto_backup_service.dart';
 import 'package:ad_shop_pos/data/services/import_service.dart';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
@@ -37,6 +39,9 @@ void main() {
     'audit_log',
     'staff',
     'categories',
+    'suppliers',
+    'purchases',
+    'supplier_payments',
   ];
 
   setUpAll(() async {
@@ -180,6 +185,43 @@ void main() {
       closedAt: day.add(const Duration(hours: 22)),
     );
     await Hive.box('day_closings').put(dayClose.id, dayClose.toMap());
+    await Hive.box('suppliers').put(
+      'sup1',
+      SupplierModel(id: 'sup1', name: 'Khan Traders', phone: '0300').toMap(),
+    );
+    await Hive.box('purchases').put(
+      'pu1',
+      PurchaseModel(
+        id: 'pu1',
+        supplierId: 'sup1',
+        items: const [
+          PurchaseItemModel(
+            productId: 'p1',
+            name: 'Green tea',
+            quantity: 10,
+            unitCost: 320,
+            costBefore: 300,
+            costAfter: 310,
+          ),
+        ],
+        total: 3200,
+        billNumber: 'KT-77',
+        date: day.add(const Duration(hours: 11)),
+      ).toMap(),
+    );
+    await Hive.box('supplier_payments').put(
+      'sp1',
+      SupplierPaymentModel(
+        id: 'sp1',
+        supplierId: 'sup1',
+        amount: 1200,
+        method: PaymentMethod.jazzcash,
+        reference: 'TX9',
+        fromDrawer: false,
+        purchaseId: 'pu1',
+        date: day.add(const Duration(hours: 11)),
+      ).toMap(),
+    );
     await Hive.box('audit_log').put('a1', {
       'id': 'a1',
       'at': day.add(const Duration(hours: 15)).toIso8601String(),
@@ -199,6 +241,9 @@ void main() {
     expect(restored['dayClosings'], hasLength(1));
     expect(restored['auditLog'], hasLength(1));
     expect(restored['creditPayments'], hasLength(1));
+    expect(restored['suppliers'], hasLength(1));
+    expect(restored['purchases'], hasLength(1));
+    expect(restored['supplierPayments'], hasLength(1));
 
     // ── Phone B: something else on it, which the restore replaces ──
     for (final b in boxes.where((b) => b != 'settings')) {
@@ -290,5 +335,20 @@ void main() {
     expect(settings.get('license_pinHash'), 'owner-pin-hash');
     expect(settings.get('lastInvoiceNumber'), 42);
     expect(Hive.box('customers').get('c1')['name'], 'Ali');
+
+    // Suppliers, what was bought and what was paid.
+    expect(Hive.box('suppliers').get('sup1')['name'], 'Khan Traders');
+    final pu = PurchaseModel.fromMap(Hive.box('purchases').get('pu1'));
+    expect(pu.total, 3200);
+    expect(pu.billNumber, 'KT-77');
+    expect(pu.items.single.costBefore, 300);
+    expect(pu.items.single.costAfter, 310);
+    final sp = SupplierPaymentModel.fromMap(
+      Hive.box('supplier_payments').get('sp1'),
+    );
+    expect(sp.method, PaymentMethod.jazzcash);
+    expect(sp.reference, 'TX9');
+    expect(sp.purchaseId, 'pu1');
+    expect(sp.outOfDrawer, isFalse);
   });
 }

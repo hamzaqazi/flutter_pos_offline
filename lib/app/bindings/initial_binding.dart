@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
 import 'package:ad_shop_pos/app/theme/theme_controller.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
@@ -27,6 +28,7 @@ class InitialBinding extends Bindings {
     Get.put(ExpensesController(), permanent: true);
     Get.put(ReturnsController(), permanent: true);
     Get.put(CustomersController(), permanent: true);
+    Get.put(SuppliersController(), permanent: true);
     Get.put(StaffController(), permanent: true);
     Get.put(ShiftsController(), permanent: true);
     Get.put(DayClosingsController(), permanent: true);

@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'package:ad_shop_pos/data/services/day_closing.dart';
 import 'package:ad_shop_pos/modules/day_closing/day_closing_page.dart';
 import 'package:ad_shop_pos/modules/day_closing/day_closings_controller.dart';
@@ -487,6 +488,13 @@ class DashboardPage extends GetView<DashboardController> {
       final customersCtl = Get.find<CustomersController>();
       final owing = customersCtl.balances;
       final owed = owing.values.fold<double>(0, (a, b) => a + b);
+      // Money the shop owes its suppliers.
+      final suppliersCtl = Get.find<SuppliersController>();
+      final owedSuppliers = suppliersCtl.balances;
+      final owedToSuppliers = owedSuppliers.values.fold<double>(
+        0,
+        (a, b) => a + b,
+      );
 
       // A day with takings that hasn't been closed: today in the evening,
       // or yesterday for a shop that closes its days.
@@ -507,7 +515,10 @@ class DashboardPage extends GetView<DashboardController> {
         }
       }
 
-      if (lowStock.isEmpty && owing.isEmpty && unclosed == null) {
+      if (lowStock.isEmpty &&
+          owing.isEmpty &&
+          owedSuppliers.isEmpty &&
+          unclosed == null) {
         return const SizedBox.shrink();
       }
 
@@ -555,6 +566,21 @@ class DashboardPage extends GetView<DashboardController> {
                     customersCtl.owingOnly.value = true;
                     customersCtl.searchQuery.value = '';
                     Get.toNamed(Routes.customers);
+                  },
+                ),
+              if (owedSuppliers.isNotEmpty)
+                _LinkRow(
+                  icon: Icons.local_shipping_outlined,
+                  iconColor: AppColors.warning,
+                  label: owedSuppliers.length == 1
+                      ? 'You owe 1 supplier'
+                      : 'You owe ${owedSuppliers.length} suppliers',
+                  detail: Formatters.currency(owedToSuppliers),
+                  locked: !Access.can(Perm.purchases),
+                  onTap: () {
+                    suppliersCtl.owingOnly.value = true;
+                    suppliersCtl.searchQuery.value = '';
+                    Get.toNamed(Routes.suppliers);
                   },
                 ),
             ],

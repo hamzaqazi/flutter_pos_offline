@@ -378,8 +378,22 @@ class _SummaryTab extends GetView<ReportsController> {
                   _ValueRow(
                     "Khata payments received",
                     Formatters.currency(controller.creditPaymentsReceived),
-                    last: true,
+                    last:
+                        controller.stockBought == 0 &&
+                        controller.paidToSuppliers == 0,
                   ),
+                  if (controller.stockBought != 0 ||
+                      controller.paidToSuppliers != 0) ...[
+                    _ValueRow(
+                      "Stock bought",
+                      Formatters.currency(controller.stockBought),
+                    ),
+                    _ValueRow(
+                      "Paid to suppliers",
+                      Formatters.currency(controller.paidToSuppliers),
+                      last: true,
+                    ),
+                  ],
                 ],
               ),
             ),

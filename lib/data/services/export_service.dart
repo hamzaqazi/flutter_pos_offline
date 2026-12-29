@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'package:ad_shop_pos/data/services/payments.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -174,6 +175,18 @@ class ExportService {
       // End-of-day closes
       backup['dayClosings'] = Get.find<DayClosingsController>().closings
           .map((c) => c.toMap())
+          .toList();
+
+      // Suppliers, purchases and supplier payments
+      final suppliersCtl = Get.find<SuppliersController>();
+      backup['suppliers'] = suppliersCtl.suppliers
+          .map((s) => s.toMap())
+          .toList();
+      backup['purchases'] = suppliersCtl.purchases
+          .map((p) => p.toMap())
+          .toList();
+      backup['supplierPayments'] = suppliersCtl.payments
+          .map((p) => p.toMap())
           .toList();
 
       // Activity log

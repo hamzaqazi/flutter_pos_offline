@@ -661,6 +661,97 @@ class ManualGuides {
           'Stock is reduced automatically every time you complete a sale, and '
           'increased again when you record a return.',
         ),
+        ManualCallout(
+          ManualCalloutKind.tip,
+          'Bought the stock from a supplier? Record it with Stock in on the '
+          'Suppliers page instead: it adds the stock, updates the cost price '
+          'and keeps track of what you owe.',
+        ),
+      ],
+    ),
+
+    ManualGuide(
+      id: 'suppliers',
+      title: 'Suppliers & Stock In',
+      summary:
+          'Record stock you buy, keep cost prices right and see what you '
+          'owe each supplier.',
+      category: ManualCategory.inventory,
+      icon: Icons.local_shipping_outlined,
+      keywords: [
+        'supplier',
+        'purchase',
+        'stock in',
+        'buy',
+        'cost',
+        'owe',
+        'distributor',
+        'bill',
+      ],
+      relatedIds: ['low-stock', 'add-product', 'reports'],
+      blocks: [
+        ManualParagraph(
+          'Suppliers are the people and distributors you buy stock from. '
+          'Each time stock arrives, record it once and the app adds it to '
+          'your stock, updates each product\'s cost price and keeps a running '
+          'account of what you owe.',
+        ),
+        ManualSubheading('Add a supplier'),
+        ManualSteps([
+          ManualStep('Open the More tab, then tap "Suppliers"'),
+          ManualStep('Tap + and enter their name, phone and company'),
+        ]),
+        ManualSubheading('Record stock that came in'),
+        ManualSteps([
+          ManualStep(
+            'Open the supplier and tap "Stock in"',
+            detail: 'Or tap "Stock in" on the Suppliers page and choose one.',
+          ),
+          ManualStep(
+            'Add each product with "Add product" or "Scan"',
+            detail:
+                'Enter how many came in and what you paid for one. The '
+                'cost starts at the product\'s current cost price.',
+          ),
+          ManualStep(
+            'Choose how it was paid',
+            detail:
+                '"Paid in full", "Part paid" (enter the amount) or "On '
+                'credit". Anything not paid goes on what you owe them.',
+          ),
+          ManualStep(
+            'Add the supplier\'s bill number if you like, then tap "Save '
+            'stock in"',
+          ),
+        ]),
+        ManualCallout(
+          ManualCalloutKind.note,
+          'The cost price becomes the average of the stock you already had '
+          'and the new stock. For example, 10 at Rs 100 plus 30 at Rs 120 '
+          'makes the cost Rs 115, so profit in reports stays right.',
+        ),
+        ManualSubheading('Pay a supplier'),
+        ManualSteps([
+          ManualStep('Open the supplier and tap "Pay supplier"'),
+          ManualStep(
+            'Enter the amount and how you paid',
+            detail:
+                'For cash, say whether it came out of the drawer. Close the '
+                'day then expects that cash to be gone.',
+          ),
+        ]),
+        ManualSubheading('See what you paid over time'),
+        ManualParagraph(
+          'Open a product and tap the cost history button at the top to see '
+          'every price you paid, from which supplier, and whether it went up '
+          'or down.',
+        ),
+        ManualCallout(
+          ManualCalloutKind.warning,
+          'Recorded a purchase by mistake? Open it from the supplier\'s page '
+          'and tap "Void purchase". Its stock is taken back out, the old cost '
+          'comes back and it stops counting towards what you owe.',
+        ),
       ],
     ),
 
