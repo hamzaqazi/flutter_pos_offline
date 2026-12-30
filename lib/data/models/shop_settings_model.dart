@@ -26,6 +26,10 @@ class ShopSettingsModel {
   /// only for cash.
   final List<String> paymentMethods;
 
+  /// What kind of shop this is (see ShopType), chosen on first run or in
+  /// More → Shop type. Empty = not chosen: the app works as a general shop.
+  final String shopType;
+
   /// The ways of paying offered at checkout, by default all of them.
   static const allPaymentMethods = ['card', 'jazzcash', 'easypaisa', 'bank'];
 
@@ -43,6 +47,7 @@ class ShopSettingsModel {
     this.loyaltyPointValue = 1,
     this.loyaltyMinRedeem = 100,
     this.paymentMethods = allPaymentMethods,
+    this.shopType = '',
   });
 
   Map<String, dynamic> toMap() => {
@@ -59,6 +64,7 @@ class ShopSettingsModel {
         'loyaltyPointValue': loyaltyPointValue,
         'loyaltyMinRedeem': loyaltyMinRedeem,
         'paymentMethods': paymentMethods,
+        'shopType': shopType,
       };
 
   factory ShopSettingsModel.fromMap(Map<dynamic, dynamic> map) {
@@ -79,6 +85,7 @@ class ShopSettingsModel {
       paymentMethods: map['paymentMethods'] is List
           ? [for (final m in map['paymentMethods'] as List) m.toString()]
           : allPaymentMethods,
+      shopType: (map['shopType'] ?? '').toString(),
     );
   }
 
@@ -96,6 +103,7 @@ class ShopSettingsModel {
     double? loyaltyPointValue,
     int? loyaltyMinRedeem,
     List<String>? paymentMethods,
+    String? shopType,
   }) {
     return ShopSettingsModel(
       shopName: shopName ?? this.shopName,
@@ -111,6 +119,7 @@ class ShopSettingsModel {
       loyaltyPointValue: loyaltyPointValue ?? this.loyaltyPointValue,
       loyaltyMinRedeem: loyaltyMinRedeem ?? this.loyaltyMinRedeem,
       paymentMethods: paymentMethods ?? this.paymentMethods,
+      shopType: shopType ?? this.shopType,
     );
   }
 }

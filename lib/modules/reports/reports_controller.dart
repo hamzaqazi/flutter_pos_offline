@@ -521,14 +521,14 @@ class ReportsController extends GetxController {
   double get inventoryRetailValue {
     return _productsController.products.fold(
       0,
-      (sum, p) => sum + (p.discountedPrice * p.stock),
+      (sum, p) => p.trackStock ? sum + (p.discountedPrice * p.stock) : sum,
     );
   }
 
   double get inventoryCostValue {
     return _productsController.products.fold(
       0,
-      (sum, p) => sum + (p.purchasePrice * p.stock),
+      (sum, p) => p.trackStock ? sum + (p.purchasePrice * p.stock) : sum,
     );
   }
 
@@ -537,20 +537,23 @@ class ReportsController extends GetxController {
   }
 
   int get totalStockUnits {
-    return _productsController.products.fold(0, (sum, p) => sum + p.stock);
+    return _productsController.products.fold(
+      0,
+      (sum, p) => p.trackStock ? sum + p.stock : sum,
+    );
   }
 
   List<ProductModel> get lowStockProducts {
     final threshold = SettingsService.getSettings().lowStockThreshold;
     final list = _productsController.products
-        .where((p) => p.stock <= threshold)
+        .where((p) => p.isLowStock(threshold))
         .toList();
     list.sort((a, b) => a.stock.compareTo(b.stock));
     return list;
   }
 
   List<ProductModel> get outOfStockProducts {
-    return _productsController.products.where((p) => p.stock <= 0).toList();
+    return _productsController.products.where((p) => p.isOutOfStock).toList();
   }
 
   // =================== Daily Sales (for chart) ===================

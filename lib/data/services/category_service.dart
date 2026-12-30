@@ -104,6 +104,17 @@ class CategoryController extends GetxController {
     return true;
   }
 
+  /// Replace every category with [names] (a new shop picking its type
+  /// while it still has only the starter categories).
+  void replaceAll(List<String> names) {
+    AutoBackupService.markDataChanged(edit: ChangeNotes.editCategory);
+    categories.assignAll([
+      for (var i = 0; i < names.length; i++)
+        CategoryModel(name: names[i], color: _quickColors[i % _quickColors.length]),
+    ]);
+    _saveToBox();
+  }
+
   /// Delete a category. Returns false if products still use it.
   bool deleteCategory(String name) {
     AutoBackupService.markDataChanged(edit: ChangeNotes.editCategory);

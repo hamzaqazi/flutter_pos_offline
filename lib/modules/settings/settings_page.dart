@@ -30,6 +30,8 @@ import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:ad_shop_pos/app/widgets/app_widgets.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
 import 'package:ad_shop_pos/app/widgets/app_update.dart';
+import 'package:ad_shop_pos/app/routes/app_routes.dart';
+import 'package:ad_shop_pos/data/services/shop_profile.dart';
 import 'package:ad_shop_pos/data/services/app_update_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ad_shop_pos/modules/activation/pin_verify_screen.dart';
@@ -218,6 +220,19 @@ class SettingsPage extends GetView<SettingsController> {
               Obx(() => _ShopInfoForm(settings: controller.settings.value)),
             ],
           ),
+          Obx(() {
+            final s = controller.settings.value;
+            final type = ShopType.of(s);
+            return AppActionTile(
+              icon: type.icon,
+              title: "Shop type",
+              subtitle: ShopType.chosen(s)
+                  ? "${type.label} · sets Home, stock & receipts"
+                  : "Not set · suit the app to your kind of shop",
+              color: AppColors.seed,
+              onTap: () => Get.toNamed(Routes.shopType),
+            );
+          }),
           _SectionTile(
             icon: Icons.category_outlined,
             title: "Categories",

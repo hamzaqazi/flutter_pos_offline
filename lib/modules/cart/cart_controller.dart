@@ -16,6 +16,9 @@ class CartController extends GetxController {
     super.onInit();
   }
 
+  /// What a product that doesn't track stock counts as having.
+  static const _unlimited = 1 << 30;
+
   /// Live available stock for [product] — reads the latest value from
   /// ProductsController (the cart may hold a stale snapshot taken when
   /// the item was first added).
@@ -24,9 +27,9 @@ class CartController extends GetxController {
       final live = Get.find<ProductsController>().products.firstWhereOrNull(
         (p) => p.id == product.id,
       );
-      if (live != null) return live.stock;
+      if (live != null) return live.trackStock ? live.stock : _unlimited;
     }
-    return product.stock;
+    return product.trackStock ? product.stock : _unlimited;
   }
 
   void _showStockLimitSnackbar(ProductModel product, int stock, int inCart) {

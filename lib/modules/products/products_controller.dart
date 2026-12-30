@@ -45,6 +45,7 @@ class ProductsController extends GetxController {
           image: e['image'],
           sku: e['sku'] ?? '',
           barcode: e['barcode'] ?? '',
+          trackStock: e['trackStock'] != false,
         ),
       ),
     );
@@ -149,7 +150,7 @@ class ProductsController extends GetxController {
   /// other change made in the meantime.
   void incrementStock(String id, int qty) {
     final index = products.indexWhere((p) => p.id == id);
-    if (index == -1) return;
+    if (index == -1 || !products[index].trackStock) return;
 
     updateStock(id, products[index].stock + qty);
   }
@@ -162,7 +163,7 @@ class ProductsController extends GetxController {
   /// any restock made while the item sat in the cart. Never goes below zero.
   void decrementStock(String id, int qty) {
     final index = products.indexWhere((p) => p.id == id);
-    if (index == -1) return;
+    if (index == -1 || !products[index].trackStock) return;
 
     final next = products[index].stock - qty;
     updateStock(id, next < 0 ? 0 : next);
@@ -177,7 +178,8 @@ class ProductsController extends GetxController {
     if (index == -1) return;
     AutoBackupService.markDataChanged();
     final p = products[index];
-    final next = p.stock + qty;
+    // Untracked products keep their count; only the cost changes.
+    final next = p.trackStock ? p.stock + qty : p.stock;
     final updated = p.copyWith(
       stock: next < 0 ? 0 : next,
       purchasePrice: cost ?? p.purchasePrice,
@@ -261,6 +263,7 @@ class ProductsController extends GetxController {
     'image': p.image,
     'sku': p.sku,
     'barcode': p.barcode,
+    'trackStock': p.trackStock,
   };
 
   List<ProductModel> get filteredProducts {
@@ -283,11 +286,11 @@ class ProductsController extends GetxController {
   /// Products that are at or below the low stock threshold.
   List<ProductModel> get lowStockProducts {
     final threshold = SettingsService.getSettings().lowStockThreshold;
-    return products.where((p) => p.stock <= threshold).toList();
+    return products.where((p) => p.isLowStock(threshold)).toList();
   }
 
   /// Products that are completely out of stock.
   List<ProductModel> get outOfStockProducts {
-    return products.where((p) => p.stock <= 0).toList();
+    return products.where((p) => p.isOutOfStock).toList();
   }
 }

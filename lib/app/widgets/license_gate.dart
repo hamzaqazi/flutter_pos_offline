@@ -239,6 +239,7 @@ class LicenseRefresher with WidgetsBindingObserver {
   static const _exempt = {
     Routes.activation,
     Routes.onboarding,
+    Routes.shopType,
     Routes.pinSetup,
   };
 }

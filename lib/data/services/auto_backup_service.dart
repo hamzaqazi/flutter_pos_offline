@@ -431,6 +431,7 @@ class AutoBackupService {
               'image': p.image,
               'sku': p.sku,
               'barcode': p.barcode,
+              'trackStock': p.trackStock,
             },
           )
           .toList();

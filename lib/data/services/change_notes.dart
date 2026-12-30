@@ -20,6 +20,7 @@ class ChangeNotes {
       if (a.phone != b.phone) 'phone',
       if (a.currencySymbol != b.currencySymbol) 'currency',
       if (a.receiptFooter != b.receiptFooter) 'receipt footer',
+      if (a.shopType != b.shopType) 'shop type',
     ];
     final parts = [
       if (shop.isNotEmpty) 'Shop info: ${shop.join(', ')}',

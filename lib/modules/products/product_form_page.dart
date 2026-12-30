@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/data/services/shop_profile.dart';
+import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'package:ad_shop_pos/modules/suppliers/purchase_detail_sheet.dart';
 import 'package:ad_shop_pos/app/widgets/app_picker_field.dart';
@@ -46,6 +48,10 @@ class _ProductFormPageState extends State<ProductFormPage> {
   late String _selectedCategory;
   String? _imagePath;
 
+  /// Off for made-to-order items (a latte, a haircut): no stock to enter,
+  /// and they can always be sold.
+  late bool _trackStock;
+
   bool get _isEditing => widget.product != null;
 
   ProductsController get _controller => Get.find<ProductsController>();
@@ -59,6 +65,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
           Get.find<CategoryController>().categoryNames.firstOrNull ?? "General";
       // New products start with a suggested SKU.
       _skuController.text = _controller.generateSku(_selectedCategory);
+      _trackStock = ShopType.of(SettingsService.getSettings()).tracksStock;
     } else {
       _nameController.text = product.name;
       _brandController.text = product.brand;
@@ -70,6 +77,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
       _stockController.text = product.stock.toString();
       _selectedCategory = product.category;
       _imagePath = product.image;
+      _trackStock = product.trackStock;
     }
   }
 
@@ -389,17 +397,38 @@ class _ProductFormPageState extends State<ProductFormPage> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: TextField(
-                              controller: _stockController,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: "Stock",
+                          if (_trackStock) ...[
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: TextField(
+                                controller: _stockController,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: "Stock",
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        value: _trackStock,
+                        onChanged: (v) => setState(() => _trackStock = v),
+                        title: const Text("Track stock"),
+                        subtitle: Text(
+                          _trackStock
+                              ? "Sales count it down; you're told when it runs low."
+                              : "Made to order, like drinks or services: it "
+                                    "never runs out.",
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       // A standing discount can quietly put the item under
@@ -481,7 +510,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
     final product = widget.product;
     if (_nameController.text.isEmpty ||
         _priceController.text.isEmpty ||
-        _stockController.text.isEmpty) {
+        (_trackStock && _stockController.text.isEmpty)) {
       Get.snackbar(
         "Missing info",
         "Please fill all required fields",
@@ -507,7 +536,10 @@ class _ProductFormPageState extends State<ProductFormPage> {
     final purchaseVal = purchaseText.isEmpty
         ? 0.0
         : double.tryParse(purchaseText);
-    final stockVal = int.tryParse(_stockController.text.trim());
+    final stockText = _stockController.text.trim();
+    final stockVal = !_trackStock && stockText.isEmpty
+        ? (product?.stock ?? 0)
+        : int.tryParse(stockText);
     if (priceVal == null ||
         purchaseVal == null ||
         stockVal == null ||
@@ -542,6 +574,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
           image: _imagePath,
           sku: sku,
           barcode: barcode,
+          trackStock: _trackStock,
         ),
       );
     } else {
@@ -557,6 +590,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
               stock: stockVal,
               sku: sku,
               barcode: barcode,
+              trackStock: _trackStock,
             )
             .withImage(_imagePath),
       );

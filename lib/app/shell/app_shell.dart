@@ -160,7 +160,7 @@ class _LowStockBadge extends StatelessWidget {
       final settings = SettingsService.getSettings();
       return Obx(() {
         final count = ctrl.products
-            .where((p) => p.stock <= settings.lowStockThreshold)
+            .where((p) => p.isLowStock(settings.lowStockThreshold))
             .length;
         if (count == 0) return child;
         return Badge(label: Text('$count'), isLabelVisible: true, child: child);

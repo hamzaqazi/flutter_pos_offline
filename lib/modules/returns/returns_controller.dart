@@ -101,7 +101,7 @@ class ReturnsController extends GetxController {
       final product = productsController.products.firstWhereOrNull(
         (p) => p.id == item.productId,
       );
-      if (product != null) {
+      if (product != null && product.trackStock) {
         productsController.updateStock(
           product.id,
           product.stock + item.returnQty,

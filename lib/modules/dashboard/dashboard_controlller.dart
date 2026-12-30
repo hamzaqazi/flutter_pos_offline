@@ -87,7 +87,7 @@ class DashboardController extends GetxController {
     totalProducts.value = productsController.products.length;
     final threshold = SettingsService.getSettings().lowStockThreshold;
     lowStockCount.value = productsController.products
-        .where((p) => p.stock <= threshold)
+        .where((p) => p.isLowStock(threshold))
         .length;
   }
 

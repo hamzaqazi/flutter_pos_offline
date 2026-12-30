@@ -153,7 +153,9 @@ class SalesController extends GetxController {
         final p = products.products.firstWhereOrNull(
           (x) => x.id == item.product.id,
         );
-        if (p != null) products.updateStock(p.id, p.stock + item.quantity);
+        if (p != null && p.trackStock) {
+          products.updateStock(p.id, p.stock + item.quantity);
+        }
       }
     }
 

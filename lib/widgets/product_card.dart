@@ -60,8 +60,9 @@ class ProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final accent = AppColors.forCategory(product.category);
-    final outOfStock = product.stock <= 0;
-    final lowStock = product.stock > 0 && product.stock <= 5;
+    final outOfStock = product.isOutOfStock;
+    final lowStock =
+        product.trackStock && product.stock > 0 && product.stock <= 5;
     final hasDiscount = product.discount > 0;
 
     return RepaintBoundary(
@@ -171,12 +172,14 @@ class ProductCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              _StockChip(
-                                stock: product.stock,
-                                low: lowStock,
-                                out: outOfStock,
-                              ),
+                              if (product.trackStock) ...[
+                                const SizedBox(height: 2),
+                                _StockChip(
+                                  stock: product.stock,
+                                  low: lowStock,
+                                  out: outOfStock,
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -197,8 +200,9 @@ class ProductCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final accent = AppColors.forCategory(product.category);
-    final outOfStock = product.stock <= 0;
-    final lowStock = product.stock > 0 && product.stock <= 5;
+    final outOfStock = product.isOutOfStock;
+    final lowStock =
+        product.trackStock && product.stock > 0 && product.stock <= 5;
     final hasDiscount = product.discount > 0;
 
     return RepaintBoundary(
@@ -277,11 +281,12 @@ class ProductCard extends StatelessWidget {
                             ),
                           ],
                           const Spacer(),
-                          _StockChip(
-                            stock: product.stock,
-                            low: lowStock,
-                            out: outOfStock,
-                          ),
+                          if (product.trackStock)
+                            _StockChip(
+                              stock: product.stock,
+                              low: lowStock,
+                              out: outOfStock,
+                            ),
                         ],
                       ),
                     ],
@@ -323,7 +328,7 @@ class ProductCard extends StatelessWidget {
   }
 
   void _handleCardTap(BuildContext context) {
-    if (product.stock <= 0) {
+    if (product.isOutOfStock) {
       _openProductForm();
       return;
     }

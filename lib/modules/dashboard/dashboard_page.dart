@@ -1,5 +1,6 @@
 import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'package:ad_shop_pos/app/widgets/app_update.dart';
+import 'package:ad_shop_pos/data/services/shop_profile.dart';
 import 'package:ad_shop_pos/data/services/app_update_service.dart';
 import 'package:ad_shop_pos/data/services/day_closing.dart';
 import 'package:ad_shop_pos/modules/day_closing/day_closing_page.dart';
@@ -73,6 +74,7 @@ class DashboardPage extends GetView<DashboardController> {
                 // Rebuilds on a user switch so the locks follow who is working.
                 Obx(() {
                   Get.find<StaffController>().activeCashierId.value;
+                  Get.find<SettingsController>().settings.value;
                   return _buildShortcuts();
                 }),
                 Obx(() => _buildAllTime(theme)),
@@ -369,12 +371,21 @@ class DashboardPage extends GetView<DashboardController> {
                         child: const Text('New sale'),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    OutlinedButton.icon(
-                      onPressed: BarcodeScannerHelper.scanToCart,
-                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-                      label: const Text('Scan'),
-                    ),
+                    // Cafés, restaurants and salons sell from the menu, not
+                    // by barcode; Scan stays in Products and the cart.
+                    if (ShopType.of(
+                      Get.find<SettingsController>().settings.value,
+                    ).scanOnHome) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      OutlinedButton.icon(
+                        onPressed: BarcodeScannerHelper.scanToCart,
+                        icon: const Icon(
+                          Icons.qr_code_scanner_rounded,
+                          size: 20,
+                        ),
+                        label: const Text('Scan'),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -434,46 +445,66 @@ class DashboardPage extends GetView<DashboardController> {
     );
   }
 
-  // ── Shortcuts ──
+  // ── Shortcuts ── chosen and ordered by the kind of shop
   Widget _buildShortcuts() {
+    final type = ShopType.of(Get.find<SettingsController>().settings.value);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _GroupHeader('Shortcuts'),
-        _Group(
-          children: [
-            _LinkRow(
-              icon: Icons.bar_chart_rounded,
-              label: 'Reports',
-              locked: !Access.can(Perm.viewReports),
-              onTap: () => Get.toNamed('/reports'),
-            ),
-            _LinkRow(
-              icon: Icons.people_outline_rounded,
-              label: 'Customers',
-              onTap: () => Get.toNamed('/customers'),
-            ),
-            _LinkRow(
-              icon: Icons.account_balance_wallet_outlined,
-              label: 'Expenses',
-              locked: !Access.can(Perm.expenses),
-              onTap: () => Get.toNamed('/expenses'),
-            ),
-            _LinkRow(
-              icon: Icons.assignment_return_outlined,
-              label: 'Returns',
-              onTap: () => Get.toNamed('/returns'),
-            ),
-            _LinkRow(
-              icon: Icons.point_of_sale_outlined,
-              label: 'Close the day',
-              locked: !Access.can(Perm.closeDay),
-              onTap: () => Get.toNamed(Routes.dayClosing),
-            ),
-          ],
-        ),
+        _Group(children: [for (final s in type.shortcuts) _shortcutRow(s)]),
       ],
     );
+  }
+
+  Widget _shortcutRow(HomeShortcut s) {
+    return switch (s) {
+      HomeShortcut.reports => _LinkRow(
+        icon: Icons.bar_chart_rounded,
+        label: 'Reports',
+        locked: !Access.can(Perm.viewReports),
+        onTap: () => Get.toNamed('/reports'),
+      ),
+      HomeShortcut.customers => _LinkRow(
+        icon: Icons.people_outline_rounded,
+        label: 'Customers',
+        onTap: () => Get.toNamed('/customers'),
+      ),
+      HomeShortcut.expenses => _LinkRow(
+        icon: Icons.account_balance_wallet_outlined,
+        label: 'Expenses',
+        locked: !Access.can(Perm.expenses),
+        onTap: () => Get.toNamed('/expenses'),
+      ),
+      HomeShortcut.returns => _LinkRow(
+        icon: Icons.assignment_return_outlined,
+        label: 'Returns',
+        onTap: () => Get.toNamed('/returns'),
+      ),
+      HomeShortcut.closeDay => _LinkRow(
+        icon: Icons.point_of_sale_outlined,
+        label: 'Close the day',
+        locked: !Access.can(Perm.closeDay),
+        onTap: () => Get.toNamed(Routes.dayClosing),
+      ),
+      HomeShortcut.suppliers => _LinkRow(
+        icon: Icons.local_shipping_outlined,
+        label: 'Suppliers',
+        locked: !Access.can(Perm.purchases),
+        onTap: () => Get.toNamed(Routes.suppliers),
+      ),
+      HomeShortcut.lowStock => _LinkRow(
+        icon: Icons.inventory_2_outlined,
+        label: 'Low stock',
+        onTap: () => Get.toNamed(Routes.lowStock),
+      ),
+      HomeShortcut.barcodeLabels => _LinkRow(
+        icon: Icons.qr_code_2_rounded,
+        label: 'Barcode labels',
+        locked: !Access.can(Perm.editProducts),
+        onTap: () => Get.toNamed(Routes.barcodeLabels),
+      ),
+    };
   }
 
   // ── Needs attention ── only shown when stock needs action
@@ -482,7 +513,7 @@ class DashboardPage extends GetView<DashboardController> {
       final productsCtrl = Get.find<ProductsController>();
       final settings = SettingsService.getSettings();
       final lowStock = productsCtrl.products
-          .where((p) => p.stock <= settings.lowStockThreshold)
+          .where((p) => p.isLowStock(settings.lowStockThreshold))
           .toList();
       final outOfStock = lowStock.where((p) => p.stock <= 0).length;
       final low = lowStock.where((p) => p.stock > 0).length;

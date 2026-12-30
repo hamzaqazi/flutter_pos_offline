@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/shop_type/shop_type_page.dart';
 import 'package:ad_shop_pos/modules/suppliers/suppliers_page.dart';
 import 'package:ad_shop_pos/modules/day_closing/day_closing_page.dart';
 import 'package:ad_shop_pos/modules/day_closing/day_closings_page.dart';
@@ -59,6 +60,13 @@ class AppPages {
       page: () => const CustomersPage(),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
+    ),
+    GetPage(
+      name: Routes.shopType,
+      page: () => ShopTypePage(
+        firstRun: (Get.arguments is Map && Get.arguments['firstRun'] == true),
+      ),
+      transition: Transition.fadeIn,
     ),
     GetPage(
       name: Routes.suppliers,
