@@ -3,6 +3,7 @@ import 'package:ad_shop_pos/data/models/held_cart_model.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
+import 'package:ad_shop_pos/data/models/product_option.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 
@@ -43,21 +44,27 @@ class CartController extends GetxController {
     );
   }
 
-  /// How many of the product [productId] are in the cart.
-  int quantityOf(String productId) =>
-      cartItems.firstWhereOrNull((i) => i.product.id == productId)?.quantity ??
-      0;
+  /// How many of the product [productId] are in the cart, across every
+  /// size and add-on line.
+  int quantityOf(String productId) => cartItems
+      .where((i) => i.product.id == productId)
+      .fold(0, (sum, i) => sum + i.quantity);
 
   /// How many units of [product] are in stock right now.
   int stockOf(ProductModel product) => _availableStock(product);
 
   /// Add one unit of [product] to the cart, respecting available stock.
+  /// [choice] is the size and add-ons picked (none for most products): the
+  /// same picks add to one line, different picks make their own line.
   /// Returns true if added, false if the stock limit was reached.
-  bool addToCart(ProductModel product) {
+  bool addToCart(
+    ProductModel product, {
+    OptionChoice choice = OptionChoice.none,
+  }) {
     final existingIndex = cartItems.indexWhere(
-      (item) => item.product.id == product.id,
+      (item) => item.product.id == product.id && choice.sameAs(item.choices),
     );
-    final inCart = existingIndex != -1 ? cartItems[existingIndex].quantity : 0;
+    final inCart = quantityOf(product.id);
     final stock = _availableStock(product);
 
     if (inCart + 1 > stock) {
@@ -69,7 +76,13 @@ class CartController extends GetxController {
       cartItems[existingIndex].quantity++;
       cartItems.refresh();
     } else {
-      cartItems.add(CartItemModel(product: product, quantity: 1));
+      cartItems.add(
+        CartItemModel(
+          product: product.withChoice(choice),
+          quantity: 1,
+          choices: choice.names,
+        ),
+      );
     }
     return true;
   }
@@ -77,9 +90,10 @@ class CartController extends GetxController {
   void increaseQuantity(int index) {
     final item = cartItems[index];
     final stock = _availableStock(item.product);
+    final inCart = quantityOf(item.product.id);
 
-    if (item.quantity + 1 > stock) {
-      _showStockLimitSnackbar(item.product, stock, item.quantity);
+    if (inCart + 1 > stock) {
+      _showStockLimitSnackbar(item.product, stock, inCart);
       return;
     }
 

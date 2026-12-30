@@ -1,3 +1,5 @@
+import 'product_option.dart';
+
 class ProductModel {
   final String id;
   final String name;
@@ -16,6 +18,9 @@ class ProductModel {
   /// stock, and aren't in stock value.
   final bool trackStock;
 
+  /// Choices asked when it's sold: sizes, add-ons. Empty for most products.
+  final List<ProductOptionGroup> optionGroups;
+
   ProductModel({
     required this.id,
     required this.name,
@@ -29,6 +34,7 @@ class ProductModel {
     this.sku = '',
     this.barcode = '',
     this.trackStock = true,
+    this.optionGroups = const [],
   });
 
   /// Anything closer together than this counts as the same amount of money, so
@@ -89,6 +95,15 @@ class ProductModel {
   /// Sold out. Never for products that don't track stock.
   bool get isOutOfStock => trackStock && stock <= 0;
 
+  /// Whether selling it asks for a size or add-ons.
+  bool get hasOptions => optionGroups.any((g) => g.options.isNotEmpty);
+
+  /// The line sold for [choice]: same product (stock counts against it),
+  /// with the choices in its name and their extras in its price.
+  ProductModel withChoice(OptionChoice choice) => choice.isEmpty
+      ? this
+      : copyWith(name: choice.nameFor(name), price: price + choice.extra);
+
   /// Whether this product has a photo set.
   bool get hasImage => image != null && image!.isNotEmpty;
 
@@ -108,6 +123,7 @@ class ProductModel {
       sku: sku,
       barcode: barcode,
       trackStock: trackStock,
+      optionGroups: optionGroups,
     );
   }
 
@@ -124,6 +140,7 @@ class ProductModel {
     String? sku,
     String? barcode,
     bool? trackStock,
+    List<ProductOptionGroup>? optionGroups,
   }) {
     return ProductModel(
       id: id ?? this.id,
@@ -138,6 +155,7 @@ class ProductModel {
       sku: sku ?? this.sku,
       barcode: barcode ?? this.barcode,
       trackStock: trackStock ?? this.trackStock,
+      optionGroups: optionGroups ?? this.optionGroups,
     );
   }
 }

@@ -79,6 +79,7 @@ class ThermalPrinterService {
     String customerName = '',
     String cashierName = '',
     String invoiceNumber = '',
+    int token = 0,
     int pointsRedeemed = 0,
     double pointsValue = 0,
     int pointsEarned = 0,
@@ -126,6 +127,7 @@ class ThermalPrinterService {
         customerName: customerName,
         cashierName: cashierName,
         invoiceNumber: invoiceNumber,
+        token: token,
         pointsRedeemed: pointsRedeemed,
         pointsValue: pointsValue,
         pointsEarned: pointsEarned,
@@ -185,6 +187,7 @@ class ThermalPrinterService {
     required String customerName,
     required String cashierName,
     required String invoiceNumber,
+    int token = 0,
     int pointsRedeemed = 0,
     double pointsValue = 0,
     int pointsEarned = 0,
@@ -266,6 +269,19 @@ class ThermalPrinterService {
     }
 
     bytes += generator.hr();
+
+    // --- Order token, big enough to read across the counter ---
+    if (token > 0) {
+      bytes += generator.text(
+        'TOKEN $token',
+        styles: const PosStyles(
+          align: PosAlign.center,
+          bold: true,
+          height: PosTextSize.size3,
+          width: PosTextSize.size3,
+        ),
+      );
+    }
 
     // --- Invoice number ---
     if (invoiceNumber.isNotEmpty) {

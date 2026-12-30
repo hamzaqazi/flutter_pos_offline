@@ -5,6 +5,10 @@ import 'package:ad_shop_pos/data/services/order_totals.dart';
 class SaleModel {
   final String id;
   final String invoiceNumber; // e.g. "INV-0001"
+
+  /// The order number called out at the counter ("Token 23"), starting at
+  /// 1 each day. 0 when the shop doesn't use tokens.
+  final int token;
   final List<CartItemModel> items;
   final double subtotal;
 
@@ -71,6 +75,7 @@ class SaleModel {
   SaleModel({
     required this.id,
     this.invoiceNumber = '',
+    this.token = 0,
     required this.items,
     required this.subtotal,
     this.checkoutDiscount = 0,
@@ -113,6 +118,7 @@ class SaleModel {
   }) => SaleModel(
     id: id,
     invoiceNumber: invoiceNumber,
+    token: token,
     items: items,
     subtotal: subtotal,
     checkoutDiscount: checkoutDiscount,
@@ -208,6 +214,7 @@ class SaleModel {
               'discountedPrice': e.product.discountedPrice,
               'qty': e.quantity,
               'category': e.product.category,
+              if (e.choices.isNotEmpty) 'choices': e.choices,
             },
           )
           .toList(),
@@ -238,6 +245,7 @@ class SaleModel {
       'voidApprovedBy': voidApprovedBy,
       'note': note,
       'editedAt': editedAt?.toIso8601String(),
+      if (token > 0) 'token': token,
     };
   }
 
@@ -245,6 +253,7 @@ class SaleModel {
     return SaleModel(
       id: data['id'],
       invoiceNumber: data['invoiceNumber'] ?? '',
+      token: (data['token'] as num?)?.toInt() ?? 0,
       items: [],
       subtotal: (data['subtotal'] ?? data['total'] ?? 0).toDouble(),
       checkoutDiscount: (data['checkoutDiscount'] ?? 0).toDouble(),

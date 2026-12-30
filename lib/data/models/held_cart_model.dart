@@ -36,6 +36,7 @@ class HeldCartModel {
               'category': e.product.category,
               'stock': e.product.stock,
               'qty': e.quantity,
+              if (e.choices.isNotEmpty) 'choices': e.choices,
             },
           )
           .toList(),
@@ -61,6 +62,10 @@ class HeldCartModel {
           stock: item['stock'] ?? 0,
         ),
         quantity: item['qty'] ?? 1,
+        choices: [
+          if (item['choices'] is List)
+            for (final c in item['choices'] as List) c.toString(),
+        ],
       );
     }).toList();
 

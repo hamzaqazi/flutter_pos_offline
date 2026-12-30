@@ -141,6 +141,8 @@ class ExportService {
               'sku': p.sku,
               'barcode': p.barcode,
               'trackStock': p.trackStock,
+              if (p.optionGroups.isNotEmpty)
+                'optionGroups': [for (final g in p.optionGroups) g.toMap()],
             },
           )
           .toList();

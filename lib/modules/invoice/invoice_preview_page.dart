@@ -42,6 +42,9 @@ class InvoicePreviewPage extends StatelessWidget {
   final String cashierId; // staff who processed this sale
   final String invoiceNumber; // e.g. "INV-0001"
 
+  /// Order number for the counter ("Token 23"); 0 when not used.
+  final int token;
+
   /// Loyalty points used on this sale and their value (included in
   /// [checkoutDiscount]), and the points it earned.
   final int pointsRedeemed;
@@ -75,6 +78,7 @@ class InvoicePreviewPage extends StatelessWidget {
     this.customerId = '',
     this.cashierId = '',
     this.invoiceNumber = '',
+    this.token = 0,
     this.pointsRedeemed = 0,
     this.pointsValue = 0,
     this.pointsEarned = 0,
@@ -146,6 +150,7 @@ class InvoicePreviewPage extends StatelessWidget {
       customerName: _customerName,
       cashierName: _cashierName,
       invoiceNumber: invoiceNumber,
+      token: token,
     );
   }
 
@@ -220,6 +225,18 @@ class InvoicePreviewPage extends StatelessWidget {
                             );
                           }),
                           const SizedBox(height: 4),
+                          if (token > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Text(
+                                'Token $token',
+                                style: theme.textTheme.headlineMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: AppText.tabular,
+                                    ),
+                              ),
+                            ),
                           // Invoice number badge
                           if (invoiceNumber.isNotEmpty)
                             Container(
@@ -562,6 +579,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   customerName: _customerName,
                                   cashierName: _cashierName,
                                   invoiceNumber: invoiceNumber,
+                                  token: token,
                                 );
                               },
                             );
@@ -628,6 +646,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   customerName: _customerName,
                                   cashierName: _cashierName,
                                   invoiceNumber: invoiceNumber,
+                                  token: token,
                                 );
                               },
                             ),
@@ -655,6 +674,7 @@ class InvoicePreviewPage extends StatelessWidget {
                           customerId: customerId,
                           cashierId: cashierId,
                           invoiceNumber: invoiceNumber,
+                          token: token,
                         );
                         Get.offAllNamed('/');
                       },

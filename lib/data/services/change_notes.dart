@@ -21,6 +21,7 @@ class ChangeNotes {
       if (a.currencySymbol != b.currencySymbol) 'currency',
       if (a.receiptFooter != b.receiptFooter) 'receipt footer',
       if (a.shopType != b.shopType) 'shop type',
+      if (a.orderTokens != b.orderTokens) 'order tokens',
     ];
     final parts = [
       if (shop.isNotEmpty) 'Shop info: ${shop.join(', ')}',

@@ -215,6 +215,9 @@ enum ShopType {
   /// Home's shortcuts, most used first.
   final List<HomeShortcut> shortcuts;
 
+  /// Whether sales get an order number for the counter ("Token 23").
+  bool get orderTokens => this == cafe || this == restaurant || this == bakery;
+
   /// The type stored in [ShopSettingsModel.shopType]; [other] when none or
   /// unknown, which is how the app has always behaved.
   static ShopType of(ShopSettingsModel settings) => byId(settings.shopType);
@@ -282,6 +285,9 @@ class ShopTypeChange {
     return ShopTypeChange._(
       settings: current.copyWith(
         shopType: next.name,
+        orderTokens: next == previous && ShopType.chosen(current)
+            ? null
+            : next.orderTokens,
         receiptFooter: footerIsPreset ? next.receiptFooter : null,
       ),
       replaceCategories: replace,

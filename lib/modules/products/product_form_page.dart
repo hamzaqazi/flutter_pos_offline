@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/data/models/product_option.dart';
+import 'package:ad_shop_pos/modules/products/product_options_page.dart';
 import 'package:ad_shop_pos/data/services/shop_profile.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
@@ -52,6 +54,9 @@ class _ProductFormPageState extends State<ProductFormPage> {
   /// and they can always be sold.
   late bool _trackStock;
 
+  /// Sizes and add-ons asked when it's sold.
+  List<ProductOptionGroup> _optionGroups = const [];
+
   bool get _isEditing => widget.product != null;
 
   ProductsController get _controller => Get.find<ProductsController>();
@@ -78,6 +83,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
       _selectedCategory = product.category;
       _imagePath = product.image;
       _trackStock = product.trackStock;
+      _optionGroups = product.optionGroups;
     }
   }
 
@@ -430,6 +436,37 @@ class _ProductFormPageState extends State<ProductFormPage> {
                               ),
                         ),
                       ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text("Sizes & add-ons"),
+                        subtitle: Text(
+                          _optionGroups.isEmpty
+                              ? "None · e.g. Small / Large, extra shot"
+                              : _optionGroups
+                                    .map(
+                                      (g) =>
+                                          "${g.name}: ${g.options.map((o) => o.name).join(', ')}",
+                                    )
+                                    .join(" · "),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () async {
+                          final groups = await Get.to<List<ProductOptionGroup>>(
+                            () => ProductOptionsPage(groups: _optionGroups),
+                          );
+                          if (groups != null && mounted) {
+                            setState(() => _optionGroups = groups);
+                          }
+                        },
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       // A standing discount can quietly put the item under
                       // what it cost — say so while the numbers are typed.
@@ -575,6 +612,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
           sku: sku,
           barcode: barcode,
           trackStock: _trackStock,
+          optionGroups: _optionGroups,
         ),
       );
     } else {
@@ -591,6 +629,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
               sku: sku,
               barcode: barcode,
               trackStock: _trackStock,
+              optionGroups: _optionGroups,
             )
             .withImage(_imagePath),
       );

@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/order_tokens.dart';
 import 'package:ad_shop_pos/data/models/payment_model.dart';
 import 'package:ad_shop_pos/data/services/payments.dart';
 import 'package:ad_shop_pos/data/services/loyalty.dart';
@@ -1221,6 +1222,9 @@ class CartPage extends GetView<CartController> {
                                                 .value ??
                                             '',
                                         invoiceNumber: invNum,
+                                        token: settings.orderTokens
+                                            ? OrderTokens.peek(DateTime.now())
+                                            : 0,
                                       ),
                                     );
                                   }

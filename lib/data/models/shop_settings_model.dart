@@ -30,6 +30,10 @@ class ShopSettingsModel {
   /// More → Shop type. Empty = not chosen: the app works as a general shop.
   final String shopType;
 
+  /// Give each sale an order number for the counter ("Token 23"), printed
+  /// big on the receipt. On for cafés, restaurants and bakeries.
+  final bool orderTokens;
+
   /// The ways of paying offered at checkout, by default all of them.
   static const allPaymentMethods = ['card', 'jazzcash', 'easypaisa', 'bank'];
 
@@ -48,6 +52,7 @@ class ShopSettingsModel {
     this.loyaltyMinRedeem = 100,
     this.paymentMethods = allPaymentMethods,
     this.shopType = '',
+    this.orderTokens = false,
   });
 
   Map<String, dynamic> toMap() => {
@@ -65,6 +70,7 @@ class ShopSettingsModel {
         'loyaltyMinRedeem': loyaltyMinRedeem,
         'paymentMethods': paymentMethods,
         'shopType': shopType,
+        'orderTokens': orderTokens,
       };
 
   factory ShopSettingsModel.fromMap(Map<dynamic, dynamic> map) {
@@ -86,6 +92,7 @@ class ShopSettingsModel {
           ? [for (final m in map['paymentMethods'] as List) m.toString()]
           : allPaymentMethods,
       shopType: (map['shopType'] ?? '').toString(),
+      orderTokens: map['orderTokens'] == true,
     );
   }
 
@@ -104,6 +111,7 @@ class ShopSettingsModel {
     int? loyaltyMinRedeem,
     List<String>? paymentMethods,
     String? shopType,
+    bool? orderTokens,
   }) {
     return ShopSettingsModel(
       shopName: shopName ?? this.shopName,
@@ -120,6 +128,7 @@ class ShopSettingsModel {
       loyaltyMinRedeem: loyaltyMinRedeem ?? this.loyaltyMinRedeem,
       paymentMethods: paymentMethods ?? this.paymentMethods,
       shopType: shopType ?? this.shopType,
+      orderTokens: orderTokens ?? this.orderTokens,
     );
   }
 }

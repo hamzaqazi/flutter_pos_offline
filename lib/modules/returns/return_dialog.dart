@@ -122,7 +122,11 @@ void showReturnDialog(SaleModel sale) {
 
                       // Check already returned
                       final alreadyReturned = returnsController
-                          .alreadyReturnedQty(sale.id, item.product.id);
+                          .alreadyReturnedQty(
+                            sale.id,
+                            item.product.id,
+                            name: item.product.name,
+                          );
                       final maxReturnable = item.quantity - alreadyReturned;
 
                       return Card(
@@ -358,6 +362,7 @@ void showReturnDialog(SaleModel sale) {
                                         .alreadyReturnedQty(
                                           sale.id,
                                           item.product.id,
+                                          name: item.product.name,
                                         );
                                     final maxReturnable =
                                         item.quantity - alreadyReturned;

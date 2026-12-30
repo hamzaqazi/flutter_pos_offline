@@ -180,12 +180,15 @@ class ReturnsController extends GetxController {
       returnsInRange(start, end).length;
 
   /// Check how many units of a product have already been returned from a sale.
-  int alreadyReturnedQty(String saleId, String productId) {
+  ///
+  /// [name] tells apart lines of one product sold with different sizes or
+  /// add-ons ("Latte · Large", "Latte · Small").
+  int alreadyReturnedQty(String saleId, String productId, {String? name}) {
     final saleReturns = returnsForSale(saleId);
     int total = 0;
     for (final ret in saleReturns) {
       for (final item in ret.items) {
-        if (item.productId == productId) {
+        if (item.productId == productId && (name == null || item.name == name)) {
           total += item.returnQty;
         }
       }
@@ -204,7 +207,12 @@ class ReturnsController extends GetxController {
   bool isFullyReturned(SaleModel sale) {
     if (sale.items.isEmpty) return false;
     for (final item in sale.items) {
-      if (alreadyReturnedQty(sale.id, item.product.id) < item.quantity) {
+      if (alreadyReturnedQty(
+            sale.id,
+            item.product.id,
+            name: item.product.name,
+          ) <
+          item.quantity) {
         return false;
       }
     }

@@ -47,6 +47,7 @@ class InvoicePdfService {
     String customerName = '',
     String cashierName = '',
     String invoiceNumber = '',
+    int token = 0,
     int pointsRedeemed = 0,
     double pointsValue = 0,
     int pointsEarned = 0,
@@ -126,6 +127,21 @@ class InvoicePdfService {
                     child: pw.Text(
                       settings.phone,
                       style: const pw.TextStyle(fontSize: 7.5, color: _grey),
+                    ),
+                  ),
+                ),
+
+              // Order token, big for the counter
+              if (token > 0)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(top: 6),
+                  child: pw.Center(
+                    child: pw.Text(
+                      'Token $token',
+                      style: pw.TextStyle(
+                        fontSize: 22,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),

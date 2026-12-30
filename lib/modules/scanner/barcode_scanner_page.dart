@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/models/product_option.dart';
 import 'package:ad_shop_pos/app/shell/shell_controller.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
@@ -360,7 +361,12 @@ class BarcodeScannerHelper {
         stock: stock,
       );
     }
-    cart.addToCart(product);
+    // A scan can't stop to ask: products with sizes go in with the first
+    // size and no add-ons. Tap the product instead to pick.
+    cart.addToCart(
+      product,
+      choice: OptionChoice.defaultsFor(product.optionGroups),
+    );
     return ScanResult(
       ScanOutcome.added,
       code,

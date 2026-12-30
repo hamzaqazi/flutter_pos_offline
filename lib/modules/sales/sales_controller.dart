@@ -18,6 +18,7 @@ import '../audit/audit_log_controller.dart';
 import '../returns/returns_controller.dart';
 import '../../data/services/loyalty.dart';
 import '../../data/services/order_totals.dart';
+import '../../data/services/order_tokens.dart';
 import '../../data/services/settings_service.dart';
 import '../cart/cart_controller.dart';
 import '../products/products_controller.dart';
@@ -81,12 +82,17 @@ class SalesController extends GetxController {
               stock: 0,
             ),
             quantity: item['qty'] ?? 1,
+            choices: [
+              if (item['choices'] is List)
+                for (final c in item['choices'] as List) c.toString(),
+            ],
           );
         }).toList();
 
         return SaleModel(
           id: e['id'] ?? '',
           invoiceNumber: e['invoiceNumber'] ?? '',
+          token: (e['token'] as num?)?.toInt() ?? 0,
           items: items,
           subtotal: (e['subtotal'] ?? e['total'] ?? 0).toDouble(),
           checkoutDiscount: (e['checkoutDiscount'] ?? 0).toDouble(),
@@ -343,6 +349,7 @@ class SalesController extends GetxController {
     String customerId = '',
     String cashierId = '',
     String invoiceNumber = '',
+    int token = 0,
   }) {
     AutoBackupService.markDataChanged();
     // `checkoutDiscount` is an absolute amount off the bill (see OrderTotals).
@@ -397,6 +404,7 @@ class SalesController extends GetxController {
     final sale = SaleModel(
       id: saleId,
       invoiceNumber: invNum,
+      token: token,
       items: List.from(cart.cartItems),
       subtotal: totals.subtotal,
       checkoutDiscount: totals.checkoutDiscountAmount,
@@ -424,6 +432,8 @@ class SalesController extends GetxController {
       date: DateTime.now(),
     );
 
+    if (token > 0) OrderTokens.claim(token, sale.date);
+
     // Reduce stock from each product's *live* level rather than the snapshot
     // held in the cart. Using the snapshot meant that a restock performed
     // while the item sat in the cart got overwritten by the older figure —
@@ -450,6 +460,7 @@ class SalesController extends GetxController {
               'discountedPrice': e.product.discountedPrice,
               'qty': e.quantity,
               'category': e.product.category,
+              if (e.choices.isNotEmpty) 'choices': e.choices,
             },
           )
           .toList(),
@@ -473,6 +484,7 @@ class SalesController extends GetxController {
       'pointsValue': sale.pointsValue,
       'cashierId': sale.cashierId,
       'date': sale.date.toIso8601String(),
+      if (sale.token > 0) 'token': sale.token,
     });
 
     sales.add(sale);

@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/data/models/product_option.dart';
+import 'package:ad_shop_pos/modules/products/option_picker_sheet.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
@@ -327,13 +329,21 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  void _handleCardTap(BuildContext context) {
+  Future<void> _handleCardTap(BuildContext context) async {
     if (product.isOutOfStock) {
       _openProductForm();
       return;
     }
 
-    if (!cartController.addToCart(product)) return;
+    // Sizes and add-ons are asked first; dismissing adds nothing.
+    var choice = OptionChoice.none;
+    if (product.hasOptions) {
+      final picked = await showOptionPicker(context, product);
+      if (picked == null || !context.mounted) return;
+      choice = picked;
+    }
+
+    if (!cartController.addToCart(product, choice: choice)) return;
     HapticFeedback.lightImpact();
 
     // Fly a copy of the thumbnail from the card into the Cart tab.

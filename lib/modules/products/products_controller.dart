@@ -5,6 +5,7 @@ import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 import 'package:get/get.dart';
 
 import '../../data/models/product_model.dart';
+import '../../data/models/product_option.dart';
 import '../../data/services/category_service.dart';
 import '../../data/services/hive_service.dart';
 import '../../data/services/product_image_service.dart';
@@ -46,6 +47,7 @@ class ProductsController extends GetxController {
           sku: e['sku'] ?? '',
           barcode: e['barcode'] ?? '',
           trackStock: e['trackStock'] != false,
+          optionGroups: ProductOptionGroup.listFrom(e['optionGroups']),
         ),
       ),
     );
@@ -264,6 +266,8 @@ class ProductsController extends GetxController {
     'sku': p.sku,
     'barcode': p.barcode,
     'trackStock': p.trackStock,
+    if (p.optionGroups.isNotEmpty)
+      'optionGroups': [for (final g in p.optionGroups) g.toMap()],
   };
 
   List<ProductModel> get filteredProducts {
