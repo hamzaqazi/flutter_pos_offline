@@ -294,6 +294,62 @@ class CartController extends GetxController {
     Hive.box('held_carts').delete(heldCartId);
   }
 
+  // ========== Tables: move and merge ==========
+
+  void _saveHeld(HeldCartModel tab) {
+    final i = heldCarts.indexWhere((c) => c.id == tab.id);
+    if (i == -1) return;
+    heldCarts[i] = tab;
+    Hive.box('held_carts').put(tab.id, tab.toMap());
+  }
+
+  /// Moves the open tab [tabId] to the free table [table]. False when that
+  /// table is taken (by a tab or the order in the cart) or the tab is gone.
+  bool moveTab(String tabId, String table) {
+    final tab = heldCarts.firstWhereOrNull((c) => c.id == tabId);
+    if (tab == null || table.isEmpty || tab.table == table) return false;
+    if (tabOn(table) != null || this.table.value == table) return false;
+    _saveHeld(
+      tab.copyWith(
+        table: table,
+        // A label that was only the old table's name follows the move.
+        label: tab.label == tab.table ? table : null,
+      ),
+    );
+    return true;
+  }
+
+  /// Puts the open tab [fromId] onto the tab on [table]: one bill, the
+  /// other table freed. The waiter of [table]'s tab stays, or comes from
+  /// [fromId] when it had none. False when either tab is missing.
+  bool mergeTabs(String fromId, String table) {
+    final from = heldCarts.firstWhereOrNull((c) => c.id == fromId);
+    final into = tabOn(table);
+    if (from == null || into == null || from.id == into.id) return false;
+    _saveHeld(
+      into.copyWith(
+        items: HeldCartModel.combine(into.items, from.items),
+        waiter: into.waiter.isEmpty ? from.waiter : null,
+      ),
+    );
+    deleteHeldCart(from.id);
+    return true;
+  }
+
+  /// Joins the order in the cart with the tab on [table]: the cart then
+  /// holds both, on [table], and that tab is taken off hold. False when
+  /// [table] has no tab.
+  bool mergeCartInto(String table) {
+    final tab = tabOn(table);
+    if (tab == null) return false;
+    cartItems.assignAll(HeldCartModel.combine(tab.items, cartItems));
+    orderType.value = OrderType.dineIn.name;
+    this.table.value = table;
+    if (tab.waiter.isNotEmpty) waiter.value = tab.waiter;
+    deleteHeldCart(tab.id);
+    return true;
+  }
+
   /// Load held carts from Hive.
   void loadHeldCarts() {
     final box = Hive.box('held_carts');

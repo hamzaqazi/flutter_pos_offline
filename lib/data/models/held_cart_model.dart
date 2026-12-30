@@ -1,4 +1,5 @@
 import 'package:ad_shop_pos/data/models/product_model.dart';
+import 'package:get/get.dart';
 
 import 'cart_item_model.dart';
 
@@ -26,6 +27,62 @@ class HeldCartModel {
     this.table = '',
     this.waiter = '',
   });
+
+  HeldCartModel copyWith({
+    List<CartItemModel>? items,
+    String? label,
+    String? orderType,
+    String? table,
+    String? waiter,
+  }) => HeldCartModel(
+    id: id,
+    items: items ?? this.items,
+    heldAt: heldAt,
+    label: label ?? this.label,
+    orderType: orderType ?? this.orderType,
+    table: table ?? this.table,
+    waiter: waiter ?? this.waiter,
+  );
+
+  /// [a] with [b]'s lines added: the same dish (same product and picks)
+  /// adds up on one line, kitchen counts included; new ones go at the end.
+  /// Neither list is changed.
+  static List<CartItemModel> combine(
+    List<CartItemModel> a,
+    List<CartItemModel> b,
+  ) {
+    final out = [
+      for (final i in a)
+        CartItemModel(
+          product: i.product,
+          quantity: i.quantity,
+          choices: i.choices,
+          sent: i.sent,
+        ),
+    ];
+    for (final i in b) {
+      final same = out.firstWhereOrNull(
+        (o) =>
+            o.product.id == i.product.id &&
+            o.product.name == i.product.name &&
+            o.product.price == i.product.price,
+      );
+      if (same != null) {
+        same.quantity += i.quantity;
+        same.sent += i.sent;
+      } else {
+        out.add(
+          CartItemModel(
+            product: i.product,
+            quantity: i.quantity,
+            choices: i.choices,
+            sent: i.sent,
+          ),
+        );
+      }
+    }
+    return out;
+  }
 
   int get totalItems => items.fold(0, (sum, item) => sum + item.quantity);
   double get totalAmount => items.fold(0, (sum, item) => sum + item.total);

@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 import 'package:get/get.dart';
 import 'package:ad_shop_pos/data/services/shifts.dart';
+import 'package:ad_shop_pos/data/services/waiter_report.dart';
 import 'package:ad_shop_pos/modules/staff/shifts_controller.dart';
 import 'package:printing/printing.dart';
 import 'package:ad_shop_pos/app/utils/share_helper.dart';
@@ -357,6 +358,11 @@ class _SummaryTab extends GetView<ReportsController> {
                     Formatters.currency(controller.totalTax),
                     tooltip: FinancialTooltips.taxCollected,
                   ),
+                  if (controller.totalServiceCharge.abs() > 0.005)
+                    _ValueRow(
+                      "Service charge",
+                      Formatters.currency(controller.totalServiceCharge),
+                    ),
                   _ValueRow(
                     "Expenses",
                     Formatters.currency(controller.totalExpenses),
@@ -460,12 +466,32 @@ class _StaffTab extends GetView<ReportsController> {
         Get.find<ShiftsController>().shifts.length;
       }
       final lines = controller.staffLines;
-      if (lines.isEmpty) {
+      final waiters = controller.waiterLines;
+      if (lines.isEmpty && waiters.isEmpty) {
         return _EmptyReport(message: "No sales or shifts for this period");
       }
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          if (waiters.isNotEmpty) ...[
+            _WaitersCard(lines: waiters),
+            const SizedBox(height: AppSpacing.lg),
+            if (lines.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: AppSpacing.xs,
+                  bottom: AppSpacing.sm,
+                ),
+                child: Text(
+                  'AT THE COUNTER',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+          ],
           for (final l in lines) ...[
             Card(
               margin: EdgeInsets.zero,
@@ -535,6 +561,113 @@ class _StaffTab extends GetView<ReportsController> {
         ],
       );
     });
+  }
+}
+
+/// Bills per waiter: tables served, takings and service charge, for
+/// commission and tips.
+class _WaitersCard extends StatelessWidget {
+  const _WaitersCard({required this.lines});
+  final List<WaiterLine> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final anyService = lines.any((l) => l.serviceCharge.abs() > 0.005);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.xs,
+            bottom: AppSpacing.sm,
+          ),
+          child: Text(
+            'WAITERS',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: cs.onSurfaceVariant,
+              letterSpacing: 0.6,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < lines.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: AppSpacing.lg),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              lines[i].name,
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                '${lines[i].tables} '
+                                    '${lines[i].tables == 1 ? 'table' : 'tables'}',
+                                'avg ${Formatters.currency(lines[i].averageBill)}',
+                                if (lines[i].refunds > 0)
+                                  '−${Formatters.currency(lines[i].refunds)} '
+                                      'refunded',
+                              ].join(' · '),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            Formatters.currency(lines[i].netSales),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontFeatures: AppText.tabular,
+                            ),
+                          ),
+                          if (anyService) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'service ${Formatters.currency(lines[i].serviceCharge)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                                fontFeatures: AppText.tabular,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Bills each waiter served, after refunds. Service charge is what '
+          'their tables paid, for sharing out tips.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
   }
 }
 

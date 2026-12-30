@@ -9,6 +9,7 @@ import '../../data/services/payments.dart';
 import '../../data/models/product_model.dart';
 import '../../data/models/shift_model.dart';
 import '../../data/services/staff_report.dart';
+import '../../data/services/waiter_report.dart';
 import '../staff/shifts_controller.dart';
 import '../staff/staff_controller.dart';
 import '../customers/customers_controller.dart';
@@ -376,6 +377,22 @@ class ReportsController extends GetxController {
       nameOf: nameOf,
     );
   }
+
+  // =================== Waiters ===================
+
+  /// Bills per waiter in the range; empty when no sale recorded a waiter.
+  List<WaiterLine> get waiterLines => WaiterReport.build(
+    sales: filteredSales,
+    returns: _returnsInRange,
+    allSales: _salesController.sales,
+  );
+
+  /// Service charge collected in the range, less what refunds gave back.
+  double get totalServiceCharge => WaiterReport.serviceChargeKept(
+    sales: filteredSales,
+    returns: _returnsInRange,
+    allSales: _salesController.sales,
+  );
 
   // =================== Returns / Refunds ===================
 

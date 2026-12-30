@@ -51,6 +51,90 @@ class TablesPage extends StatelessWidget {
     }
   }
 
+  /// Long-press on an open table: open it, move it, or merge it into
+  /// another table's tab.
+  static Future<void> _tabActions(BuildContext context, String table) async {
+    HapticFeedback.mediumImpact();
+    final cart = Get.find<CartController>();
+    final tab = cart.tabOn(table);
+    if (tab == null) return;
+    final others = cart.heldCarts
+        .where((c) => c.table.isNotEmpty && c.id != tab.id)
+        .length;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(table, style: Theme.of(ctx).textTheme.titleLarge),
+              subtitle: Text(
+                [
+                  '${tab.totalItems} items',
+                  if (tab.waiter.isNotEmpty) 'Served by ${tab.waiter}',
+                ].join(' · '),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.open_in_new),
+              title: const Text('Open'),
+              onTap: () => Navigator.of(ctx).pop('open'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.swap_horiz),
+              title: const Text('Move to another table'),
+              subtitle: const Text('The guests changed seats'),
+              onTap: () => Navigator.of(ctx).pop('move'),
+            ),
+            if (others > 0)
+              ListTile(
+                leading: const Icon(Icons.merge_type),
+                title: const Text('Merge into another table'),
+                subtitle: const Text('One bill for both tables'),
+                onTap: () => Navigator.of(ctx).pop('merge'),
+              ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !context.mounted) return;
+    if (action == 'open') {
+      _open(table);
+      return;
+    }
+    final count = Get.find<SettingsController>().settings.value.tableCount;
+    final moving = action == 'move';
+    final target = await _pickTable(
+      context,
+      title: moving ? 'Move $table to…' : 'Merge $table into…',
+      choices: [
+        for (final t in tableNames(count))
+          if (t != table &&
+              (moving
+                  ? cart.tabOn(t) == null && cart.table.value != t
+                  : cart.tabOn(t) != null))
+            t,
+      ],
+    );
+    if (target == null) return;
+    final done = moving
+        ? cart.moveTab(tab.id, target)
+        : cart.mergeTabs(tab.id, target);
+    if (!done) return;
+    HapticFeedback.mediumImpact();
+    Get.snackbar(
+      moving ? 'Moved to $target' : 'Merged into $target',
+      moving
+          ? '$table is free now.'
+          : 'One bill on $target. $table is free now.',
+      snackPosition: SnackPosition.BOTTOM,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -96,7 +180,8 @@ class TablesPage extends StatelessWidget {
               child: Text(
                 open == 0
                     ? 'All $count tables are free. Tap one to start an order.'
-                    : '$open of $count tables have an open tab.',
+                    : '$open of $count tables ${open == 1 ? 'has' : 'have'} an open tab. '
+                          'Long-press one to move or merge it.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,
                 ),
@@ -116,6 +201,9 @@ class TablesPage extends StatelessWidget {
                     tab: cart.tabOn(t),
                     current: cart.table.value == t,
                     onTap: () => _open(t),
+                    onLongPress: cart.tabOn(t) == null
+                        ? null
+                        : () => _tabActions(context, t),
                   ),
               ],
             ),
@@ -132,12 +220,14 @@ class _TableTile extends StatelessWidget {
     required this.tab,
     required this.current,
     required this.onTap,
+    this.onLongPress,
   });
 
   final String name;
   final HeldCartModel? tab;
   final bool current;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   static String _since(DateTime t) {
     final m = DateTime.now().difference(t).inMinutes;
@@ -168,6 +258,7 @@ class _TableTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
@@ -262,13 +353,20 @@ Future<void> showTablePicker(BuildContext context) {
                       return ChoiceChip(
                         label: Text(taken ? '$t · open' : t),
                         selected: picked,
-                        onSelected: taken
-                            ? null
-                            : (_) {
-                                cart.table.value = t;
-                                cart.orderType.value = OrderType.dineIn.name;
-                                Navigator.of(ctx).pop();
-                              },
+                        onSelected: (_) async {
+                          if (taken) {
+                            // Joining a table that already has a tab: one
+                            // bill, after asking.
+                            final ok = await _confirmMerge(ctx, t);
+                            if (!ok) return;
+                            cart.mergeCartInto(t);
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            return;
+                          }
+                          cart.table.value = t;
+                          cart.orderType.value = OrderType.dineIn.name;
+                          Navigator.of(ctx).pop();
+                        },
                         showCheckmark: false,
                         selectedColor: cs.secondary,
                         labelStyle: TextStyle(
@@ -512,4 +610,82 @@ class _WaiterPickerState extends State<_WaiterPicker> {
       ),
     );
   }
+}
+
+/// A sheet of table names to pick one from; null when dismissed.
+Future<String?> _pickTable(
+  BuildContext context, {
+  required String title,
+  required List<String> choices,
+}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    useSafeArea: true,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) {
+      final theme = Theme.of(ctx);
+      final cs = theme.colorScheme;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          0,
+          AppSpacing.xl,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: theme.textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.lg),
+            if (choices.isEmpty)
+              Text(
+                'No table to pick.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                ),
+              )
+            else
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final t in choices)
+                    ActionChip(
+                      label: Text(t),
+                      onPressed: () => Navigator.of(ctx).pop(t),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// "Add this order to Table 7's bill?" before joining two orders.
+Future<bool> _confirmMerge(BuildContext context, String table) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Add to $table\'s bill?'),
+      content: Text(
+        '$table already has an open tab. This order and that tab become '
+        'one bill on $table.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Merge'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
 }

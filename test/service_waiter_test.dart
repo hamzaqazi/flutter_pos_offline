@@ -4,11 +4,13 @@ import 'package:ad_shop_pos/data/models/cart_item_model.dart';
 import 'package:ad_shop_pos/data/models/held_cart_model.dart';
 import 'package:ad_shop_pos/data/models/order_type.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
+import 'package:ad_shop_pos/data/models/return_model.dart';
 import 'package:ad_shop_pos/data/models/sale_model.dart';
 import 'package:ad_shop_pos/data/models/shop_settings_model.dart';
 import 'package:ad_shop_pos/data/services/change_notes.dart';
 import 'package:ad_shop_pos/data/services/order_totals.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
+import 'package:ad_shop_pos/data/services/waiter_report.dart';
 import 'package:ad_shop_pos/modules/cart/cart_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -215,6 +217,97 @@ void main() {
     });
   });
 
+  group('Waiter report', () {
+    SaleModel bill(String id, String waiter, double total, double service) =>
+        SaleModel(
+          id: id,
+          waiter: waiter,
+          serviceCharge: service,
+          items: const [],
+          subtotal: total - service,
+          total: total,
+          cash: total,
+          change: 0,
+          date: DateTime(2026, 12, 30),
+        );
+
+    final sales = [
+      bill('1', 'Ali', 2200, 200),
+      bill('2', 'ali', 1100, 100),
+      bill('3', 'Bilal', 5500, 500),
+      bill('4', '', 900, 0),
+    ];
+
+    test('adds up each waiter\'s bills, names matched without case', () {
+      final lines = WaiterReport.build(
+        sales: sales,
+        returns: const [],
+        allSales: sales,
+      );
+      expect(lines.map((l) => l.name), ['Bilal', 'Ali']);
+      final ali = lines[1];
+      expect(ali.tables, 2);
+      expect(ali.sold, 3300);
+      expect(ali.serviceCharge, 300);
+      expect(ali.averageBill, 1650);
+    });
+
+    test('a refund counts against who served it, service charge too', () {
+      final refund = ReturnModel(
+        id: 'r',
+        saleId: '1',
+        items: const [],
+        refundAmount: 1100,
+        refundProfit: 0,
+        date: DateTime(2026, 12, 30),
+      );
+      final ali = WaiterReport.build(
+        sales: sales,
+        returns: [refund],
+        allSales: sales,
+      ).firstWhere((l) => l.name == 'Ali');
+      expect(ali.refunds, 1100);
+      expect(ali.netSales, 2200);
+      // Half of bill 1 came back, so half its 200 service charge.
+      expect(ali.serviceCharge, closeTo(200, 1e-9));
+      expect(
+        WaiterReport.serviceChargeKept(
+          sales: sales,
+          returns: [refund],
+          allSales: sales,
+        ),
+        closeTo(700, 1e-9),
+      );
+    });
+  });
+
+  group('Combining orders', () {
+    test('the same dish adds up, kitchen counts too; new ones are added', () {
+      final a = [
+        CartItemModel(product: _karahi, quantity: 1, sent: 1),
+        CartItemModel(product: _naan, quantity: 2, sent: 2),
+      ];
+      final b = [
+        CartItemModel(product: _naan, quantity: 3, sent: 1),
+        CartItemModel(product: _dish('lassi', 250, 80), quantity: 1),
+      ];
+      final out = HeldCartModel.combine(a, b);
+      expect(out.map((i) => i.product.id), ['karahi', 'naan', 'lassi']);
+      expect(out[1].quantity, 5);
+      expect(out[1].sent, 3);
+      expect(a[1].quantity, 2, reason: 'inputs are left as they were');
+    });
+
+    test('different picks of the same dish stay apart', () {
+      final large = _karahi.copyWith(name: 'karahi · Large', price: 1900);
+      final out = HeldCartModel.combine(
+        [CartItemModel(product: _karahi, quantity: 1)],
+        [CartItemModel(product: large, quantity: 1)],
+      );
+      expect(out.length, 2);
+    });
+  });
+
   group('In the cart', () {
     late Directory dir;
 
@@ -265,6 +358,60 @@ void main() {
 
       cart.clearCart();
       expect(cart.waiter.value, '');
+    });
+
+    void openTab(CartController cart, String table, String waiter, int naan) {
+      cart.table.value = table;
+      cart.waiter.value = waiter;
+      for (var i = 0; i < naan; i++) {
+        cart.addToCart(_naan);
+      }
+      cart.markAllSent();
+      cart.holdCart(announce: false);
+    }
+
+    test('a tab moves to a free table only', () {
+      final cart = Get.put(CartController());
+      openTab(cart, 'Table 2', 'Ali', 2);
+      openTab(cart, 'Table 5', 'Bilal', 1);
+      final tab = cart.tabOn('Table 2')!;
+      expect(cart.moveTab(tab.id, 'Table 5'), isFalse);
+      expect(cart.moveTab(tab.id, 'Table 9'), isTrue);
+      expect(cart.tabOn('Table 2'), isNull);
+      final moved = cart.tabOn('Table 9')!;
+      expect(moved.label, 'Table 9');
+      expect(moved.waiter, 'Ali');
+      expect(moved.totalItems, 2);
+      // Saved, not only on screen.
+      cart.loadHeldCarts();
+      expect(cart.tabOn('Table 9'), isNotNull);
+    });
+
+    test('merging makes one bill and frees the other table', () {
+      final cart = Get.put(CartController());
+      openTab(cart, 'Table 2', 'Ali', 2);
+      openTab(cart, 'Table 5', '', 3);
+      final from = cart.tabOn('Table 5')!;
+      expect(cart.mergeTabs(from.id, 'Table 2'), isTrue);
+      expect(cart.tabOn('Table 5'), isNull);
+      final into = cart.tabOn('Table 2')!;
+      expect(into.items.single.quantity, 5);
+      expect(into.items.single.sent, 5);
+      expect(into.waiter, 'Ali');
+      expect(cart.heldCarts.length, 1);
+    });
+
+    test('the cart can join a table that has a tab', () {
+      final cart = Get.put(CartController());
+      openTab(cart, 'Table 2', 'Ali', 2);
+      cart.addToCart(_karahi);
+      expect(cart.mergeCartInto('Table 9'), isFalse);
+      expect(cart.mergeCartInto('Table 2'), isTrue);
+      expect(cart.table.value, 'Table 2');
+      expect(cart.waiter.value, 'Ali');
+      expect(cart.totalItems, 3);
+      expect(cart.unsentCount, 1, reason: 'only the karahi is new');
+      expect(cart.tabOn('Table 2'), isNull);
     });
   });
 }
