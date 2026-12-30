@@ -1,6 +1,7 @@
 import 'package:ad_shop_pos/data/models/product_option.dart';
 import 'package:ad_shop_pos/modules/products/product_options_page.dart';
 import 'package:ad_shop_pos/data/services/shop_profile.dart';
+import 'package:ad_shop_pos/data/services/product_suggestions.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'package:ad_shop_pos/modules/suppliers/purchase_detail_sheet.dart';
@@ -46,6 +47,9 @@ class _ProductFormPageState extends State<ProductFormPage> {
       TextEditingController();
   final TextEditingController _discountController = TextEditingController();
   final TextEditingController _stockController = TextEditingController();
+
+  /// Where a picked suggestion sends the cursor: the price is next.
+  final FocusNode _priceFocus = FocusNode();
 
   late String _selectedCategory;
   String? _imagePath;
@@ -97,7 +101,32 @@ class _ProductFormPageState extends State<ProductFormPage> {
     _purchasePriceController.dispose();
     _discountController.dispose();
     _stockController.dispose();
+    _priceFocus.dispose();
     super.dispose();
+  }
+
+  /// Fills the name, category and stock setting from a tapped suggestion,
+  /// then moves on to the price. A category the shop doesn't have yet is
+  /// made when the product is saved.
+  void _applySuggestion(ProductSuggestion s) {
+    final cats = Get.find<CategoryController>().categoryNames;
+    final category =
+        cats.firstWhereOrNull(
+          (c) => c.toLowerCase() == s.category.toLowerCase(),
+        ) ??
+        s.category;
+    setState(() {
+      _nameController.value = TextEditingValue(
+        text: s.name,
+        selection: TextSelection.collapsed(offset: s.name.length),
+      );
+      if (category != _selectedCategory) {
+        _selectedCategory = category;
+        _regenerateSku(category);
+      }
+      if (s.tracksStock != null) _trackStock = s.tracksStock!;
+    });
+    _priceFocus.requestFocus();
   }
 
   void _regenerateSku(String category) =>
@@ -283,6 +312,11 @@ class _ProductFormPageState extends State<ProductFormPage> {
                           labelText: "Product name",
                         ),
                       ),
+                      if (!_isEditing)
+                        _NameSuggestions(
+                          controller: _nameController,
+                          onPick: _applySuggestion,
+                        ),
                       const SizedBox(height: AppSpacing.md),
                       TextField(
                         controller: _brandController,
@@ -369,6 +403,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
                           Expanded(
                             child: TextField(
                               controller: _priceController,
+                              focusNode: _priceFocus,
                               keyboardType: TextInputType.number,
                               onChanged: (_) => setState(() {}),
                               decoration: const InputDecoration(
@@ -479,9 +514,19 @@ class _ProductFormPageState extends State<ProductFormPage> {
                       AppPickerField<String>(
                         label: "Category",
                         value: _selectedCategory,
-                        options: Get.find<CategoryController>().categoryNames
-                            .map((name) => AppPickerOption(name, name))
-                            .toList(),
+                        options: [
+                          for (final name
+                              in Get.find<CategoryController>().categoryNames)
+                            AppPickerOption(name, name),
+                          // A suggestion's category, made on save.
+                          if (!Get.find<CategoryController>().exists(
+                            _selectedCategory,
+                          ))
+                            AppPickerOption(
+                              _selectedCategory,
+                              _selectedCategory,
+                            ),
+                        ],
                         action: AppPickerAction<String>(
                           label: "New category",
                           icon: Icons.add_rounded,
@@ -593,6 +638,11 @@ class _ProductFormPageState extends State<ProductFormPage> {
     }
 
     final name = _nameController.text;
+    // A category picked through a suggestion that the shop didn't have.
+    final categories = Get.find<CategoryController>();
+    if (!categories.exists(_selectedCategory)) {
+      categories.addCategory(_selectedCategory, categories.nextColor);
+    }
     final brand = _brandController.text;
     final sku = _skuController.text.trim();
     final barcode = _barcodeController.text.trim();
@@ -671,5 +721,59 @@ class _ProductFormPageState extends State<ProductFormPage> {
       _controller.deleteProduct(product.id);
       Get.back();
     }
+  }
+}
+
+/// Tap-to-fill names under "Product name" for a new product: what this kind
+/// of shop usually sells and hasn't added yet, narrowing as the name is
+/// typed. Hidden when nothing matches, and for "Other shop".
+class _NameSuggestions extends StatelessWidget {
+  const _NameSuggestions({required this.controller, required this.onPick});
+
+  final TextEditingController controller;
+  final ValueChanged<ProductSuggestion> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = ShopType.of(SettingsService.getSettings());
+    if (productSuggestionsFor(type).isEmpty) return const SizedBox.shrink();
+    final products = Get.find<ProductsController>();
+    final cs = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final matches = matchProductSuggestions(
+          type: type,
+          query: value.text,
+          existingNames: products.products.map((p) => p.name),
+        );
+        if (matches.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.sm),
+          child: SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: matches.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+              itemBuilder: (_, i) {
+                final s = matches[i];
+                return ActionChip(
+                  avatar: Icon(
+                    Icons.add_rounded,
+                    size: 16,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  label: Text(s.name),
+                  labelStyle: TextStyle(color: cs.onSurface),
+                  side: BorderSide(color: cs.outlineVariant),
+                  onPressed: () => onPick(s),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 }
