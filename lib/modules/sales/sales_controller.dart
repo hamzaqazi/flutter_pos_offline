@@ -93,6 +93,8 @@ class SalesController extends GetxController {
           id: e['id'] ?? '',
           invoiceNumber: e['invoiceNumber'] ?? '',
           token: (e['token'] as num?)?.toInt() ?? 0,
+          orderType: (e['orderType'] ?? '').toString(),
+          table: (e['table'] ?? '').toString(),
           items: items,
           subtotal: (e['subtotal'] ?? e['total'] ?? 0).toDouble(),
           checkoutDiscount: (e['checkoutDiscount'] ?? 0).toDouble(),
@@ -405,6 +407,8 @@ class SalesController extends GetxController {
       id: saleId,
       invoiceNumber: invNum,
       token: token,
+      orderType: cart.orderType.value,
+      table: cart.table.value,
       items: List.from(cart.cartItems),
       subtotal: totals.subtotal,
       checkoutDiscount: totals.checkoutDiscountAmount,
@@ -485,6 +489,8 @@ class SalesController extends GetxController {
       'cashierId': sale.cashierId,
       'date': sale.date.toIso8601String(),
       if (sale.token > 0) 'token': sale.token,
+      if (sale.orderType.isNotEmpty) 'orderType': sale.orderType,
+      if (sale.table.isNotEmpty) 'table': sale.table,
     });
 
     sales.add(sale);

@@ -29,6 +29,9 @@ import 'package:ad_shop_pos/data/services/license_service.dart';
 import 'package:ad_shop_pos/app/widgets/premium_gate.dart';
 
 import 'cart_controller.dart';
+import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
+import 'package:ad_shop_pos/modules/tables/kitchen.dart';
+import 'package:ad_shop_pos/modules/tables/tables_page.dart';
 
 class CartPage extends GetView<CartController> {
   const CartPage({super.key});
@@ -47,13 +50,21 @@ class CartPage extends GetView<CartController> {
         actions: [
           Obx(() {
             if (controller.cartItems.isEmpty) return const SizedBox.shrink();
+            final s = Get.find<SettingsController>().settings.value;
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextButton(
-                  onPressed: () => _holdCartDialog(controller),
-                  child: const Text("Hold"),
-                ),
+                if (s.kitchenSlips && controller.unsentCount > 0)
+                  IconButton(
+                    tooltip: "Kitchen slip",
+                    onPressed: () => Kitchen.printUnsent(),
+                    icon: const Icon(Icons.soup_kitchen_outlined),
+                  ),
+                if (controller.table.value.isEmpty)
+                  TextButton(
+                    onPressed: () => _holdCartDialog(controller),
+                    child: const Text("Hold"),
+                  ),
                 TextButton(
                   onPressed: () => _confirmClear(controller),
                   style: TextButton.styleFrom(
@@ -140,6 +151,10 @@ class CartPage extends GetView<CartController> {
                             AppSpacing.lg,
                           ),
                           children: [
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: AppSpacing.md),
+                              child: CartOrderRow(),
+                            ),
                             Card(
                               clipBehavior: Clip.antiAlias,
                               child: Column(
@@ -1225,6 +1240,7 @@ class CartPage extends GetView<CartController> {
                                         token: settings.orderTokens
                                             ? OrderTokens.peek(DateTime.now())
                                             : 0,
+                                        orderLabel: cart.orderLabel,
                                       ),
                                     );
                                   }
@@ -1489,6 +1505,12 @@ class _CartTile extends StatelessWidget {
                           ),
                         ],
                         const TextSpan(text: ' each'),
+                        if (item.sent > 0)
+                          TextSpan(
+                            text: item.unsent > 0
+                                ? '  ·  ${item.sent} in kitchen'
+                                : '  ·  in kitchen',
+                          ),
                       ],
                     ),
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -1673,14 +1695,40 @@ class _SummaryBar extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         if (sidePanel) const Spacer(),
-        FilledButton(
-          onPressed: onCheckout,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text('Charge ${Formatters.currency(total)}'),
-          ),
-        ),
+        Obx(() {
+          final charge = FilledButton(
+            onPressed: onCheckout,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Charge ${Formatters.currency(total)}'),
+            ),
+          );
+          final table = Get.find<CartController>().table.value;
+          if (table.isEmpty) return charge;
+          // A table's order usually goes to the kitchen first and is paid
+          // when they leave.
+          return Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: Kitchen.sendToTable,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Send to $table'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: charge),
+            ],
+          );
+        }),
       ],
     );
 

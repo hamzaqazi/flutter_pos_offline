@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/models/order_type.dart';
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/app/utils/launcher.dart';
@@ -29,6 +30,7 @@ void openSaleReceipt(SaleModel sale) {
       cashierId: sale.cashierId,
       invoiceNumber: sale.invoiceNumber,
       token: sale.token,
+      orderLabel: OrderType.describe(sale.orderType, sale.table),
       pointsRedeemed: sale.pointsRedeemed,
       pointsValue: sale.pointsValue,
       pointsEarned: sale.pointsEarned,

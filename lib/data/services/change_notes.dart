@@ -22,6 +22,9 @@ class ChangeNotes {
       if (a.receiptFooter != b.receiptFooter) 'receipt footer',
       if (a.shopType != b.shopType) 'shop type',
       if (a.orderTokens != b.orderTokens) 'order tokens',
+      if (a.orderTypes != b.orderTypes) 'dine-in / takeaway',
+      if (a.tableCount != b.tableCount) 'tables',
+      if (a.kitchenSlips != b.kitchenSlips) 'kitchen slips',
     ];
     final parts = [
       if (shop.isNotEmpty) 'Shop info: ${shop.join(', ')}',

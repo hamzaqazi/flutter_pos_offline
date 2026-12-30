@@ -34,6 +34,16 @@ class ShopSettingsModel {
   /// big on the receipt. On for cafés, restaurants and bakeries.
   final bool orderTokens;
 
+  /// Ask Dine-in / Takeaway / Delivery on each order.
+  final bool orderTypes;
+
+  /// Tables for dine-in tabs (Table 1 … Table N). 0 = no tables.
+  final int tableCount;
+
+  /// Print a kitchen slip (items, no prices) from the cart and when an
+  /// order is sent to a table.
+  final bool kitchenSlips;
+
   /// The ways of paying offered at checkout, by default all of them.
   static const allPaymentMethods = ['card', 'jazzcash', 'easypaisa', 'bank'];
 
@@ -53,6 +63,9 @@ class ShopSettingsModel {
     this.paymentMethods = allPaymentMethods,
     this.shopType = '',
     this.orderTokens = false,
+    this.orderTypes = false,
+    this.tableCount = 0,
+    this.kitchenSlips = false,
   });
 
   Map<String, dynamic> toMap() => {
@@ -71,6 +84,9 @@ class ShopSettingsModel {
         'paymentMethods': paymentMethods,
         'shopType': shopType,
         'orderTokens': orderTokens,
+        'orderTypes': orderTypes,
+        'tableCount': tableCount,
+        'kitchenSlips': kitchenSlips,
       };
 
   factory ShopSettingsModel.fromMap(Map<dynamic, dynamic> map) {
@@ -93,6 +109,9 @@ class ShopSettingsModel {
           : allPaymentMethods,
       shopType: (map['shopType'] ?? '').toString(),
       orderTokens: map['orderTokens'] == true,
+      orderTypes: map['orderTypes'] == true,
+      tableCount: (map['tableCount'] as num?)?.toInt() ?? 0,
+      kitchenSlips: map['kitchenSlips'] == true,
     );
   }
 
@@ -112,6 +131,9 @@ class ShopSettingsModel {
     List<String>? paymentMethods,
     String? shopType,
     bool? orderTokens,
+    bool? orderTypes,
+    int? tableCount,
+    bool? kitchenSlips,
   }) {
     return ShopSettingsModel(
       shopName: shopName ?? this.shopName,
@@ -129,6 +151,9 @@ class ShopSettingsModel {
       paymentMethods: paymentMethods ?? this.paymentMethods,
       shopType: shopType ?? this.shopType,
       orderTokens: orderTokens ?? this.orderTokens,
+      orderTypes: orderTypes ?? this.orderTypes,
+      tableCount: tableCount ?? this.tableCount,
+      kitchenSlips: kitchenSlips ?? this.kitchenSlips,
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/modules/cart/cart_controller.dart';
+import 'package:ad_shop_pos/modules/tables/kitchen.dart';
 import 'package:ad_shop_pos/app/widgets/app_badge.dart';
 import 'dart:typed_data';
 
@@ -45,6 +47,9 @@ class InvoicePreviewPage extends StatelessWidget {
   /// Order number for the counter ("Token 23"); 0 when not used.
   final int token;
 
+  /// "Dine-in · Table 4"; empty when not used.
+  final String orderLabel;
+
   /// Loyalty points used on this sale and their value (included in
   /// [checkoutDiscount]), and the points it earned.
   final int pointsRedeemed;
@@ -79,6 +84,7 @@ class InvoicePreviewPage extends StatelessWidget {
     this.cashierId = '',
     this.invoiceNumber = '',
     this.token = 0,
+    this.orderLabel = '',
     this.pointsRedeemed = 0,
     this.pointsValue = 0,
     this.pointsEarned = 0,
@@ -151,6 +157,7 @@ class InvoicePreviewPage extends StatelessWidget {
       cashierName: _cashierName,
       invoiceNumber: invoiceNumber,
       token: token,
+      orderLabel: orderLabel,
     );
   }
 
@@ -235,6 +242,16 @@ class InvoicePreviewPage extends StatelessWidget {
                                       fontWeight: FontWeight.w800,
                                       fontFeatures: AppText.tabular,
                                     ),
+                              ),
+                            ),
+                          if (orderLabel.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Text(
+                                orderLabel,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           // Invoice number badge
@@ -580,6 +597,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   cashierName: _cashierName,
                                   invoiceNumber: invoiceNumber,
                                   token: token,
+                                  orderLabel: orderLabel,
                                 );
                               },
                             );
@@ -647,6 +665,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   cashierName: _cashierName,
                                   invoiceNumber: invoiceNumber,
                                   token: token,
+                                  orderLabel: orderLabel,
                                 );
                               },
                             ),
@@ -660,6 +679,12 @@ class InvoicePreviewPage extends StatelessWidget {
                       label: const Text("Complete sale"),
                       onPressed: () async {
                         if (!await LicenseGate.ensureCanSell(context)) return;
+                        // Whatever the kitchen hasn't had a slip for yet
+                        // (a takeaway rung up and paid at once) gets one now.
+                        if (Kitchen.autoPrint &&
+                            Get.find<CartController>().unsentCount > 0) {
+                          await Kitchen.printUnsent(token: token);
+                        }
                         // completeSale recomputes the totals with
                         // OrderTotals — the same helper this preview was
                         // built from — so the saved sale matches what was

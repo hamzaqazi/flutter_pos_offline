@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/cart/cart_controller.dart';
 import 'package:ad_shop_pos/modules/suppliers/suppliers_controller.dart';
 import 'package:ad_shop_pos/app/widgets/app_update.dart';
 import 'package:ad_shop_pos/data/services/shop_profile.dart';
@@ -447,12 +448,17 @@ class DashboardPage extends GetView<DashboardController> {
 
   // ── Shortcuts ── chosen and ordered by the kind of shop
   Widget _buildShortcuts() {
-    final type = ShopType.of(Get.find<SettingsController>().settings.value);
+    final settings = Get.find<SettingsController>().settings.value;
+    final type = ShopType.of(settings);
+    final shortcuts = [
+      for (final s in type.shortcuts)
+        if (s != HomeShortcut.tables || settings.tableCount > 0) s,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _GroupHeader('Shortcuts'),
-        _Group(children: [for (final s in type.shortcuts) _shortcutRow(s)]),
+        _Group(children: [for (final s in shortcuts) _shortcutRow(s)]),
       ],
     );
   }
@@ -498,6 +504,17 @@ class DashboardPage extends GetView<DashboardController> {
         label: 'Low stock',
         onTap: () => Get.toNamed(Routes.lowStock),
       ),
+      HomeShortcut.tables => Obx(() {
+        final open = Get.find<CartController>().heldCarts
+            .where((c) => c.table.isNotEmpty)
+            .length;
+        return _LinkRow(
+          icon: Icons.table_restaurant_outlined,
+          label: 'Tables',
+          detail: open == 0 ? null : '$open open',
+          onTap: () => Get.toNamed(Routes.tables),
+        );
+      }),
       HomeShortcut.barcodeLabels => _LinkRow(
         icon: Icons.qr_code_2_rounded,
         label: 'Barcode labels',

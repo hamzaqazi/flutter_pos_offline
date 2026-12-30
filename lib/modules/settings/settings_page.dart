@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/modules/tables/order_settings_page.dart';
 import 'package:ad_shop_pos/modules/audit/audit_log_controller.dart';
 import 'package:ad_shop_pos/data/models/audit_entry_model.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
@@ -235,20 +236,12 @@ class SettingsPage extends GetView<SettingsController> {
           }),
           Obx(() {
             final s = controller.settings.value;
-            void toggle(bool on) =>
-                controller.updateSettings(s.copyWith(orderTokens: on));
             return AppActionTile(
-              icon: Icons.confirmation_number_outlined,
-              title: "Order tokens",
-              subtitle: s.orderTokens
-                  ? "Each sale gets a number to call out, from 1 each day"
-                  : "Number each order for the counter (cafés, food)",
+              icon: Icons.restaurant_menu_outlined,
+              title: "Orders & tables",
+              subtitle: OrderSettingsPage.summary(s),
               color: AppColors.seed,
-              onTap: () => toggle(!s.orderTokens),
-              trailing: Switch.adaptive(
-                value: s.orderTokens,
-                onChanged: toggle,
-              ),
+              onTap: () => Get.toNamed(Routes.orderSettings),
             );
           }),
           _SectionTile(

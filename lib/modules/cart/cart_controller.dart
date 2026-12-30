@@ -4,6 +4,8 @@ import 'package:ad_shop_pos/data/models/product_model.dart';
 import 'package:ad_shop_pos/data/services/settings_service.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
 import 'package:ad_shop_pos/data/models/product_option.dart';
+import 'package:ad_shop_pos/data/models/order_type.dart';
+import 'package:ad_shop_pos/data/services/shop_profile.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 
@@ -11,8 +13,54 @@ class CartController extends GetxController {
   final cartItems = <CartItemModel>[].obs;
   final heldCarts = <HeldCartModel>[].obs;
 
+  /// Dine-in, takeaway or delivery (OrderType name) for this order, and
+  /// its table ("Table 4"). Empty when the shop doesn't use them.
+  final orderType = ''.obs;
+  final table = ''.obs;
+
+  /// The order type a new order starts with, by kind of shop.
+  String get _defaultOrderType {
+    final s = SettingsService.getSettings();
+    if (!s.orderTypes) return '';
+    final byType = ShopType.of(s).defaultOrderType;
+    if (byType.isNotEmpty) return byType;
+    return s.tableCount > 0 ? OrderType.dineIn.name : OrderType.takeaway.name;
+  }
+
+  /// After the order settings change: an order type that is now off goes,
+  /// and an empty one picks up the default.
+  void applyOrderDefaults() {
+    final s = SettingsService.getSettings();
+    if (!s.orderTypes) {
+      orderType.value = '';
+      table.value = '';
+    } else if (orderType.value.isEmpty) {
+      orderType.value = _defaultOrderType;
+    }
+    if (s.tableCount == 0) table.value = '';
+  }
+
+  /// "Dine-in · Table 4" for the receipt and the cart.
+  String get orderLabel => OrderType.describe(orderType.value, table.value);
+
+  /// Units the kitchen has no slip for yet.
+  int get unsentCount => cartItems.fold(0, (sum, i) => sum + i.unsent);
+
+  /// The open tab on [tableName], if any.
+  HeldCartModel? tabOn(String tableName) =>
+      heldCarts.firstWhereOrNull((c) => c.table == tableName);
+
+  /// Marks everything in the cart as on a kitchen slip.
+  void markAllSent() {
+    for (final i in cartItems) {
+      i.sent = i.quantity;
+    }
+    cartItems.refresh();
+  }
+
   @override
   void onInit() {
+    orderType.value = _defaultOrderType;
     loadHeldCarts();
     super.onInit();
   }
@@ -103,7 +151,9 @@ class CartController extends GetxController {
 
   void decreaseQuantity(int index) {
     if (cartItems[index].quantity > 1) {
-      cartItems[index].quantity--;
+      final item = cartItems[index];
+      item.quantity--;
+      if (item.sent > item.quantity) item.sent = item.quantity;
     } else {
       cartItems.removeAt(index);
     }
@@ -153,6 +203,8 @@ class CartController extends GetxController {
 
   void clearCart() {
     cartItems.clear();
+    orderType.value = _defaultOrderType;
+    table.value = '';
   }
 
   // ========== Hold / Suspend Cart ==========
@@ -166,13 +218,16 @@ class CartController extends GetxController {
       items: List.from(cartItems),
       heldAt: DateTime.now(),
       // Unnamed holds stay unnamed; the list shows item count and time.
-      label: label,
+      // A table's tab is named after the table.
+      label: label.isNotEmpty ? label : table.value,
+      orderType: orderType.value,
+      table: table.value,
     );
 
     final box = Hive.box('held_carts');
     box.put(heldCart.id, heldCart.toMap());
     heldCarts.add(heldCart);
-    cartItems.clear();
+    clearCart();
 
     if (announce) {
       Get.snackbar(
@@ -186,7 +241,7 @@ class CartController extends GetxController {
   }
 
   /// Resume a held cart (adds items back to active cart).
-  void resumeCart(String heldCartId) {
+  void resumeCart(String heldCartId, {bool announce = true}) {
     final index = heldCarts.indexWhere((c) => c.id == heldCartId);
     if (index == -1) return;
 
@@ -198,7 +253,12 @@ class CartController extends GetxController {
 
     final heldCart = heldCarts[index];
     cartItems.assignAll(heldCart.items);
+    orderType.value = heldCart.orderType.isNotEmpty
+        ? heldCart.orderType
+        : _defaultOrderType;
+    table.value = heldCart.table;
     deleteHeldCart(heldCartId);
+    if (!announce) return;
 
     final name = heldCart.label.isNotEmpty ? heldCart.label : "Sale";
     Get.snackbar(

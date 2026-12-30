@@ -9,11 +9,19 @@ class CartItemModel {
   /// one line. Empty for products without options.
   final List<String> choices;
 
+  /// How many of [quantity] the kitchen already has a slip for. A tab that
+  /// gets more added prints only the rest.
+  int sent;
+
   CartItemModel({
     required this.product,
     required this.quantity,
     this.choices = const [],
+    this.sent = 0,
   });
+
+  /// Not on a kitchen slip yet.
+  int get unsent => quantity > sent ? quantity - sent : 0;
 
   /// Total for this line item using the discounted selling price.
   double get total => product.discountedPrice * quantity;

@@ -1,5 +1,6 @@
 import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/data/services/category_service.dart';
+import 'package:ad_shop_pos/modules/cart/cart_controller.dart';
 import 'package:ad_shop_pos/data/services/shop_profile.dart';
 import 'package:ad_shop_pos/modules/onboarding/onboarding_page.dart';
 import 'package:ad_shop_pos/modules/products/products_controller.dart';
@@ -56,6 +57,9 @@ class _ShopTypePageState extends State<ShopTypePage> {
       }
     }
     _settings.updateSettings(change.settings);
+    if (Get.isRegistered<CartController>()) {
+      Get.find<CartController>().applyOrderDefaults();
+    }
   }
 
   void _save() {

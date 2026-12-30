@@ -9,6 +9,11 @@ class SaleModel {
   /// The order number called out at the counter ("Token 23"), starting at
   /// 1 each day. 0 when the shop doesn't use tokens.
   final int token;
+
+  /// Dine-in, takeaway or delivery (see OrderType) and the table, for
+  /// cafés and restaurants. Empty otherwise.
+  final String orderType;
+  final String table;
   final List<CartItemModel> items;
   final double subtotal;
 
@@ -76,6 +81,8 @@ class SaleModel {
     required this.id,
     this.invoiceNumber = '',
     this.token = 0,
+    this.orderType = '',
+    this.table = '',
     required this.items,
     required this.subtotal,
     this.checkoutDiscount = 0,
@@ -119,6 +126,8 @@ class SaleModel {
     id: id,
     invoiceNumber: invoiceNumber,
     token: token,
+    orderType: orderType,
+    table: table,
     items: items,
     subtotal: subtotal,
     checkoutDiscount: checkoutDiscount,
@@ -246,6 +255,8 @@ class SaleModel {
       'note': note,
       'editedAt': editedAt?.toIso8601String(),
       if (token > 0) 'token': token,
+      if (orderType.isNotEmpty) 'orderType': orderType,
+      if (table.isNotEmpty) 'table': table,
     };
   }
 
@@ -254,6 +265,8 @@ class SaleModel {
       id: data['id'],
       invoiceNumber: data['invoiceNumber'] ?? '',
       token: (data['token'] as num?)?.toInt() ?? 0,
+      orderType: (data['orderType'] ?? '').toString(),
+      table: (data['table'] ?? '').toString(),
       items: [],
       subtotal: (data['subtotal'] ?? data['total'] ?? 0).toDouble(),
       checkoutDiscount: (data['checkoutDiscount'] ?? 0).toDouble(),

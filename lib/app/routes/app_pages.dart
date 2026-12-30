@@ -1,3 +1,5 @@
+import 'package:ad_shop_pos/modules/tables/tables_page.dart';
+import 'package:ad_shop_pos/modules/tables/order_settings_page.dart';
 import 'package:ad_shop_pos/modules/shop_type/shop_type_page.dart';
 import 'package:ad_shop_pos/modules/suppliers/suppliers_page.dart';
 import 'package:ad_shop_pos/modules/day_closing/day_closing_page.dart';
@@ -60,6 +62,19 @@ class AppPages {
       page: () => const CustomersPage(),
       transition: Transition.fadeIn,
       transitionDuration: AppDuration.page,
+    ),
+    GetPage(
+      name: Routes.tables,
+      page: () => const TablesPage(),
+      transition: Transition.fadeIn,
+    ),
+    GetPage(
+      name: Routes.orderSettings,
+      page: () => const AccessGuard(
+        perm: Perm.ownerSettings,
+        child: OrderSettingsPage(),
+      ),
+      transition: Transition.fadeIn,
     ),
     GetPage(
       name: Routes.shopType,

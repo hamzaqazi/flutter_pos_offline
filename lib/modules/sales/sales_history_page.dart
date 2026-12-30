@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/models/order_type.dart';
 import 'package:ad_shop_pos/modules/sales/sale_actions.dart';
 import 'package:ad_shop_pos/app/widgets/access_guard.dart';
 import 'package:ad_shop_pos/data/services/access.dart';
@@ -498,6 +499,7 @@ class _SaleRow extends StatelessWidget {
         cashierId: sale.cashierId,
         invoiceNumber: sale.invoiceNumber,
         token: sale.token,
+        orderLabel: OrderType.describe(sale.orderType, sale.table),
         pointsRedeemed: sale.pointsRedeemed,
         pointsValue: sale.pointsValue,
         pointsEarned: sale.pointsEarned,

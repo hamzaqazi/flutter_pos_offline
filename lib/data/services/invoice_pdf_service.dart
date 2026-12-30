@@ -48,6 +48,7 @@ class InvoicePdfService {
     String cashierName = '',
     String invoiceNumber = '',
     int token = 0,
+    String orderLabel = '',
     int pointsRedeemed = 0,
     double pointsValue = 0,
     int pointsEarned = 0,
@@ -140,6 +141,20 @@ class InvoicePdfService {
                       'Token $token',
                       style: pw.TextStyle(
                         fontSize: 22,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+
+              if (orderLabel.isNotEmpty)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(top: 2),
+                  child: pw.Center(
+                    child: pw.Text(
+                      orderLabel,
+                      style: pw.TextStyle(
+                        fontSize: 9,
                         fontWeight: pw.FontWeight.bold,
                       ),
                     ),

@@ -13,6 +13,9 @@ enum HomeShortcut {
   suppliers,
   lowStock,
   barcodeLabels,
+
+  /// Only shown while the shop has tables.
+  tables,
 }
 
 /// What kind of shop uses the app. Chosen once on first run (and changeable
@@ -29,6 +32,7 @@ enum ShopType {
     tracksStock: false,
     scanOnHome: false,
     shortcuts: [
+      HomeShortcut.tables,
       HomeShortcut.closeDay,
       HomeShortcut.reports,
       HomeShortcut.expenses,
@@ -45,6 +49,7 @@ enum ShopType {
     tracksStock: false,
     scanOnHome: false,
     shortcuts: [
+      HomeShortcut.tables,
       HomeShortcut.closeDay,
       HomeShortcut.reports,
       HomeShortcut.expenses,
@@ -218,6 +223,22 @@ enum ShopType {
   /// Whether sales get an order number for the counter ("Token 23").
   bool get orderTokens => this == cafe || this == restaurant || this == bakery;
 
+  /// Whether orders are Dine-in, Takeaway or Delivery.
+  bool get orderTypes => this == cafe || this == restaurant;
+
+  /// Tables to start with: a restaurant has them, a café can add some.
+  int get tableCount => this == restaurant ? 10 : 0;
+
+  /// Whether a kitchen slip prints for each order.
+  bool get kitchenSlips => this == restaurant;
+
+  /// The order type a new cart starts with.
+  String get defaultOrderType => switch (this) {
+    restaurant => 'dineIn',
+    cafe => 'takeaway',
+    _ => '',
+  };
+
   /// The type stored in [ShopSettingsModel.shopType]; [other] when none or
   /// unknown, which is how the app has always behaved.
   static ShopType of(ShopSettingsModel settings) => byId(settings.shopType);
@@ -263,6 +284,8 @@ class ShopTypeChange {
     bool addExampleCategories = false,
   }) {
     final previous = ShopType.of(current);
+    // Saving the type already chosen keeps the shop's own order settings.
+    final keep = next == previous && ShopType.chosen(current);
     final footer = current.receiptFooter.trim();
     final footerIsPreset =
         footer.isEmpty ||
@@ -285,9 +308,10 @@ class ShopTypeChange {
     return ShopTypeChange._(
       settings: current.copyWith(
         shopType: next.name,
-        orderTokens: next == previous && ShopType.chosen(current)
-            ? null
-            : next.orderTokens,
+        orderTokens: keep ? null : next.orderTokens,
+        orderTypes: keep ? null : next.orderTypes,
+        tableCount: keep ? null : next.tableCount,
+        kitchenSlips: keep ? null : next.kitchenSlips,
         receiptFooter: footerIsPreset ? next.receiptFooter : null,
       ),
       replaceCategories: replace,

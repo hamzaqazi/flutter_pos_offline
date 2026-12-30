@@ -80,6 +80,7 @@ class ThermalPrinterService {
     String cashierName = '',
     String invoiceNumber = '',
     int token = 0,
+    String orderLabel = '',
     int pointsRedeemed = 0,
     double pointsValue = 0,
     int pointsEarned = 0,
@@ -128,6 +129,7 @@ class ThermalPrinterService {
         cashierName: cashierName,
         invoiceNumber: invoiceNumber,
         token: token,
+        orderLabel: orderLabel,
         pointsRedeemed: pointsRedeemed,
         pointsValue: pointsValue,
         pointsEarned: pointsEarned,
@@ -169,6 +171,107 @@ class ThermalPrinterService {
     }
   }
 
+  /// Print a kitchen slip: what to make, no prices. [lines] are
+  /// (quantity, name) pairs, [header] e.g. "Dine-in · Table 4". True once
+  /// sent to the printer.
+  static Future<bool> printKitchenSlip({
+    required List<(int, String)> lines,
+    String header = '',
+    int token = 0,
+    String note = '',
+    bool addition = false,
+  }) async {
+    final receiptSettings = SettingsService.getReceiptSettings();
+    if (!receiptSettings.hasPrinter) {
+      Get.snackbar(
+        "No printer",
+        "Pair a thermal printer in More → Thermal Printer to print kitchen "
+            "slips.",
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return false;
+    }
+    try {
+      if (!await connect(receiptSettings.pairedPrinterMac)) {
+        Get.snackbar(
+          "Connection failed",
+          "Could not connect to printer",
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return false;
+      }
+      final profile = await CapabilityProfile.load();
+      final generator = Generator(
+        receiptSettings.paperWidth == 58 ? PaperSize.mm58 : PaperSize.mm80,
+        profile,
+      );
+      var bytes = <int>[];
+      bytes += generator.text(
+        addition ? 'KITCHEN · MORE' : 'KITCHEN',
+        styles: const PosStyles(
+          align: PosAlign.center,
+          bold: true,
+          height: PosTextSize.size2,
+          width: PosTextSize.size2,
+        ),
+      );
+      if (token > 0) {
+        bytes += generator.text(
+          'TOKEN $token',
+          styles: const PosStyles(
+            align: PosAlign.center,
+            bold: true,
+            height: PosTextSize.size2,
+            width: PosTextSize.size2,
+          ),
+        );
+      }
+      if (header.isNotEmpty) {
+        bytes += generator.text(
+          header,
+          styles: const PosStyles(align: PosAlign.center, bold: true),
+        );
+      }
+      final now = DateTime.now();
+      bytes += generator.text(
+        '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}',
+        styles: const PosStyles(align: PosAlign.center),
+      );
+      bytes += generator.hr();
+      for (final (qty, name) in lines) {
+        bytes += generator.text(
+          '$qty x $name',
+          styles: const PosStyles(bold: true, height: PosTextSize.size2),
+        );
+      }
+      if (note.isNotEmpty) {
+        bytes += generator.hr();
+        bytes += generator.text('Note: $note');
+      }
+      bytes += generator.feed(3);
+      bytes += generator.cut();
+      final ok = await PrintBluetoothThermal.writeBytes(bytes);
+      await Future.delayed(const Duration(seconds: 1));
+      await disconnect();
+      if (!ok) {
+        Get.snackbar(
+          "Print error",
+          "Failed to send data to printer",
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
+      return ok;
+    } catch (e) {
+      Get.snackbar(
+        "Print error",
+        "Failed to print: $e",
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return false;
+    }
+  }
+
   /// Generate ESC/POS byte commands for the receipt.
   /// Optimized for 58mm (32 chars/line) and 80mm (48 chars/line).
   static Future<Uint8List> _generateEscPos({
@@ -188,6 +291,7 @@ class ThermalPrinterService {
     required String cashierName,
     required String invoiceNumber,
     int token = 0,
+    String orderLabel = '',
     int pointsRedeemed = 0,
     double pointsValue = 0,
     int pointsEarned = 0,
@@ -280,6 +384,13 @@ class ThermalPrinterService {
           height: PosTextSize.size3,
           width: PosTextSize.size3,
         ),
+      );
+    }
+
+    if (orderLabel.isNotEmpty) {
+      bytes += generator.text(
+        orderLabel,
+        styles: const PosStyles(align: PosAlign.center, bold: true),
       );
     }
 

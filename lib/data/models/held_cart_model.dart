@@ -9,11 +9,18 @@ class HeldCartModel {
   final DateTime heldAt;
   final String label; // e.g. "Customer name" or "3 items"
 
+  /// Dine-in, takeaway or delivery (see OrderType), and the table an open
+  /// tab is on ("Table 4"). Empty when not used.
+  final String orderType;
+  final String table;
+
   HeldCartModel({
     required this.id,
     required this.items,
     required this.heldAt,
     this.label = '',
+    this.orderType = '',
+    this.table = '',
   });
 
   int get totalItems => items.fold(0, (sum, item) => sum + item.quantity);
@@ -36,12 +43,16 @@ class HeldCartModel {
               'category': e.product.category,
               'stock': e.product.stock,
               'qty': e.quantity,
+              if (!e.product.trackStock) 'trackStock': false,
               if (e.choices.isNotEmpty) 'choices': e.choices,
+              if (e.sent > 0) 'sent': e.sent,
             },
           )
           .toList(),
       'heldAt': heldAt.toIso8601String(),
       'label': label,
+      if (orderType.isNotEmpty) 'orderType': orderType,
+      if (table.isNotEmpty) 'table': table,
     };
   }
 
@@ -60,12 +71,14 @@ class HeldCartModel {
           discount: (item['discount'] ?? 0).toDouble(),
           category: item['category'] ?? '',
           stock: item['stock'] ?? 0,
+          trackStock: item['trackStock'] != false,
         ),
         quantity: item['qty'] ?? 1,
         choices: [
           if (item['choices'] is List)
             for (final c in item['choices'] as List) c.toString(),
         ],
+        sent: (item['sent'] as num?)?.toInt() ?? 0,
       );
     }).toList();
 
@@ -74,6 +87,8 @@ class HeldCartModel {
       items: items,
       heldAt: DateTime.tryParse(data['heldAt'] ?? '') ?? DateTime.now(),
       label: data['label'] ?? '',
+      orderType: (data['orderType'] ?? '').toString(),
+      table: (data['table'] ?? '').toString(),
     );
   }
 }
