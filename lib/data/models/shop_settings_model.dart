@@ -44,6 +44,14 @@ class ShopSettingsModel {
   /// order is sent to a table.
   final bool kitchenSlips;
 
+  /// Service charge as a percentage of the bill (10 = 10%); 0 is off. With
+  /// [serviceDineInOnly] it is added only to dine-in orders.
+  final double serviceCharge;
+  final bool serviceDineInOnly;
+
+  /// Names of the waiters a table can be served by.
+  final List<String> waiters;
+
   /// The ways of paying offered at checkout, by default all of them.
   static const allPaymentMethods = ['card', 'jazzcash', 'easypaisa', 'bank'];
 
@@ -66,6 +74,9 @@ class ShopSettingsModel {
     this.orderTypes = false,
     this.tableCount = 0,
     this.kitchenSlips = false,
+    this.serviceCharge = 0,
+    this.serviceDineInOnly = true,
+    this.waiters = const [],
   });
 
   Map<String, dynamic> toMap() => {
@@ -87,6 +98,9 @@ class ShopSettingsModel {
         'orderTypes': orderTypes,
         'tableCount': tableCount,
         'kitchenSlips': kitchenSlips,
+        'serviceCharge': serviceCharge,
+        'serviceDineInOnly': serviceDineInOnly,
+        'waiters': waiters,
       };
 
   factory ShopSettingsModel.fromMap(Map<dynamic, dynamic> map) {
@@ -112,6 +126,13 @@ class ShopSettingsModel {
       orderTypes: map['orderTypes'] == true,
       tableCount: (map['tableCount'] as num?)?.toInt() ?? 0,
       kitchenSlips: map['kitchenSlips'] == true,
+      serviceCharge: (map['serviceCharge'] as num?)?.toDouble() ?? 0,
+      serviceDineInOnly: map['serviceDineInOnly'] != false,
+      waiters: [
+        if (map['waiters'] is List)
+          for (final w in map['waiters'] as List)
+            if (w.toString().trim().isNotEmpty) w.toString().trim(),
+      ],
     );
   }
 
@@ -134,6 +155,9 @@ class ShopSettingsModel {
     bool? orderTypes,
     int? tableCount,
     bool? kitchenSlips,
+    double? serviceCharge,
+    bool? serviceDineInOnly,
+    List<String>? waiters,
   }) {
     return ShopSettingsModel(
       shopName: shopName ?? this.shopName,
@@ -154,6 +178,9 @@ class ShopSettingsModel {
       orderTypes: orderTypes ?? this.orderTypes,
       tableCount: tableCount ?? this.tableCount,
       kitchenSlips: kitchenSlips ?? this.kitchenSlips,
+      serviceCharge: serviceCharge ?? this.serviceCharge,
+      serviceDineInOnly: serviceDineInOnly ?? this.serviceDineInOnly,
+      waiters: waiters ?? this.waiters,
     );
   }
 }

@@ -191,6 +191,7 @@ class CartPage extends GetView<CartController> {
                     total: controller.totalAmount,
                     subtotal: controller.subtotalAmount,
                     tax: controller.taxAmount,
+                    service: controller.serviceCharge,
                     savings: controller.totalSavings,
                     itemCount: controller.totalItems,
                     onCheckout: () => _checkout(context),
@@ -662,6 +663,7 @@ class CartPage extends GetView<CartController> {
                   items: cart.cartItems,
                   settings: settings,
                   checkoutDiscountAmount: checkoutDiscountAmount,
+                  orderType: cart.orderType.value,
                 ).total,
                 pointsAvailable,
                 settings,
@@ -675,6 +677,7 @@ class CartPage extends GetView<CartController> {
                 items: cart.cartItems,
                 settings: settings,
                 checkoutDiscountAmount: checkoutDiscountAmount + pointsValue,
+                orderType: cart.orderType.value,
               );
               final pointsEarned = loyaltyOn && hasCustomer
                   ? Loyalty.earnedFor(totals.total, settings)
@@ -803,6 +806,29 @@ class CartPage extends GetView<CartController> {
                                 ),
                                 Text(
                                   Formatters.currency(cart.taxAmount),
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontFeatures: AppText.tabular,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (totals.serviceCharge > 0) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  serviceLabel(
+                                    OrderTotals.serviceRateFor(
+                                      settings,
+                                      cart.orderType.value,
+                                    ),
+                                  ),
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                                Text(
+                                  Formatters.currency(totals.serviceCharge),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontFeatures: AppText.tabular,
                                   ),
@@ -1241,6 +1267,7 @@ class CartPage extends GetView<CartController> {
                                             ? OrderTokens.peek(DateTime.now())
                                             : 0,
                                         orderLabel: cart.orderLabel,
+                                        serviceCharge: totals.serviceCharge,
                                       ),
                                     );
                                   }
@@ -1614,6 +1641,7 @@ class _SummaryBar extends StatelessWidget {
     required this.total,
     required this.subtotal,
     required this.tax,
+    this.service = 0,
     required this.savings,
     required this.itemCount,
     required this.onCheckout,
@@ -1623,6 +1651,7 @@ class _SummaryBar extends StatelessWidget {
   final double total;
   final double subtotal;
   final double tax;
+  final double service;
   final double savings;
   final int itemCount;
   final VoidCallback onCheckout;
@@ -1673,6 +1702,16 @@ class _SummaryBar extends StatelessWidget {
           line(
             '${settings.taxInclusive ? 'Tax incl.' : 'Tax'} (${settings.taxRate}%)',
             Formatters.currency(tax),
+          ),
+        if (service > 0)
+          line(
+            serviceLabel(
+              OrderTotals.serviceRateFor(
+                settings,
+                Get.find<CartController>().orderType.value,
+              ),
+            ),
+            Formatters.currency(service),
           ),
         if (savings > 0)
           line(

@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/order_totals.dart';
 import 'package:ad_shop_pos/data/models/cart_item_model.dart';
 import 'package:ad_shop_pos/data/models/held_cart_model.dart';
 import 'package:ad_shop_pos/data/models/product_model.dart';
@@ -18,6 +19,9 @@ class CartController extends GetxController {
   final orderType = ''.obs;
   final table = ''.obs;
 
+  /// Who is serving this order's table; empty when not set.
+  final waiter = ''.obs;
+
   /// The order type a new order starts with, by kind of shop.
   String get _defaultOrderType {
     final s = SettingsService.getSettings();
@@ -34,6 +38,7 @@ class CartController extends GetxController {
     if (!s.orderTypes) {
       orderType.value = '';
       table.value = '';
+      waiter.value = '';
     } else if (orderType.value.isEmpty) {
       orderType.value = _defaultOrderType;
     }
@@ -41,7 +46,8 @@ class CartController extends GetxController {
   }
 
   /// "Dine-in · Table 4" for the receipt and the cart.
-  String get orderLabel => OrderType.describe(orderType.value, table.value);
+  String get orderLabel =>
+      OrderType.describe(orderType.value, table.value, waiter.value);
 
   /// Units the kitchen has no slip for yet.
   int get unsentCount => cartItems.fold(0, (sum, i) => sum + i.unsent);
@@ -177,14 +183,23 @@ class CartController extends GetxController {
     }
   }
 
-  /// Total including tax.
+  /// Service charge on this order, by its order type (see
+  /// OrderTotals.serviceRateFor).
+  double get serviceCharge {
+    final rate = OrderTotals.serviceRateFor(
+      SettingsService.getSettings(),
+      orderType.value,
+    );
+    return rate <= 0 ? 0 : subtotalAmount * rate / 100;
+  }
+
+  /// Total including tax and service charge.
   double get totalAmount {
     final settings = SettingsService.getSettings();
-    if (settings.taxInclusive) {
-      return subtotalAmount;
-    } else {
-      return subtotalAmount + taxAmount;
-    }
+    final goods = settings.taxInclusive
+        ? subtotalAmount
+        : subtotalAmount + taxAmount;
+    return goods + serviceCharge;
   }
 
   /// Total discount savings across all cart items.
@@ -205,6 +220,7 @@ class CartController extends GetxController {
     cartItems.clear();
     orderType.value = _defaultOrderType;
     table.value = '';
+    waiter.value = '';
   }
 
   // ========== Hold / Suspend Cart ==========
@@ -222,6 +238,7 @@ class CartController extends GetxController {
       label: label.isNotEmpty ? label : table.value,
       orderType: orderType.value,
       table: table.value,
+      waiter: waiter.value,
     );
 
     final box = Hive.box('held_carts');
@@ -257,6 +274,7 @@ class CartController extends GetxController {
         ? heldCart.orderType
         : _defaultOrderType;
     table.value = heldCart.table;
+    waiter.value = heldCart.waiter;
     deleteHeldCart(heldCartId);
     if (!announce) return;
 

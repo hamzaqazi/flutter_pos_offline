@@ -14,6 +14,9 @@ class HeldCartModel {
   final String orderType;
   final String table;
 
+  /// Who is serving the table; empty when not set.
+  final String waiter;
+
   HeldCartModel({
     required this.id,
     required this.items,
@@ -21,6 +24,7 @@ class HeldCartModel {
     this.label = '',
     this.orderType = '',
     this.table = '',
+    this.waiter = '',
   });
 
   int get totalItems => items.fold(0, (sum, item) => sum + item.quantity);
@@ -53,6 +57,7 @@ class HeldCartModel {
       'label': label,
       if (orderType.isNotEmpty) 'orderType': orderType,
       if (table.isNotEmpty) 'table': table,
+      if (waiter.isNotEmpty) 'waiter': waiter,
     };
   }
 
@@ -89,6 +94,7 @@ class HeldCartModel {
       label: data['label'] ?? '',
       orderType: (data['orderType'] ?? '').toString(),
       table: (data['table'] ?? '').toString(),
+      waiter: (data['waiter'] ?? '').toString(),
     );
   }
 }

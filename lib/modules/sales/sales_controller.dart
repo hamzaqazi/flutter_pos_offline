@@ -95,6 +95,8 @@ class SalesController extends GetxController {
           token: (e['token'] as num?)?.toInt() ?? 0,
           orderType: (e['orderType'] ?? '').toString(),
           table: (e['table'] ?? '').toString(),
+          waiter: (e['waiter'] ?? '').toString(),
+          serviceCharge: (e['serviceCharge'] as num?)?.toDouble() ?? 0,
           items: items,
           subtotal: (e['subtotal'] ?? e['total'] ?? 0).toDouble(),
           checkoutDiscount: (e['checkoutDiscount'] ?? 0).toDouble(),
@@ -384,12 +386,14 @@ class SalesController extends GetxController {
         items: cart.cartItems,
         settings: settings,
         checkoutDiscountAmount: discount,
+        orderType: cart.orderType.value,
       ).total,
     );
     final totals = OrderTotals.calculate(
       items: cart.cartItems,
       settings: settings,
       checkoutDiscountAmount: points.checkoutDiscount,
+      orderType: cart.orderType.value,
     );
 
     // Generate invoice number — always increment the counter
@@ -409,6 +413,8 @@ class SalesController extends GetxController {
       token: token,
       orderType: cart.orderType.value,
       table: cart.table.value,
+      waiter: cart.waiter.value,
+      serviceCharge: totals.serviceCharge,
       items: List.from(cart.cartItems),
       subtotal: totals.subtotal,
       checkoutDiscount: totals.checkoutDiscountAmount,
@@ -491,6 +497,8 @@ class SalesController extends GetxController {
       if (sale.token > 0) 'token': sale.token,
       if (sale.orderType.isNotEmpty) 'orderType': sale.orderType,
       if (sale.table.isNotEmpty) 'table': sale.table,
+      if (sale.waiter.isNotEmpty) 'waiter': sale.waiter,
+      if (sale.serviceCharge > 0) 'serviceCharge': sale.serviceCharge,
     });
 
     sales.add(sale);

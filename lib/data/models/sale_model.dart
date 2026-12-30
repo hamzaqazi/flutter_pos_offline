@@ -14,6 +14,12 @@ class SaleModel {
   /// cafés and restaurants. Empty otherwise.
   final String orderType;
   final String table;
+
+  /// Who served the table ("Ali"); empty when not recorded.
+  final String waiter;
+
+  /// Service charge included in [total]; 0 when none was added.
+  final double serviceCharge;
   final List<CartItemModel> items;
   final double subtotal;
 
@@ -83,6 +89,8 @@ class SaleModel {
     this.token = 0,
     this.orderType = '',
     this.table = '',
+    this.waiter = '',
+    this.serviceCharge = 0,
     required this.items,
     required this.subtotal,
     this.checkoutDiscount = 0,
@@ -128,6 +136,8 @@ class SaleModel {
     token: token,
     orderType: orderType,
     table: table,
+    waiter: waiter,
+    serviceCharge: serviceCharge,
     items: items,
     subtotal: subtotal,
     checkoutDiscount: checkoutDiscount,
@@ -195,6 +205,7 @@ class SaleModel {
     saleCheckoutDiscountAmount: checkoutDiscountAmount,
     saleTotalUnits: totalUnits,
     inclusiveTaxShare: inclusiveTaxShare,
+    saleServiceCharge: serviceCharge,
   );
 
   bool get hasCustomer => customerId.isNotEmpty;
@@ -257,6 +268,8 @@ class SaleModel {
       if (token > 0) 'token': token,
       if (orderType.isNotEmpty) 'orderType': orderType,
       if (table.isNotEmpty) 'table': table,
+      if (waiter.isNotEmpty) 'waiter': waiter,
+      if (serviceCharge > 0) 'serviceCharge': serviceCharge,
     };
   }
 
@@ -267,6 +280,8 @@ class SaleModel {
       token: (data['token'] as num?)?.toInt() ?? 0,
       orderType: (data['orderType'] ?? '').toString(),
       table: (data['table'] ?? '').toString(),
+      waiter: (data['waiter'] ?? '').toString(),
+      serviceCharge: (data['serviceCharge'] as num?)?.toDouble() ?? 0,
       items: [],
       subtotal: (data['subtotal'] ?? data['total'] ?? 0).toDouble(),
       checkoutDiscount: (data['checkoutDiscount'] ?? 0).toDouble(),

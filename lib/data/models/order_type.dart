@@ -15,9 +15,11 @@ enum OrderType {
     return null;
   }
 
-  /// "Dine-in · Table 4", "Takeaway", or "" when neither is set.
-  static String describe(String? type, String table) => [
+  /// "Dine-in · Table 4 · Served by Ali", "Takeaway", or "" when none is
+  /// set.
+  static String describe(String? type, String table, [String waiter = '']) => [
     if (byName(type) != null) byName(type)!.label,
     if (table.isNotEmpty) table,
+    if (waiter.isNotEmpty) 'Served by $waiter',
   ].join(' · ');
 }

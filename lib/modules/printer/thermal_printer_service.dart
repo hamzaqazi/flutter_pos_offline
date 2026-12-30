@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/order_totals.dart';
 import 'dart:typed_data';
 import 'dart:math';
 import 'package:ad_shop_pos/data/services/product_image_service.dart';
@@ -70,6 +71,7 @@ class ThermalPrinterService {
     double taxRate = 0,
     bool taxInclusive = false,
     double taxAmount = 0,
+    double serviceCharge = 0,
     required double total,
     required double cash,
     required double change,
@@ -119,6 +121,7 @@ class ThermalPrinterService {
         taxRate: taxRate,
         taxInclusive: taxInclusive,
         taxAmount: taxAmount,
+        serviceCharge: serviceCharge,
         total: total,
         cash: cash,
         change: change,
@@ -281,6 +284,7 @@ class ThermalPrinterService {
     required double taxRate,
     required bool taxInclusive,
     required double taxAmount,
+    double serviceCharge = 0,
     required double total,
     required double cash,
     required double change,
@@ -517,6 +521,14 @@ class ThermalPrinterService {
           : 'Tax (${taxRate.toStringAsFixed(1)}%)';
       bytes += generator.text(
         '$taxLabel: $cur ${taxAmount.toStringAsFixed(0)}',
+      );
+    }
+    if (serviceCharge > 0) {
+      final label = serviceLabel(
+        subtotal > 0 ? serviceCharge / subtotal * 100 : 0,
+      );
+      bytes += generator.text(
+        '$label: $cur ${serviceCharge.toStringAsFixed(0)}',
       );
     }
 

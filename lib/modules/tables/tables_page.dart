@@ -3,8 +3,10 @@ import 'package:ad_shop_pos/app/theme/app_theme.dart';
 import 'package:ad_shop_pos/app/utils/formatters.dart';
 import 'package:ad_shop_pos/data/models/held_cart_model.dart';
 import 'package:ad_shop_pos/data/models/order_type.dart';
+import 'package:ad_shop_pos/data/services/order_totals.dart';
 import 'package:ad_shop_pos/modules/cart/cart_controller.dart';
 import 'package:ad_shop_pos/modules/settings/settings_controller.dart';
+import 'package:ad_shop_pos/modules/staff/staff_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -35,6 +37,18 @@ class TablesPage extends StatelessWidget {
     // Back to the shell, then on to the order to add to, or to the
     // products to start one.
     ShellController.to.navigateToTab(tab != null ? 2 : 1);
+    // A new table is asked who's serving it, when the shop lists waiters.
+    if (tab == null && waiterNames().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final context = Get.context;
+        if (context == null) return;
+        final name = await showWaiterPicker(
+          context,
+          title: 'Who\'s serving $table?',
+        );
+        if (name != null) cart.waiter.value = name;
+      });
+    }
   }
 
   @override
@@ -169,7 +183,14 @@ class _TableTile extends StatelessWidget {
               const Spacer(),
               if (t != null) ...[
                 Text(
-                  Formatters.currency(t.totalAmount),
+                  // What the table will pay, tax and service charge in.
+                  Formatters.currency(
+                    OrderTotals.calculate(
+                      items: t.items,
+                      settings: Get.find<SettingsController>().settings.value,
+                      orderType: t.orderType,
+                    ).total,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -178,7 +199,10 @@ class _TableTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${t.totalItems} items · ${_since(t.heldAt)}',
+                  // The waiter, when known, matters more here than the
+                  // item count.
+                  '${t.waiter.isNotEmpty ? t.waiter : '${t.totalItems} items'}'
+                  ' · ${_since(t.heldAt)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -290,6 +314,7 @@ class CartOrderRow extends StatelessWidget {
       final s = settings.settings.value;
       final type = cart.orderType.value;
       final table = cart.table.value;
+      final waiter = cart.waiter.value;
       if (!s.orderTypes && s.tableCount == 0) return const SizedBox.shrink();
 
       Widget chip(String label, bool on, VoidCallback onTap) => ChoiceChip(
@@ -325,8 +350,166 @@ class CartOrderRow extends StatelessWidget {
               label: Text(table.isEmpty ? 'Pick table' : table),
               onPressed: () => showTablePicker(context),
             ),
+          if (table.isNotEmpty)
+            ActionChip(
+              avatar: Icon(
+                Icons.person_outline,
+                size: 18,
+                color: cs.onSurfaceVariant,
+              ),
+              label: Text(waiter.isEmpty ? 'Waiter' : waiter),
+              onPressed: () async {
+                final name = await showWaiterPicker(
+                  context,
+                  title: 'Who\'s serving $table?',
+                  current: waiter,
+                );
+                if (name != null) cart.waiter.value = name;
+              },
+            ),
         ],
       );
     });
+  }
+}
+
+/// The waiters to choose from: the shop's list (More → Orders & tables),
+/// then any staff member not already on it.
+List<String> waiterNames() {
+  final listed = Get.find<SettingsController>().settings.value.waiters;
+  final staff = Get.isRegistered<StaffController>()
+      ? Get.find<StaffController>().staff.map((m) => m.name.trim())
+      : const <String>[];
+  final seen = <String>{};
+  return [
+    for (final n in [...listed, ...staff])
+      if (n.isNotEmpty && seen.add(n.toLowerCase())) n,
+  ];
+}
+
+/// Asks who is serving a table. Returns the name picked, '' for nobody, or
+/// null when dismissed. A name typed in is added to the shop's waiter list.
+Future<String?> showWaiterPicker(
+  BuildContext context, {
+  required String title,
+  String current = '',
+}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    useSafeArea: true,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => _WaiterPicker(title: title, current: current),
+  );
+}
+
+class _WaiterPicker extends StatefulWidget {
+  const _WaiterPicker({required this.title, required this.current});
+  final String title;
+  final String current;
+
+  @override
+  State<_WaiterPicker> createState() => _WaiterPickerState();
+}
+
+class _WaiterPickerState extends State<_WaiterPicker> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _addTyped() {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    final settings = Get.find<SettingsController>();
+    final s = settings.settings.value;
+    final known = waiterNames().any(
+      (n) => n.toLowerCase() == name.toLowerCase(),
+    );
+    if (!known) {
+      settings.updateSettings(s.copyWith(waiters: [...s.waiters, name]));
+    }
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final names = waiterNames();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        0,
+        AppSpacing.xl,
+        AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.title, style: theme.textTheme.titleLarge),
+          const SizedBox(height: AppSpacing.lg),
+          if (names.isNotEmpty) ...[
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final n in names)
+                  ChoiceChip(
+                    label: Text(n),
+                    selected: n == widget.current,
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(context).pop(n);
+                    },
+                    showCheckmark: false,
+                    selectedColor: cs.secondary,
+                    labelStyle: TextStyle(
+                      color: n == widget.current
+                          ? cs.onSecondary
+                          : cs.onSurface,
+                    ),
+                    side: BorderSide(
+                      color: n == widget.current
+                          ? cs.secondary
+                          : cs.outlineVariant,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _addTyped(),
+                  decoration: InputDecoration(
+                    hintText: names.isEmpty ? 'Waiter\'s name' : 'Someone else',
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              FilledButton.tonal(
+                onPressed: _addTyped,
+                child: const Text('Add'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: Text(widget.current.isEmpty ? 'Skip' : 'No waiter'),
+          ),
+        ],
+      ),
+    );
   }
 }

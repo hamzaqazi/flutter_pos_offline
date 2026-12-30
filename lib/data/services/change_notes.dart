@@ -25,6 +25,10 @@ class ChangeNotes {
       if (a.orderTypes != b.orderTypes) 'dine-in / takeaway',
       if (a.tableCount != b.tableCount) 'tables',
       if (a.kitchenSlips != b.kitchenSlips) 'kitchen slips',
+      if (a.serviceCharge != b.serviceCharge ||
+          a.serviceDineInOnly != b.serviceDineInOnly)
+        'service charge',
+      if (a.waiters.join('\n') != b.waiters.join('\n')) 'waiters',
     ];
     final parts = [
       if (shop.isNotEmpty) 'Shop info: ${shop.join(', ')}',

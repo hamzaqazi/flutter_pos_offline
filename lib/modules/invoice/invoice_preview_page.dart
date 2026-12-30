@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/order_totals.dart';
 import 'package:ad_shop_pos/modules/cart/cart_controller.dart';
 import 'package:ad_shop_pos/modules/tables/kitchen.dart';
 import 'package:ad_shop_pos/app/widgets/app_badge.dart';
@@ -29,6 +30,9 @@ class InvoicePreviewPage extends StatelessWidget {
   final double taxRate; // tax rate %
   final bool taxInclusive; // whether tax is included in price
   final double taxAmount; // calculated tax amount
+
+  /// Service charge included in [total]; 0 when none.
+  final double serviceCharge;
   final double total;
   final double cash;
   final double change;
@@ -74,6 +78,7 @@ class InvoicePreviewPage extends StatelessWidget {
     this.taxRate = 0,
     this.taxInclusive = false,
     this.taxAmount = 0,
+    this.serviceCharge = 0,
     required this.total,
     required this.cash,
     required this.change,
@@ -147,6 +152,7 @@ class InvoicePreviewPage extends StatelessWidget {
       taxRate: taxRate,
       taxInclusive: taxInclusive,
       taxAmount: taxAmount,
+      serviceCharge: serviceCharge,
       total: total,
       cash: cash,
       change: change,
@@ -482,6 +488,16 @@ class InvoicePreviewPage extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                     ],
+                    if (serviceCharge > 0) ...[
+                      _row(
+                        theme,
+                        serviceLabel(
+                          subtotal > 0 ? serviceCharge / subtotal * 100 : 0,
+                        ),
+                        Formatters.currency(serviceCharge),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
                     const Divider(height: 1),
                     const SizedBox(height: AppSpacing.sm),
                     _row(
@@ -587,6 +603,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   taxRate: taxRate,
                                   taxInclusive: taxInclusive,
                                   taxAmount: taxAmount,
+                                  serviceCharge: serviceCharge,
                                   total: total,
                                   cash: cash,
                                   change: change,
@@ -655,6 +672,7 @@ class InvoicePreviewPage extends StatelessWidget {
                                   taxRate: taxRate,
                                   taxInclusive: taxInclusive,
                                   taxAmount: taxAmount,
+                                  serviceCharge: serviceCharge,
                                   total: total,
                                   cash: cash,
                                   change: change,

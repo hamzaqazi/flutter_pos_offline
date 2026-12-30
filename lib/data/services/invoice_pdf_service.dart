@@ -1,3 +1,4 @@
+import 'package:ad_shop_pos/data/services/order_totals.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -38,6 +39,7 @@ class InvoicePdfService {
     double taxRate = 0,
     bool taxInclusive = false,
     double taxAmount = 0,
+    double serviceCharge = 0,
     required double total,
     required double cash,
     required double change,
@@ -350,6 +352,13 @@ class InvoicePdfService {
                       : 'Tax (${taxRate.toStringAsFixed(1)}%)',
                   Formatters.currency(taxAmount),
                   valueColor: _emeraldDark,
+                ),
+              if (serviceCharge > 0)
+                _totalRow(
+                  serviceLabel(
+                    subtotal > 0 ? serviceCharge / subtotal * 100 : 0,
+                  ),
+                  Formatters.currency(serviceCharge),
                 ),
 
               pw.Container(
